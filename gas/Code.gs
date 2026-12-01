@@ -18,7 +18,7 @@ var TZ = 'Asia/Tokyo';
 var DOWS = ['日', '月', '火', '水', '木', '金', '土'];
 var SESSION_DAYS = 180;
 var SNAP_SECONDS = 600;   // まとめたデータを覚えておく時間（予定・写真の更新の目安）
-var API_VERSION = 25;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
+var API_VERSION = 26;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
 var BACKUP_KEEP = 8;      // バックアップを何週分残すか
 
 /* 各シートの見出し（setupで足りない列を足すのに使う。並べ替えは自由） */
@@ -33,7 +33,7 @@ var SHEETS = {
   '買い物': ['週', 'id', '分類', '品名', '量'],
   '予定': ['日付', '時刻', '内容', '誰'],
   '中期': ['id', '名前', '次の一手', '期限'],
-  'ニュース': ['id', '中期ID', '出どころ', '発信元', '日付', '見出し', 'なぜ今', '本文', 'URL'],
+  'ニュース': ['id', '中期ID', '出どころ', '発信元', '日付', '見出し', 'なぜ今', '本文', 'URL', 'ピン'],
   '話題': ['id', '見出し', 'URL', '説明', '日付', '表示', '優先'],
   '要望': ['id', '日時', '誰', '内容', '画面', '状態', 'メモ'],
   '相談': ['id', '問い', '選択肢', '期限', '状態', '決まったこと', '人1の答え', '人2の答え', 'メモ', '作成', '添付'],
@@ -128,6 +128,7 @@ function doPost(e) {
       case 'setShop': return out(withLock(function () { return setCheck(req.week, '買い物', req.itemId, !!req.checked, me); }));
       case 'addNote': return out(withLock(function () { return addNote(req.note, me); }));
       case 'ackNote': return out(withLock(function () { return ackNote(req.id, !!req.read, me); }));
+      case 'pinNews': return out(withLock(function () { return pinNews(req.id, req.pin, me); }));
       case 'updateNote': return out(withLock(function () { return updateNote(req.id, req.text, me); }));
       case 'deleteNote': return out(withLock(function () { return deleteOwn('申し送り', req.id, 'from', me); }));
       case 'addDiary': return out(withLock(function () { return addDiary(req.entry, me); }));
@@ -424,10 +425,15 @@ function buildBoot(today) {
   var goals = rowsOf('中期').filter(function (r) { return text(r['名前']); }).map(function (r) {
     return { id: idOf(r, ['名前']), label: text(r['名前']), next: text(r['次の一手']), due: text(r['期限']) };
   });
-  var news = rowsOf('ニュース').filter(function (r) { return text(r['見出し']); }).slice(-30).reverse().map(function (r) {
-    var d = r['日付'];
-    return { id: idOf(r, ['見出し']), goals: text(r['中期ID']).split(/[,、\s]+/).filter(String), src: text(r['出どころ']) || 'Web', from: text(r['発信元']), date: d instanceof Date ? (d.getMonth() + 1) + '月' + d.getDate() + '日' : text(d), title: text(r['見出し']), why: text(r['なぜ今']), body: text(r['本文']), url: safeUrl(r['URL']) };
+  /* ニュース：日付が7日より前は「過去のニュース」へ（行は動かさない。重複の判定がシートの全行を見るため）。ピン留めは古くても残る。日付の無い行は新しい扱い */
+  var nwFrom = ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate() - 7)), nwPastFrom = ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate() - 90));
+  var newsAll = rowsOf('ニュース').filter(function (r) { return text(r['見出し']); }).reverse().map(function (r) {
+    var d = r['日付'], nd = normDate(d);
+    return { id: idOf(r, ['見出し']), goals: text(r['中期ID']).split(/[,、\s]+/).filter(String), src: text(r['出どころ']) || 'Web', from: text(r['発信元']), date: d instanceof Date ? (d.getMonth() + 1) + '月' + d.getDate() + '日' : text(d), title: text(r['見出し']), why: text(r['なぜ今']), body: text(r['本文']), url: safeUrl(r['URL']), pin: truthy(r['ピン']), _nd: nd };
   });
+  var newsOut = function (n) { return { id: n.id, goals: n.goals, src: n.src, from: n.from, date: n.date, title: n.title, why: n.why, body: n.body, url: n.url, pin: n.pin, nd: n._nd || '' }; };
+  var news = newsAll.filter(function (n) { return n.pin; }).concat(newsAll.filter(function (n) { return !n.pin && (!n._nd || n._nd >= nwFrom); })).slice(0, 40).map(newsOut);
+  var newsPast = newsAll.filter(function (n) { return !n.pin && n._nd && n._nd < nwFrom && n._nd >= nwPastFrom; }).slice(0, 120).map(newsOut);
 
   var shown = function (r) { return r['表示'] === '' || r['表示'] == null || truthy(r['表示']); };
   var topicOf = function (r) {
@@ -469,7 +475,7 @@ function buildBoot(today) {
     weather: weatherFor(trip[0] && trip[1] && today >= trip[0] && today <= trip[1] && s['旅行先の天気の場所'] ? s['旅行先の天気の場所'] : s['天気の場所'], today),
     today: today, duties: duties, dutiesAll: dutiesAll, swapsAhead: swapsAhead, skipped: skipped, shopSuggest: shopSuggest(shop), done: done, checked: checked, notes: notes, diary: diary, diaryPast: diaryPast,
     menu: menu, menuFrom: ymd(weekStart), menuTo: ymd(menuEnd), shopCats: shopCatsOf(shop), shopLastCat: shopLastCat(menu),
-    replies: replies, shop: shop, plans: plansFor(t, new Date(t.getFullYear(), t.getMonth(), t.getDate() + PLAN_DAYS - 1), s['カレンダーID']), plansFrom: ymd(t), plansTo: ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate() + PLAN_DAYS - 1)),   /* 今日から4週間（PLAN_DAYS） */ goals: goals, news: news,
+    replies: replies, shop: shop, plans: plansFor(t, new Date(t.getFullYear(), t.getMonth(), t.getDate() + PLAN_DAYS - 1), s['カレンダーID']), plansFrom: ymd(t), plansTo: ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate() + PLAN_DAYS - 1)),   /* 今日から4週間（PLAN_DAYS） */ goals: goals, news: news, newsPast: newsPast,
     photosReady: photoFolders().length > 0, photos: photoList(),
     people: ps.list.map(function (p) { return { name: p.name, ink: p.ink }; }), family: ps.family,
     ui: {
@@ -1032,6 +1038,20 @@ function addNote(n, me) {
 }
 
 /* 自分が書いた普通の申し送りの文を直す（担当替えの頼みは対象外）。相手への通知は出さない */
+/* ニュースのピン留め（気になる印）。ニュースの画面は人1向けなので人1だけ。ピン留めは7日たっても過去へ回らない */
+function pinNews(id, pin, me) {
+  if (!newsOwner(me)) return { ok: false, code: 'not_allowed' };
+  if (!id || typeof id !== 'string' || id.length > 60) return { ok: false, code: 'bad_request' };
+  var rows = rowsOf('ニュース');
+  for (var i = rows.length - 1; i >= 0; i--) {
+    var r = rows[i];
+    if (!text(r['見出し']) || idOf(r, ['見出し']) !== id) continue;
+    setCells('ニュース', r._row, { 'ピン': pin ? 'TRUE' : '' });
+    return { ok: true };
+  }
+  return { ok: false, code: 'not_found' };
+}
+
 function updateNote(id, text, me) {
   var body = String(text || '').slice(0, 1000).trim();
   if (!id || !body) return { ok: false, code: 'bad_request' };
@@ -1632,7 +1652,7 @@ function museList(me) {
     decisions: (D.decisions || []).filter(function (x) { return x.state !== '決まった'; }).map(function (x) { return { q: x.q, options: x.options, due: x.due }; }),
     outings: (D.outings || []).map(function (x) { return { name: x.name, date: x.date, place: x.place, state: x.state, go: x.go }; }),
     goals: newsOwner(me) ? (D.goals || []).map(function (g) { return { id: g.id, name: String(g.label).slice(0, 40), next: String(g.next).slice(0, 80) }; }) : [],   /* ニュースを足す時の「中期ID」。ニュースの画面は人1向けなので、人1の鍵だけ */
-    news: newsOwner(me) ? (D.news || []).slice(0, 15).map(function (n) { return { title: n.title, date: n.date, from: n.from, goals: n.goals }; }) : [],   /* 足す前に、同じ話がないか見る */
+    news: newsOwner(me) ? rowsOf('ニュース').filter(function (r) { return text(r['見出し']); }).slice(-15).reverse().map(function (r) { var d = r['日付']; return { title: text(r['見出し']), date: d instanceof Date ? (d.getMonth() + 1) + '月' + d.getDate() + '日' : text(d), from: text(r['発信元']), goals: text(r['中期ID']).split(/[,、\s]+/).filter(String) }; }) : [],   /* 足す前に、同じ話がないか見る（7日より前の分も含めて、シートの新しい順） */   /* 足す前に、同じ話がないか見る */
     notesForMe: (D.notes || []).filter(function (x) { return x.to === me.who && !x.read && !privIds[x.taskId]; }).map(function (x) { return { from: x.from, text: x.text }; })
   };
 }

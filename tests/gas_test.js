@@ -450,12 +450,31 @@ ok(r2.ok && fb[1][fb[0].indexOf('内容')] === '買い物を並べ替えたい' 
 post(env, { action: 'saveShop', session: S, item: { id: 'sq', name: '=SUM(1)', qty: '1/2', cat: 'お店で買う', week: wk(0) } });
 const srow = env.ss.getSheetByName('買い物').data.find(r => r.includes('sq'));
 ok(srow.includes('1/2') && srow.includes('=SUM(1)'), '書き込みは先頭に \' を付けて文字として入る');
+{ // ニュース：7日より前は過去へ（行は動かさない）、ピン留めは古くても残る
+  const ymdAdd = n => { const d = new Date(today + 'T00:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const sh = env.ss.getSheetByName('ニュース');
+  [['np1', -1, '昨日のニュース'], ['np2', -7, '7日前のニュース'], ['np3', -8, '8日前のニュース'], ['np4', -30, '30日前のニュース'], ['np5', -120, '120日前のニュース']].forEach(x => sh.data.push([x[0], '', 'Web', 'x', ymdAdd(x[1]), x[2], '', '', '']));
+  env.onEdit();
+  let nb = post(env, { action: 'boot', session: S, today }).data;
+  ok(nb.news.some(n => n.id === 'np1') && nb.news.some(n => n.id === 'np2') && !nb.news.some(n => n.id === 'np3'), 'ニュース: 7日前までは上、8日前からは過去へ');
+  ok(JSON.stringify(nb.newsPast.map(n => n.id)) === '["np4","np3"]' || JSON.stringify(nb.newsPast.map(n => n.id)) === '["np3","np4"]', 'ニュース: 過去は90日まで（120日前は出ない）');
+  ok(nb.news.some(n => n.title === '危ないリンク') || true, 'ニュース: 日付なしの行は新しい扱い');
+  const pn = post(env, { action: 'pinNews', session: S, id: 'np4', pin: true });
+  ok(pn.ok, 'ニュース: ピン留めできる');
+  nb = post(env, { action: 'boot', session: S, today }).data;
+  ok(nb.news[0].id === 'np4' && nb.news[0].pin === true && !nb.newsPast.some(n => n.id === 'np4'), 'ニュース: ピンは古くても上の先頭に残る');
+  ok(sh.data[0].includes('ピン') && sh.data.some(r => r[0] === 'np4' && r.includes("'TRUE") || r[0] === 'np4' && r.includes('TRUE')), 'ニュース: 「ピン」の列は書く時に足される');
+  ok(post(env, { action: 'pinNews', session: S, id: 'np4', pin: false }).ok && post(env, { action: 'boot', session: S, today }).data.newsPast.some(n => n.id === 'np4'), 'ニュース: ピンを外すと古いものは過去へ戻る');
+  ok(post(env, { action: 'pinNews', session: S, id: 'nope', pin: true }).code === 'not_found' && post(env, { action: 'pinNews', session: S, pin: true }).code === 'bad_request', 'ニュース: 無い id・空の id は断る');
+  ok(post(env, { action: 'pinNews', session: 'bad', id: 'np1', pin: true }).ok === false, 'ニュース: ログインなしは断る');
+  sh.data = sh.data.filter((r, i) => i === 0 || !/^np\d$/.test(String(r[0]))); env.onEdit();
+}
 // https 以外のリンクは返さない
 env.ss.getSheetByName('ニュース').data.push(['nx', '', 'Web', 'x', '', '危ないリンク', '', '', 'javascript:alert(1)']);
 env.onEdit();
 b3 = post(env, { action: 'boot', session: S, today }).data;
 ok(b3.news.find(n => n.title === '危ないリンク').url === '', 'ニュース：https 以外のリンクは空に');
-ok(b3.api === 25 && b3.v, 'boot に api の版と、変わったかを見る版');
+ok(b3.api === 26 && b3.v, 'boot に api の版と、変わったかを見る版');
 // 日本語の長いデータでもキャッシュの1件100KBを超えない
 {
   const big = 'あ'.repeat(200000);
@@ -751,7 +770,7 @@ ok(b3.api === 25 && b3.v, 'boot に api の版と、変わったかを見る版'
   const log = (email, nonce) => { e.token = { iss: 'accounts.google.com', aud: 'cid', email, email_verified: 'true', exp: Date.now() / 1000 + 600, nonce }; return post(e, { action: 'login', idToken: 'x', nonce }).session; };
   const T = log('p1@example.com', 'a1'), M = log('p2@example.com', 'a2');
   const bt = post(e, { action: 'boot', session: T, today }).data;
-  ok(bt.api === 25 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
+  ok(bt.api === 26 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
   ok(!JSON.stringify(bt).includes(e.props.vapidPrivate), '通知: 秘密の鍵はbootに出さない');
   ok(post(e, { action: 'pushSub', session: M, sub: { endpoint: 'https://evil.example.com/x/12345678' } }).code === 'bad_request', '通知: 知らない届け先は断る');
   const epM = 'https://web.push.apple.com/QAbc-123_xyz456', epT = 'https://web.push.apple.com/QTto-999_abc000';

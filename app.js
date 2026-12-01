@@ -1467,6 +1467,23 @@
     this.send('updateNote', { id: id, text: text }, revert);
     this.showToast('申し送りを直しました', null);
   };
+  /* ニュースのピン留め（気になる印）。GAS 26 から。ピンは7日たっても過去へ回らない。外すと、7日より古ければ過去へ戻る */
+  App.prototype.pinNewsOk = function () { return DEMO || Number((this.state.data || {}).api || 0) >= 26; };
+  App.prototype.pinNewsById = function (id, on) {
+    var revert = this.snapshot(), cut = ymd(new Date(Date.now() - 7 * 864e5));
+    this.mutate(function (d) {
+      var a = d.news || [], b = d.newsPast || [], it = a.filter(function (x) { return x.id === id; })[0] || b.filter(function (x) { return x.id === id; })[0];
+      if (!it) return;
+      it.pin = !!on;
+      var old = !!(it.nd && it.nd < cut);
+      d.news = a.filter(function (x) { return x.id !== id; }); d.newsPast = b.filter(function (x) { return x.id !== id; });
+      if (on) d.news.unshift(it); else if (old) d.newsPast.unshift(it); else d.news.push(it);
+      d.news = d.news.filter(function (x) { return x.pin; }).concat(d.news.filter(function (x) { return !x.pin; }));
+    });
+    this.send('pinNews', { id: id, pin: !!on }, revert);
+    this.showToast(on ? 'ピン留めしました' : 'ピン留めを外しました', null);
+    USAGE.add('act:news_pin');
+  };
   App.prototype.deleteNoteById = function (id) {
     var revert = this.snapshot();
     if (this.state.noteEditId === id) this.setState({ noteEditId: null, draft: '' });
@@ -2509,15 +2526,33 @@
         countStyle: 'min-width: 20px; height: 20px; padding: 0 4px; box-sizing: border-box; border-radius: var(--r-btn); display: inline-flex; align-items: center; justify-content: center; font-size: var(--t-cap); ' + (on ? 'background: rgba(255,255,255,.2)' : 'background: var(--fill); color: var(--label2)')
       };
     });
+    var pinOk = self.pinNewsOk();
+    var pinVM = function (n) {
+      var on = !!n.pin;
+      return { canPin: pinOk, pinLabel: on ? 'ピン留めを外す' : 'ピン留めする', pinPressed: on ? 'true' : 'false', pinOn: on, pin: function () { self.pinNewsById(n.id, !on); },
+        pinStyle: 'margin-left: auto; width: 44px; height: 44px; margin-top: -10px; margin-right: -10px; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: var(--r-btn); background: transparent; cursor: pointer; color: ' + (on ? '#FFFFFF' : 'rgba(255,255,255,.7)'),
+        pinFill: on ? 'currentColor' : 'none' };
+    };
+    var pastRaw = D.newsPast || [], pastOpen = !!st.newsPastOpen;
+    var newsPast = {
+      show: pastRaw.length > 0, open: pastOpen, expanded: pastOpen ? 'true' : 'false',
+      label: pastOpen ? '過去のニュースを閉じる ⌃' : '過去のニュース（' + pastRaw.length + '件）⌄',
+      toggle: function () { self.setState({ newsPastOpen: !self.state.newsPastOpen }); USAGE.add('act:news_archive'); },
+      items: pastRaw.filter(function (n) { return goalId === 'all' || n.goals.indexOf(goalId) >= 0; }).map(function (n) {
+        var pv = pinVM(n);
+        return Object.assign({ title: n.title, why: n.why, url: n.url, meta: [n.from, n.date].filter(String).join('　'), more: (rCount['news:' + n.id] ? '詳細を見る（コメント' + rCount['news:' + n.id] + '件）' : '詳細を見る'), toggle: function () { self.openDetail('news', n.id); } }, pv,
+          { pinStyle: 'width: 44px; height: 44px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: var(--r-btn); background: transparent; cursor: pointer; color: var(--label2)' });
+      })
+    };
     var news = newsRaw.filter(function (n) { return goalId === 'all' || n.goals.indexOf(goalId) >= 0; }).map(function (n) {
       var open = !!st.newsOpen[n.id];
-      return {
+      return Object.assign(pinVM(n), {
         title: n.title, why: n.why, body: n.body, url: n.url, src: n.src, meta: n.from + (n.date ? '（' + n.date + '）' : ''),
         open: false, expanded: 'false', more: (rCount['news:' + n.id] ? '詳細を見る（コメント' + rCount['news:' + n.id] + '件）' : '詳細を見る'),
         toggle: function () { self.openDetail('news', n.id); },
         srcStyle: 'padding: 4px 8px; border-radius: var(--r-btn); font-size: var(--t-cap); font-weight: 700; background: rgba(255,255,255,.22); color: #FFFFFF',
         cardStyle: 'flex-shrink: 0; width: var(--w-slide); box-sizing: border-box; scroll-snap-align: start; display: flex; flex-direction: column; gap: 8px; min-height: 200px; padding: 18px; border-radius: var(--r-card); color: #FFFFFF; box-shadow: var(--shadow-card); background: linear-gradient(150deg, ' + TOPIC_TONES[hashIdx(n.id || n.title, TOPIC_TONES.length)].join(', ') + '); animation: ' + ((st.goalAnim || 0) % 2 ? 'slideA' : 'slideB') + ' .4s cubic-bezier(.2,.8,.2,1) both'
-      };
+      });
     });
 
     /* 予定：今日から4週間（GAS 18 までは2週間）を、押さなくても見えるように。上は週ごとのカレンダー（何日も続く予定は帯。ホームでは2週間ぶん）、下は日ごとの一覧。
@@ -2922,7 +2957,7 @@
         }
         if (x.kind === 'diary' && (it = find(D.diary))) { title = (it.by || '') + 'の日記'; body = it.text; meta = it.time || ''; }
         if (x.kind === 'weekend' && (it = find(D.outings))) { title = it.name; body = it.note; url = it.url; meta = [it.kind, it.date, it.place].filter(String).join('・'); cta = ['直す・消す', function () { self.setState({ detail: null }); self.openOuting(it); }]; }
-        if (x.kind === 'news' && (it = find(D.news))) { title = it.title; body = [it.why, it.body].filter(String).join('\n\n'); url = it.url; meta = it.from + (it.date ? '（' + it.date + '）' : ''); }
+        if (x.kind === 'news' && (it = find(D.news) || find(D.newsPast))) { title = it.title; body = [it.why, it.body].filter(String).join('\n\n'); url = it.url; meta = it.from + (it.date ? '（' + it.date + '）' : ''); }
         var tgt = x.kind + ':' + x.id;
         var all0 = (D.replies || []).filter(function (r) { return r.target === tgt; }).sort(function (a, b) { return a.at - b.at; });
         var tops0 = all0.filter(function (r) { return !r.parent || !all0.some(function (p) { return p.id === r.parent; }); });
@@ -2954,7 +2989,7 @@
       openMuseAny: function () { self.openMuse('any'); }, openMuseMenu: function () { self.openMuse('menu'); },
       museBackdropStyle: backdrop(st.museOpen), museSheetStyle: sheetStyle(st.museOpen, 'max-height: 90vh; overflow-y: auto; '),
       appVersion: 'v' + APP_VERSION,
-      lazy: lazy, goalChips: goalChips, news: news, newsCount: news.length, newsEmpty: news.length === 0,
+      lazy: lazy, goalChips: goalChips, news: news, newsPast: newsPast, newsCount: news.length, newsEmpty: news.length === 0,
       goalOn: goalId !== 'all', goalNext: curGoal.next || '', goalDue: curGoal.due || '',
       goalCardStyle: 'margin: 0 16px; padding: 12px 16px; border-radius: var(--r-card); background: var(--done-soft); display: flex; flex-direction: column; gap: 4px; animation: rise .35s cubic-bezier(.2,.8,.2,1) both',
       planWeeks: planWeeks, planNoLimit: PL.pg > 0,   /* 先のページでは、ホームでも一覧をしぼらない（「すべて見る」は今日のページの話なので） */
@@ -3356,7 +3391,8 @@
           return out;
         })(), plansFrom: ymd(new Date()), plansTo: ymd(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() + 27)),
         goals: [{ id: 'ai', label: 'AI・仕組み', next: '家族の道具をそろえる', due: '12月末' }],
-        news: [{ id: 'w1', goals: ['ai'], src: 'Web', from: '見本', date: '', title: '見本のニュース', why: '見本モードです', body: '本番ではGASから読み込みます。', url: 'https://example.com' }],
+        news: [{ id: 'w1', goals: ['ai'], src: 'Web', from: '見本', date: '', nd: ymd(t), pin: false, title: '見本のニュース', why: '見本モードです', body: '本番ではGASから読み込みます。', url: 'https://example.com' }, { id: 'w2', goals: ['ai'], src: 'Muse', from: '見本', date: '', nd: ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate() - 2)), pin: false, title: '見本のニュース（2日前）', why: '', body: '', url: 'https://example.com/2' }],
+        newsPast: [{ id: 'w3', goals: ['ai'], src: 'Muse', from: '見本', date: '', nd: ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate() - 9)), pin: false, title: '見本の古いニュース（9日前）', why: '1週間より前', body: '', url: 'https://example.com/3' }],
         decisions: [{ id: 'q0', q: '見本：夏の旅行はどこにする？', options: ['見本：海', '見本：山'], due: '', state: '決まった', a1: '見本：海', a2: '見本：海', decided: '見本：海', note: '' },
           { id: 'q1', q: '見本：週末の朝ごはん、どうする？', options: ['見本：A案', '見本：B案', '話したい'], due: dd(5), state: '相談中', a1: '見本：A案', a2: '', decided: '', note: '' }],
         deadlines: [{ id: 'k1', what: '見本：保育園の書類を出す', due: ymd(t), who: 'まま', done: false, url: '', note: '' }, { id: 'k2', what: '見本：ペットホテルの予約', due: dd(9), who: 'とと', done: false, url: '', note: '' }],
@@ -3397,6 +3433,7 @@
         if (a === 'setDoneMany') (p.ids || []).forEach(function (id) { if (p.done) db.done[id] = true; else delete db.done[id]; });
         if (a === 'setShop') { if (p.checked) db.checked[p.itemId] = true; else delete db.checked[p.itemId]; }
         if (a === 'addNote') db.notes.unshift(p.note);
+        if (a === 'pinNews') { /* 画面側で入れ替え済み */ }
         if (a === 'updateNote') db.notes.forEach(function (x) { if (x.id === p.id) x.text = p.text; });
         if (a === 'deleteNote') db.notes = db.notes.filter(function (x) { return x.id !== p.id; });
         if (a === 'ackNote') db.notes.forEach(function (x) { if (x.id === p.id) x.read = p.read; });

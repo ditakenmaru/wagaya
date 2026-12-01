@@ -995,6 +995,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
           <span style="display: flex; align-items: center; gap: 8px">
             <span style="{{nw.srcStyle}}">{{nw.src}}</span>
             <span style="font-size: var(--t-cap); color: var(--label2)">{{nw.meta}}</span>
+            <sc-if value="{{nw.canPin}}" hint-placeholder-val="{{ false }}"><button type="button" data-news-pin="1" aria-pressed="{{nw.pinPressed}}" aria-label="{{nw.pinLabel}}" onClick="{{nw.pin}}" style="{{nw.pinStyle}}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="{{nw.pinFill}}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16v5M9 3h6l-1 6 3 3v2H7v-2l3-3z"></path></svg></button></sc-if>
           </span>
           <span style="font-size: var(--t-body); font-weight: 700; line-height: 1.45">{{nw.title}}</span>
           <span style="font-size: var(--t-foot); color: var(--accent); font-weight: 700; line-height: 1.5">{{nw.why}}</span>
@@ -1011,6 +1012,24 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
         <div style="flex-shrink: 0; width: 290px; box-sizing: border-box; padding: 16px; border-radius: var(--r-card); border: 2px dashed var(--sep); font-size: var(--t-sub); line-height: 1.7; color: var(--label2)">このやることに関係するニュースは、まだありません。</div>
       </sc-if>
     </div>
+    <sc-if value="{{newsPast.show}}" hint-placeholder-val="{{ false }}">
+      <div style="padding: 0 16px; display: flex; flex-direction: column; gap: 8px">
+        <button type="button" data-news-archive="1" aria-expanded="{{newsPast.expanded}}" onClick="{{newsPast.toggle}}" class="btn-link" style="align-self: flex-start; min-height: 44px; padding: 0 4px; font-size: var(--t-sub)">{{newsPast.label}}</button>
+        <sc-if value="{{newsPast.open}}" hint-placeholder-val="{{ false }}">
+          <sc-for list="{{newsPast.items}}" as="np" hint-placeholder-count="2">
+            <article data-news-past="1" style="background: var(--card); border-radius: var(--r-card); padding: 12px 8px 12px 16px; display: flex; align-items: flex-start; gap: 8px">
+              <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+                <span style="font-size: var(--t-cap); font-weight: 700; color: var(--label2)">{{np.meta}}</span>
+                <span style="font-size: var(--t-sub); font-weight: 700; line-height: 1.5; overflow-wrap: anywhere">{{np.title}}</span>
+                <span style="font-size: var(--t-foot); color: var(--label2); line-height: 1.5">{{np.why}}</span>
+                <button type="button" onClick="{{np.toggle}}" class="btn-link" style="align-self: flex-start; min-height: 44px; padding: 0; border: none; background: transparent; color: var(--accent); font-size: var(--t-sub); font-weight: 600; cursor: pointer">{{np.more}}</button>
+              </span>
+              <sc-if value="{{np.canPin}}" hint-placeholder-val="{{ false }}"><button type="button" data-news-pin="1" aria-pressed="{{np.pinPressed}}" aria-label="{{np.pinLabel}}" onClick="{{np.pin}}" style="{{np.pinStyle}}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="{{np.pinFill}}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16v5M9 3h6l-1 6 3 3v2H7v-2l3-3z"></path></svg></button></sc-if>
+            </article>
+          </sc-for>
+        </sc-if>
+      </div>
+    </sc-if>
     <sc-if value="{{more.news.show}}" hint-placeholder-val="{{ false }}">
       <button type="button" onClick="{{more.news.go}}" style="{{more.news.style}}">{{more.news.label}}</button>
     </sc-if>
@@ -1454,7 +1473,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=93"></script>
-<script src="app.js?v=93"></script>
+<script src="config.js?v=94"></script>
+<script src="app.js?v=94"></script>
 </body>
 </html>
