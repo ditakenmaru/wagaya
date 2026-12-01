@@ -1470,14 +1470,14 @@
   /* ニュースのピン留め（気になる印）。GAS 26 から。ピンは7日たっても過去へ回らない。外すと、7日より古ければ過去へ戻る */
   App.prototype.pinNewsOk = function () { return DEMO || Number((this.state.data || {}).api || 0) >= 26; };
   App.prototype.pinNewsById = function (id, on) {
-    var revert = this.snapshot(), cut = ymd(new Date(Date.now() - 7 * 864e5));
+    var revert = this.snapshot(), cut = ymd(new Date(Date.now() - 7 * 864e5)), cut90 = ymd(new Date(Date.now() - 90 * 864e5));
     this.mutate(function (d) {
       var a = d.news || [], b = d.newsPast || [], it = a.filter(function (x) { return x.id === id; })[0] || b.filter(function (x) { return x.id === id; })[0];
       if (!it) return;
       it.pin = !!on;
       var old = !!(it.nd && it.nd < cut);
       d.news = a.filter(function (x) { return x.id !== id; }); d.newsPast = b.filter(function (x) { return x.id !== id; });
-      if (on) d.news.unshift(it); else if (old) d.newsPast.unshift(it); else d.news.push(it);
+      if (on) d.news.unshift(it); else if (it.nd && it.nd < cut90) { /* 90日より古い物は、どちらにも出ない（GAS と同じ） */ } else if (old) d.newsPast.unshift(it); else d.news.push(it);
       d.news = d.news.filter(function (x) { return x.pin; }).concat(d.news.filter(function (x) { return !x.pin; }));
     });
     this.send('pinNews', { id: id, pin: !!on }, revert);
@@ -2533,12 +2533,12 @@
         pinStyle: 'margin-left: auto; width: 44px; height: 44px; margin-top: -10px; margin-right: -10px; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: var(--r-btn); background: transparent; cursor: pointer; color: ' + (on ? '#FFFFFF' : 'rgba(255,255,255,.7)'),
         pinFill: on ? 'currentColor' : 'none' };
     };
-    var pastRaw = D.newsPast || [], pastOpen = !!st.newsPastOpen;
+    var pastRaw = (D.newsPast || []).filter(function (n) { return goalId === 'all' || n.goals.indexOf(goalId) >= 0; }), pastOpen = !!st.newsPastOpen;
     var newsPast = {
       show: pastRaw.length > 0, open: pastOpen, expanded: pastOpen ? 'true' : 'false',
       label: pastOpen ? '過去のニュースを閉じる ⌃' : '過去のニュース（' + pastRaw.length + '件）⌄',
       toggle: function () { self.setState({ newsPastOpen: !self.state.newsPastOpen }); USAGE.add('act:news_archive'); },
-      items: pastRaw.filter(function (n) { return goalId === 'all' || n.goals.indexOf(goalId) >= 0; }).map(function (n) {
+      items: pastRaw.map(function (n) {
         var pv = pinVM(n);
         return Object.assign({ title: n.title, why: n.why, url: n.url, meta: [n.from, n.date].filter(String).join('　'), more: (rCount['news:' + n.id] ? '詳細を見る（コメント' + rCount['news:' + n.id] + '件）' : '詳細を見る'), toggle: function () { self.openDetail('news', n.id); } }, pv,
           { pinStyle: 'width: 44px; height: 44px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: var(--r-btn); background: transparent; cursor: pointer; color: var(--label2)' });

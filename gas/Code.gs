@@ -432,7 +432,7 @@ function buildBoot(today) {
     return { id: idOf(r, ['見出し']), goals: text(r['中期ID']).split(/[,、\s]+/).filter(String), src: text(r['出どころ']) || 'Web', from: text(r['発信元']), date: d instanceof Date ? (d.getMonth() + 1) + '月' + d.getDate() + '日' : text(d), title: text(r['見出し']), why: text(r['なぜ今']), body: text(r['本文']), url: safeUrl(r['URL']), pin: truthy(r['ピン']), _nd: nd };
   });
   var newsOut = function (n) { return { id: n.id, goals: n.goals, src: n.src, from: n.from, date: n.date, title: n.title, why: n.why, body: n.body, url: n.url, pin: n.pin, nd: n._nd || '' }; };
-  var news = newsAll.filter(function (n) { return n.pin; }).concat(newsAll.filter(function (n) { return !n.pin && (!n._nd || n._nd >= nwFrom); })).slice(0, 40).map(newsOut);
+  var news = newsAll.filter(function (n) { return n.pin; }).slice(0, 20).concat(newsAll.filter(function (n) { return !n.pin && (!n._nd || n._nd >= nwFrom); }).slice(0, 40)).map(newsOut);   /* ピンと新着は別々に数える（ピンが多くても新着が落ちない） */
   var newsPast = newsAll.filter(function (n) { return !n.pin && n._nd && n._nd < nwFrom && n._nd >= nwPastFrom; }).slice(0, 120).map(newsOut);
 
   var shown = function (r) { return r['表示'] === '' || r['表示'] == null || truthy(r['表示']); };
@@ -1046,7 +1046,7 @@ function pinNews(id, pin, me) {
   for (var i = rows.length - 1; i >= 0; i--) {
     var r = rows[i];
     if (!text(r['見出し']) || idOf(r, ['見出し']) !== id) continue;
-    setCells('ニュース', r._row, { 'ピン': pin ? 'TRUE' : '' });
+    setCells('ニュース', r._row, { 'ピン': (pin === true || pin === 'true') ? 'TRUE' : '' });
     return { ok: true };
   }
   return { ok: false, code: 'not_found' };
