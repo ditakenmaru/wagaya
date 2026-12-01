@@ -12,6 +12,8 @@ with sync_playwright() as p:
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto('http://localhost:%s/index.html?demo=1' % PORT); pg.wait_for_timeout(1800)
     t = pg.locator('[data-diary-archive]')
+    try: t.wait_for(timeout=5000)
+    except Exception: pass
     ok(t.count() == 1 and '3件' in t.inner_text(), '「過去の日記（アーカイブ 3件）」が出る')
     ok(pg.get_by_text('お風呂でふたりとも').count() == 0, '閉じている時は中身を出さない')
     t.scroll_into_view_if_needed(); t.click(); pg.wait_for_timeout(300)
