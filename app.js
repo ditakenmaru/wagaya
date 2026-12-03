@@ -1515,7 +1515,7 @@
       this.mutate(function (d) { d.topicsArchived = [Object.assign({ date: (now0.getMonth() + 1) + '/' + now0.getDate() }, t)].concat(d.topicsArchived || []); });
       this.setState({ editor: null, linksOpen: true });
       this.send('saveTopic', { topic: t }, rv0);
-      this.showToast('リンク集に「' + title + '」を入れました', null);
+      this.showToast('アーカイブに「' + title + '」を入れました', null);
       return;
     }
     var revert = this.snapshot();
@@ -1541,7 +1541,7 @@
     this.setState({ editor: null });
     this.send('saveTopic', { topic: nt }, revert);
     var self = this;
-    this.showToast(toArchive ? '「' + t.title + '」をリンク集にしまいました' : '「' + t.title + '」を話題に戻しました', function () { self.archiveTopic(t, !toArchive); self.setState({ toast: null }); });
+    this.showToast(toArchive ? '「' + t.title + '」をアーカイブに入れました' : '「' + t.title + '」を話題に戻しました', function () { self.archiveTopic(t, !toArchive); self.setState({ toast: null }); });
   };
   /* 話題の優先度：高くすると色が変わって一番前に来る */
   App.prototype.toggleTopicHigh = function (t) {
@@ -2195,7 +2195,7 @@
     var arch = D.topicsArchived || [];
     var linksArchive = {
       show: arch.length > 0, open: !!st.linksOpen, expanded: st.linksOpen ? 'true' : 'false',
-      label: st.linksOpen ? 'リンク集を閉じる ⌃' : 'リンク集（アーカイブ ' + arch.length + '件）⌄',
+      label: st.linksOpen ? 'アーカイブを閉じる ⌃' : 'アーカイブ（' + arch.length + '件）⌄',
       toggle: function () { self.setState({ linksOpen: !self.state.linksOpen }); USAGE.add('act:links_archive'); },
       items: arch.map(function (t) {
         return { title: t.title, note: t.note || '', hasNote: !!t.note, url: t.url, hasUrl: !!t.url, noUrl: !t.url, date: t.date || '',
@@ -2441,6 +2441,7 @@
         ed.toArchivePressed = E.toArchive ? 'true' : 'false'; ed.toArchiveStyle = pill(!!E.toArchive) + '; align-self: flex-start';
         ed.toggleToArchive = function () { self.editSet('toArchive', !self.state.editor.toArchive); };
         ed.archiveNow = function () { var tt = ((self.state.data || {}).topics || []).filter(function (x) { return x.id === E.id; })[0]; if (tt) self.archiveTopic(tt, true); };
+        ed.save = function () { self.saveTopic(); }; ed.del = function () { self.deleteTopic(); };   /* 直下の「消す」は下で「アーカイブする」に差し替える */
       } else if (E.kind === 'depart') {
         ed.save = function () { self.saveDepart(); }; ed.del = function () {};
         var nRel = ((self.state.data || {}).dutiesAll || []).filter(function (x) { return x.rel != null; }).length;
@@ -2498,6 +2499,12 @@
         clearTimeout(self.delTimer);
         self.delTimer = setTimeout(function () { if (self.state.editor && self.state.editor.confirmDel) self.editSet('confirmDel', false); }, 4000);
       };
+      /* 話題は消さずにアーカイブへ（2回押しは要らない。トーストの「元に戻す」で戻せる） */
+      if (E.kind === 'topic') {
+        ed.delLabel = 'アーカイブする';
+        ed.delStyle = 'min-height: 48px; border-radius: var(--r-btn); font-size: var(--t-sub); font-weight: 700; cursor: pointer; border: none; background: var(--fill); color: var(--label)';
+        ed.del = function () { ed.archiveNow(); };
+      }
     }
 
     var lazy = {};
