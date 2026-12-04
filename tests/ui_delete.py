@@ -12,7 +12,7 @@ with sync_playwright() as p:
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto('http://localhost:%s/index.html?demo=1' % PORT); pg.wait_for_timeout(1500)
     # 相談カード
-    pg.get_by_text('＋ 相談').first.click(); pg.wait_for_timeout(300)
+    pg.get_by_text('＋ 相談').first.click(); pg.wait_for_timeout(300); pg.locator('[role=dialog]:visible').get_by_role('button', name='選ぶ').click(); pg.wait_for_timeout(250)
     pg.fill('#ed-q', '見本：消す相談'); pg.get_by_role('button', name='保存').first.click(); pg.wait_for_timeout(600)
     card = pg.locator('.dcard', has_text='見本：消す相談')
     ok(card.count() == 1, '相談カードができる')

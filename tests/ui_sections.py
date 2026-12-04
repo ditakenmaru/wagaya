@@ -36,6 +36,7 @@ async def main():
         await page.screenshot(path='/tmp/s_decide.png')
         # 新しい相談を足す
         await page.get_by_role('button', name='相談を足す').click(); await page.wait_for_timeout(300)
+        await page.locator('[role=dialog]:visible').get_by_role('button', name='選ぶ').click(); await page.wait_for_timeout(250)
         await page.fill('#ed-q', 'ホットクックのセットは誰？')
         await page.fill('#ed-opts', 'とと\nまま')
         await page.get_by_role('button', name='保存する').click(); await page.wait_for_timeout(400)

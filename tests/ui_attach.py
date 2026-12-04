@@ -13,7 +13,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(viewport={'width': 390, 'height': 844})
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto('http://localhost:%s/index.html?demo=1' % PORT); pg.wait_for_timeout(1500)
-    pg.get_by_text('＋ 相談').first.click(); pg.wait_for_timeout(400)
+    pg.get_by_text('＋ 相談').first.click(); pg.wait_for_timeout(400); pg.locator('[role=dialog]:visible').get_by_role('button', name='選ぶ').click(); pg.wait_for_timeout(250)
     pg.fill('#ed-q', '見本：家具の配置')
     pg.set_input_files('#attach-pick', [{'name': 'a.png', 'mimeType': 'image/png', 'buffer': PNG}, {'name': '見積.pdf', 'mimeType': 'application/pdf', 'buffer': PDF}, {'name': 'x.txt', 'mimeType': 'text/plain', 'buffer': b'x'}])
     pg.wait_for_timeout(1500)
