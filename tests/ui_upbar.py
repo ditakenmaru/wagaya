@@ -14,7 +14,7 @@ with sync_playwright() as p:
     # 画像の読み込みを1.5秒遅らせて「送信中」を作る
     pg.add_init_script("""if(window.createImageBitmap){const o=window.createImageBitmap.bind(window);window.createImageBitmap=(...a)=>new Promise(r=>setTimeout(()=>r(o(...a)),1500));}const d=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');Object.defineProperty(HTMLImageElement.prototype,'src',{set(v){const t=this;setTimeout(()=>d.set.call(t,v),1500)},get(){return d.get.call(this)}});""")
     pg.goto('http://localhost:%s/index.html?demo=1' % PORT); pg.wait_for_timeout(1500)
-    pg.get_by_text('＋ 相談').first.click(); pg.wait_for_timeout(400)
+    pg.get_by_text('＋ 相談').first.click(); pg.wait_for_timeout(400); pg.locator('[role=dialog]:visible').get_by_role('button', name='選ぶ').click(); pg.wait_for_timeout(250)
     pg.fill('#ed-q', '見本：送信中に保存')
     pg.set_input_files('#attach-pick', [{'name': 'a.png', 'mimeType': 'image/png', 'buffer': PNG}]); pg.wait_for_timeout(300)
     pg.get_by_role('button', name='保存').first.click(); pg.wait_for_timeout(400)

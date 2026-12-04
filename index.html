@@ -538,12 +538,26 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
         <sc-if value="{{dc.hasNote}}" hint-placeholder-val="{{ false }}"><p style="{{dc.noteStyle}}">{{dc.note}}</p><sc-if value="{{dc.noteLong}}" hint-placeholder-val="{{ false }}"><button type="button" aria-expanded="{{dc.noteOpenAria}}" onClick="{{dc.noteToggle}}" class="btn-link dnote-btn" style="align-self: flex-start; min-height: 44px; padding: 0; border: none; background: transparent; color: var(--accent); font-size: var(--t-sub); font-weight: 600; cursor: pointer">{{dc.noteLabel}}</button></sc-if></sc-if>
         <sc-if value="{{dc.hasFiles}}" hint-placeholder-val="{{ false }}"><div role="group" aria-label="参考の画像・PDF" style="display: flex; gap: 8px; overflow-x: auto; padding: 2px 0"><sc-for list="{{dc.files}}" as="af" hint-placeholder-count="0"><button type="button" aria-label="{{af.label}}" onClick="{{af.open}}" style="{{af.style}}"><sc-if value="{{af.isImg}}" hint-placeholder-val="{{ true }}"><img src="{{af.src}}" alt="{{af.name}}" style="width: 100%; height: 100%; object-fit: cover; display: block"></sc-if><sc-if value="{{af.isPdf}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-foot); font-weight: 700">PDF</span><span style="max-width: 126px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-cap); color: var(--label2)">{{af.name}}</span></sc-if></button></sc-for><sc-if value="{{dc.hasMoreFiles}}" hint-placeholder-val="{{ false }}"><button type="button" aria-label="残りの添付も見る" onClick="{{dc.openAll}}" style="flex-shrink: 0; box-sizing: border-box; width: 72px; height: 72px; border: 1px solid var(--sep); border-radius: 12px; background: var(--card); color: var(--label); font-size: var(--t-body); font-weight: 700; cursor: pointer">{{dc.moreFiles}}</button></sc-if></div></sc-if>
         <sc-if value="{{dc.open}}" hint-placeholder-val="{{ true }}">
+          <sc-if value="{{dc.isWrite}}" hint-placeholder-val="{{ false }}">
+            <div role="group" aria-label="ふたりの答え" style="display: flex; flex-direction: column; gap: 8px">
+              <sc-for list="{{dc.wRows}}" as="wr" hint-placeholder-count="2">
+                <div style="display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: var(--r-btn); background: rgba(255,255,255,.96)"><span style="{{wr.badgeStyle}}; align-self: flex-start">{{wr.who}}</span><p style="{{wr.textStyle}}">{{wr.text}}</p></div>
+              </sc-for>
+              <textarea aria-label="{{dc.wAria}}" maxlength="1000" rows="3" value="{{dc.wDraft}}" onInput="{{dc.setW}}" placeholder="あなたの答え・考えを書く" class="field" style="box-sizing: border-box; width: 100%; padding: 12px; line-height: 1.6; resize: none; min-height: 84px"></textarea>
+              <button type="button" aria-label="{{dc.qAria}}に{{dc.wLabel}}" onClick="{{dc.wSend}}" class="btn btn-fill" style="min-height: 48px; font-size: var(--t-sub)">{{dc.wLabel}}</button>
+            </div>
+          </sc-if>
+          <sc-if value="{{dc.isChoose}}" hint-placeholder-val="{{ true }}">
           <div role="group" aria-label="答える" style="display: flex; flex-direction: column; gap: 8px">
             <sc-for list="{{dc.opts}}" as="op" hint-placeholder-count="3">
               <button type="button" aria-pressed="{{op.pressed}}" onClick="{{op.pick}}" style="{{op.style}}"><span>{{op.label}}</span><span style="display: flex; gap: 4px"><sc-for list="{{op.picks}}" as="pk" hint-placeholder-count="0"><span style="{{pk.style}}">{{pk.label}}</span></sc-for></span></button>
             </sc-for>
           </div>
+          <sc-if value="{{dc.hasNRows}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 4px"><sc-for list="{{dc.nRows}}" as="nr" hint-placeholder-count="0"><div style="display: flex; gap: 8px; align-items: baseline"><span style="{{nr.badgeStyle}}">{{nr.who}}</span><span style="font-size: var(--t-foot); line-height: 1.5; overflow-wrap: anywhere">{{nr.text}}</span></div></sc-for></div></sc-if>
+          <sc-if value="{{dc.canNote}}" hint-placeholder-val="{{ false }}"><div style="display: flex; gap: 8px"><input type="text" aria-label="{{dc.qAria}}へのひとこと（任意）" value="{{dc.nDraft}}" onInput="{{dc.setN}}" maxlength="200" placeholder="ひとこと（任意）" class="field" style="box-sizing: border-box; flex: 1; min-width: 0; min-height: 44px; padding: 0 12px"><button type="button" aria-label="{{dc.qAria}}のひとことを送る" onClick="{{dc.nSend}}" class="btn btn-gray" style="min-height: 44px; padding: 0 16px; font-size: var(--t-foot)">送る</button></div></sc-if>
+          </sc-if>
           <span class="dwait" style="font-size: var(--t-cap); color: var(--label2)">{{dc.waiting}}</span>
+          <sc-if value="{{dc.canWriteDecide}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 8px"><input type="text" aria-label="{{dc.qAria}}の決まったこと" value="{{dc.dDraft}}" onInput="{{dc.setD}}" maxlength="200" placeholder="決まったこと（一言）" class="field" style="box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 12px"><button type="button" onClick="{{dc.decideW}}" class="btn btn-fill" style="min-height: 48px; font-size: var(--t-sub)">これで決まりにする</button></div></sc-if>
           <sc-if value="{{dc.canDecide}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{dc.decide}}" class="btn btn-fill" style="min-height: 48px; font-size: var(--t-sub)">これで決まりにする</button></sc-if>
         </sc-if>
         <sc-if value="{{dc.decided}}" hint-placeholder-val="{{ false }}">
@@ -1333,11 +1347,20 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
       <sc-if value="{{ed.topicNew}}" hint-placeholder-val="{{ false }}"><button type="button" aria-pressed="{{ed.toArchivePressed}}" onClick="{{ed.toggleToArchive}}" style="{{ed.toArchiveStyle}}">アーカイブに入れる（話題には出さない）</button></sc-if>
     </sc-if>
     <sc-if value="{{ed.decide}}" hint-placeholder-val="{{ false }}">
+      <sc-if value="{{ed.typePick}}" hint-placeholder-val="{{ false }}">
+        <span class="lbl">どんな相談にする？</span>
+        <div role="group" aria-label="相談のタイプ" style="display: flex; flex-direction: column; gap: 8px">
+          <sc-for list="{{ed.typeChips}}" as="tc" hint-placeholder-count="2"><button type="button" onClick="{{tc.pick}}" class="btn btn-gray" style="display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 64px; padding: 10px 16px; text-align: left"><span style="font-size: var(--t-sub); font-weight: 700">{{tc.label}}</span><span style="font-size: var(--t-cap); color: var(--label2); font-weight: 500">{{tc.sub}}</span></button></sc-for>
+        </div>
+      </sc-if>
+      <sc-if value="{{ed.decFields}}" hint-placeholder-val="{{ true }}">
       <label for="ed-q" class="lbl">タイトル（短く）</label>
       <input id="ed-q" type="text" value="{{ed.q}}" onInput="{{ed.set.q}}" placeholder="例：週末の朝ごはん、どうする？" class="field" style="box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 12px">
       <sc-if value="{{ed.canSplit}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ed.splitQ}}" class="btn btn-gray" style="align-self: flex-start; min-height: 44px; padding: 0 16px; font-size: var(--t-foot)">最初の区切りまでをタイトルに、残りを説明にする</button></sc-if>
+      <sc-if value="{{ed.isChoose}}" hint-placeholder-val="{{ true }}">
       <label for="ed-opts" class="lbl">選択肢（改行で区切る。空なら「賛成・反対」）</label>
       <textarea id="ed-opts" rows="3" value="{{ed.options}}" onInput="{{ed.set.options}}" placeholder="A案：〜&#10;B案：〜" class="field" style="box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 12px; padding: 12px 12px; line-height: 1.6; resize: none"></textarea>
+      </sc-if>
       <label for="ed-qdue" class="lbl">いつまでに決めたいか</label>
       <input id="ed-qdue" type="date" value="{{ed.due}}" onInput="{{ed.set.due}}" onCommit="{{ed.set.due}}" class="field" style="box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 12px">
       <label for="ed-qnote" class="lbl">{{ed.noteLabel}}</label>
@@ -1347,7 +1370,8 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
         <div style="display: flex; gap: 14px; flex-wrap: wrap; align-items: center; padding: 8px 10px 0 0"><sc-for list="{{ed.files}}" as="ef" hint-placeholder-count="0"><div style="position: relative; flex-shrink: 0"><button type="button" aria-label="{{ef.label}}" onClick="{{ef.open}}" style="{{ef.style}}"><sc-if value="{{ef.isImg}}" hint-placeholder-val="{{ true }}"><img src="{{ef.src}}" alt="{{ef.name}}" style="width: 100%; height: 100%; object-fit: cover; display: block"></sc-if><sc-if value="{{ef.isPdf}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-foot); font-weight: 700">PDF</span><span style="max-width: 126px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-cap); color: var(--label2)">{{ef.name}}</span></sc-if></button><button type="button" aria-label="{{ef.removeLabel}}" onClick="{{ef.remove}}" style="position: absolute; top: -10px; right: -10px; width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--card); background: var(--label2); color: var(--card); font-size: 18px; line-height: 1; cursor: pointer; padding: 0">×</button></div></sc-for><sc-if value="{{ed.canAddFile}}" hint-placeholder-val="{{ true }}"><button type="button" aria-label="画像かPDFを選ぶ" onClick="{{ed.pickFile}}" class="btn btn-tint" style="width: 72px; height: 72px; flex-direction: column; gap: 2px; font-size: var(--t-cap)"><span aria-hidden="true" style="font-size: 24px; line-height: 1">＋</span><span>選ぶ</span></button></sc-if></div>
         <sc-if value="{{ed.uploading}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-cap); color: var(--label2)">送っています…</span></sc-if>
       </sc-if>
-      <span style="font-size: var(--t-cap); color: var(--label2); line-height: 1.6">2人の答えがそろった時だけ「決まり」にできます。「話したい」は決まりになりません。</span>
+      <span style="font-size: var(--t-cap); color: var(--label2); line-height: 1.6">{{ed.noteHint}}</span>
+      </sc-if>
     </sc-if>
     <sc-if value="{{ed.deadline}}" hint-placeholder-val="{{ false }}">
       <label for="ed-what" class="lbl">内容</label>
@@ -1472,7 +1496,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=95"></script>
-<script src="app.js?v=95"></script>
+<script src="config.js?v=96"></script>
+<script src="app.js?v=96"></script>
 </body>
 </html>

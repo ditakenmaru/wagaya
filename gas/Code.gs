@@ -18,7 +18,7 @@ var TZ = 'Asia/Tokyo';
 var DOWS = ['日', '月', '火', '水', '木', '金', '土'];
 var SESSION_DAYS = 180;
 var SNAP_SECONDS = 600;   // まとめたデータを覚えておく時間（予定・写真の更新の目安）
-var API_VERSION = 26;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
+var API_VERSION = 27;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
 var BACKUP_KEEP = 8;      // バックアップを何週分残すか
 
 /* 各シートの見出し（setupで足りない列を足すのに使う。並べ替えは自由） */
@@ -36,7 +36,7 @@ var SHEETS = {
   'ニュース': ['id', '中期ID', '出どころ', '発信元', '日付', '見出し', 'なぜ今', '本文', 'URL', 'ピン'],
   '話題': ['id', '見出し', 'URL', '説明', '日付', '表示', '優先'],
   '要望': ['id', '日時', '誰', '内容', '画面', '状態', 'メモ'],
-  '相談': ['id', '問い', '選択肢', '期限', '状態', '決まったこと', '人1の答え', '人2の答え', 'メモ', '作成', '添付'],
+  '相談': ['id', '問い', '選択肢', '期限', '状態', '決まったこと', '人1の答え', '人2の答え', 'メモ', '作成', '添付', 'タイプ', '人1のひとこと', '人2のひとこと'],
   '期限': ['id', '内容', '期限', '担当', '済', 'URL', 'メモ'],
   'お出かけ': ['id', '名前', '種類', '日付', '場所', 'URL', 'メモ', '人1', '人2', '状態', '行く日'],
   '使われ方': ['日付', '誰', '項目', '回数'],
@@ -145,7 +145,7 @@ function doPost(e) {
       case 'saveTopic': return out(withLock(function () { return saveTopic(req.topic || {}); }));
       case 'deleteTopic': return out(withLock(function () { return deleteById('話題', req.id, TOPIC_KEYS); }));
       case 'saveDecision': return out(withLock(function () { return saveDecision(req.item || {}, me); }));
-      case 'answerDecision': return out(withLock(function () { return answerDecision(req.id, req.answer, me); }));
+      case 'answerDecision': return out(withLock(function () { return answerDecision(req.id, req.answer, me, req.note); }));
       case 'decide': return out(withLock(function () { return decide(req.id, req.decided, !!req.reopen); }));
       case 'deleteDecision': return out(withLock(function () { var r0 = findById('相談', req.id, ['問い']), old0 = r0 ? cleanAttach(r0['添付']) : []; var res0 = deleteById('相談', req.id, ['問い']); if (old0.length) trashAttach(old0.map(function (f) { return f.id; })); return res0; }));
       case 'saveDeadline': return out(withLock(function () { return saveDeadline(req.item || {}); }));
@@ -453,7 +453,8 @@ function buildBoot(today) {
   var dsince = ymd(new Date(t.getTime() - 14 * 864e5));
   var decisions = rowsOf('相談').filter(function (r) { return text(r['問い']); }).map(function (r) {
     return { id: idOf(r, ['問い']), q: text(r['問い']), options: splitOptions(r['選択肢']), due: normDate(r['期限']), state: text(r['状態']) || '相談中', decided: text(r['決まったこと']),
-      a1: text(r['人1の答え']), a2: text(r['人2の答え']), note: text(r['メモ']), created: normDate(r['作成']), files: cleanAttach(r['添付']) };
+      a1: text(r['人1の答え']), a2: text(r['人2の答え']), note: text(r['メモ']), created: normDate(r['作成']), files: cleanAttach(r['添付']),
+      type: text(r['タイプ']) === '書く' ? 'write' : 'choose', n1: text(r['人1のひとこと']), n2: text(r['人2のひとこと']) };
   }).filter(function (x) { return x.state !== '決まった' || !x.created || x.created >= dsince || (x.due && x.due >= dsince); });
 
   /* 期限があるもの：済んでいないものと、済んで3日以内のもの */
@@ -1278,6 +1279,9 @@ function saveDecision(x, me) {
   var q = String(x.q || '').slice(0, 200).trim();
   if (!q || !x.id) return { ok: false, code: 'bad_request' };
   var opts = (x.options || []).map(function (o) { return String(o).slice(0, 60).trim(); }).filter(String);
+  var r0 = findById('相談', x.id, ['問い']);
+  var isWrite = r0 ? text(r0['タイプ']) === '書く' : x.type === 'write';   /* 既存の行は行のタイプが正（あとから変えない）。 タイプは作る時に決める（あとから変えない）。古い画面・Museは type を送らない＝選ぶ */
+  if (isWrite) opts = [];
   var obj = { id: String(x.id), '問い': q, '選択肢': opts.join('\n'), '期限': normDate(x.due), 'メモ': String(x.note || '').slice(0, 2000) };
   var files = x.files === undefined ? null : cleanAttach(x.files);   /* 古い画面は files を送らない＝触らない */
   var r = findById('相談', x.id, ['問い']);
@@ -1295,22 +1299,33 @@ function saveDecision(x, me) {
   if (files) obj['添付'] = JSON.stringify(files);
   if (r) {
     /* 問いか選択肢が変わったら、2人の答えを消して相談中に戻す（違う問いへの答えで決まりにならないように） */
-    if (text(r['問い']) !== q || splitOptions(r['選択肢']).join('\n') !== opts.join('\n')) { obj['人1の答え'] = ''; obj['人2の答え'] = ''; obj['状態'] = '相談中'; obj['決まったこと'] = ''; }
+    var wasWrite = text(r['タイプ']) === '書く';
+    if (wasWrite) { obj['選択肢'] = ''; }   /* 書いて答える相談の型は変えない */
+    if (text(r['問い']) !== q || (!wasWrite && splitOptions(r['選択肢']).join('\n') !== opts.join('\n'))) { obj['人1の答え'] = ''; obj['人2の答え'] = ''; obj['人1のひとこと'] = ''; obj['人2のひとこと'] = ''; obj['状態'] = '相談中'; obj['決まったこと'] = ''; }
     setCells('相談', r._row, obj);
   } else {
-    obj['状態'] = '相談中'; obj['作成'] = ymd(new Date()); appendObj('相談', obj);
-    if (me) notify(otherOf(me.who), me.who + 'から相談', q + (opts.length ? '\n' + opts.join('／') : ''), 'decide');
+    obj['状態'] = '相談中'; obj['作成'] = ymd(new Date()); if (isWrite) obj['タイプ'] = '書く'; appendObj('相談', obj);
+    if (me) notify(otherOf(me.who), me.who + 'から相談', q + (isWrite ? '\n（書いて答える）' : opts.length ? '\n' + opts.join('／') : ''), 'decide');
   }
   return { ok: true };
 }
 function personCol(me) { return people().list[0].name === me.who ? '人1' : '人2'; }
-function answerDecision(id, answer, me) {
+function answerDecision(id, answer, me, note) {
   var r = findById('相談', id, ['問い']);
   if (!r) return { ok: false, code: 'not_found' };
   if (text(r['状態']) === '決まった') return { ok: false, code: 'already_decided' };   // 変えたい時は「相談に戻す」から
-  var o = {}; o[personCol(me) + 'の答え'] = String(answer || '').slice(0, 60);
+  var isWrite = text(r['タイプ']) === '書く', col = personCol(me), o = {};
+  var ans = String(answer || '').slice(0, isWrite ? 1000 : 60).trim();
+  if (isWrite && /^(賛成|反対|話したい)$/.test(ans)) return { ok: false, code: 'bad_request' };   /* 古い画面が書く相談に選択肢を送っても、書いた文章を上書きしない */
+  var prevAns = text(r[col + 'の答え']);
+  o[col + 'の答え'] = ans;
+  if (!isWrite) {
+    /* 選ぶ：ひとこと（任意）。note を送らない古い画面では触らない。答えを外したらひとことも消す */
+    if (!ans) o[col + 'のひとこと'] = '';
+    else if (typeof note === 'string') o[col + 'のひとこと'] = note.slice(0, 200).trim();
+  }
   setCells('相談', r._row, o);
-  if (o[personCol(me) + 'の答え']) notify(otherOf(me.who), me.who + 'が相談に答えました', '「' + text(r['問い']) + '」→ ' + o[personCol(me) + 'の答え'], 'decide');
+  if (ans && ans !== prevAns) notify(otherOf(me.who), me.who + (isWrite ? 'が相談に書きました' : 'が相談に答えました'), '「' + text(r['問い']) + '」' + (isWrite ? '' : '→ ' + ans.slice(0, 60)), 'decide');   /* 書く相談は本文を通知に出さない。答えが変わった時だけ通知 */
   return { ok: true };
 }
 /* 決まったにするのは、2人の答えがそろっている時だけ（片方の判断で決定扱いにしない） */
@@ -1319,6 +1334,13 @@ function decide(id, decided, reopen) {
   if (!r) return { ok: false, code: 'not_found' };
   if (reopen) { setCells('相談', r._row, { '状態': '相談中', '決まったこと': '' }); return { ok: true }; }
   var a1 = text(r['人1の答え']), a2 = text(r['人2の答え']);
+  if (text(r['タイプ']) === '書く') {   /* 書いて答える：2人とも書いた後、決まったこと（ひとこと）を書いて決まりにする */
+    var dt = String(decided || '').replace(/\s+/g, ' ').slice(0, 200).trim();
+    if (!a1 || !a2) return { ok: false, code: 'not_agreed' };
+    if (!dt) return { ok: false, code: 'bad_request' };
+    setCells('相談', r._row, { '状態': '決まった', '決まったこと': dt });
+    return { ok: true };
+  }
   if (!a1 || a1 !== a2 || a1 === '話したい') return { ok: false, code: 'not_agreed' };
   setCells('相談', r._row, { '状態': '決まった', '決まったこと': a1 });
   return { ok: true };
@@ -1693,7 +1715,7 @@ var MUSE_HELP = {
   'feedback.add': 'text, screen? アプリの要望・不具合（「ここ直しといて」）',
   'topic.add': 'title, url?(https), note? いま話している資料へのリンク',
   'news.add': 'title, goals?(中期の id をカンマ区切り。list の goals から。省くと全体向け), why?(なぜ今・80字まで), body?(本文・300字まで), from?(発信元), url?(https), date?(yyyy-mm-dd。省くと今日) ニュース画面に出る記事。同じ見出し・同じURLは足さない（skipped:true）',
-  'decision.add': 'q, options?:[..], due?, note? ふたりで決めることに出す（答えと決定はアプリで2人がする）',
+  'decision.add': 'q, options?:[..], due?, note?, type?("write"=書いて答える) ふたりで決めることに出す（答えと決定はアプリで2人がする）',
   'deadline.add': 'what, due?, who?, url?, note? 期限があるもの',
   'outing.add': 'name, kind?, date?, place?, url?, note? お出かけの候補',
   undo: 'id（足した時に返ったid）自分の鍵で足したものを24時間以内なら取り消す'
@@ -1782,7 +1804,7 @@ var MUSE_OPS = {
   },
   'decision.add': function (q, me) {
     var id = museId('q');
-    var r = saveDecision({ id: id, q: q.q, options: q.options || [], due: q.due, note: q.note }, me);
+    var r = saveDecision({ id: id, q: q.q, options: q.options || [], due: q.due, note: q.note, type: q.type === 'write' ? 'write' : '' }, me);
     return r.ok ? { ok: true, id: id, log: [['相談', id, q.q]] } : r;
   },
   'deadline.add': function (q, me) {

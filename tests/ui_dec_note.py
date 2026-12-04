@@ -11,7 +11,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(viewport={'width': 390, 'height': 844})
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto('http://localhost:%s/index.html?demo=1' % PORT); pg.wait_for_timeout(1500)
-    pg.get_by_text('＋ 相談').first.click(); pg.wait_for_timeout(300)
+    pg.get_by_text('＋ 相談').first.click(); pg.wait_for_timeout(300); pg.locator('[role=dialog]:visible').get_by_role('button', name='選ぶ').click(); pg.wait_for_timeout(250)
     ok(pg.get_by_text('タイトル（短く）').count() == 1, 'タイトルの欄')
     long_q = '売るもの　以下のものについてカテゴライズしてみました。いや、これは残しておいた方がいい、これは追加で売ろう'
     pg.fill('#ed-q', long_q)

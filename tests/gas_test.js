@@ -474,7 +474,7 @@ env.ss.getSheetByName('ニュース').data.push(['nx', '', 'Web', 'x', '', '危�
 env.onEdit();
 b3 = post(env, { action: 'boot', session: S, today }).data;
 ok(b3.news.find(n => n.title === '危ないリンク').url === '', 'ニュース：https 以外のリンクは空に');
-ok(b3.api === 26 && b3.v, 'boot に api の版と、変わったかを見る版');
+ok(b3.api === 27 && b3.v, 'boot に api の版と、変わったかを見る版');
 // 日本語の長いデータでもキャッシュの1件100KBを超えない
 {
   const big = 'あ'.repeat(200000);
@@ -515,6 +515,43 @@ ok(b3.api === 26 && b3.v, 'boot に api の版と、変わったかを見る版'
   post(env, { action: 'saveDecision', session: S, item: { id: 'q2', q: '帰省', options: ['先にとと実家、あとでまま実家', '12/29から'] } });
   bd = post(env, { action: 'boot', session: S, today }).data;
   ok(bd.decisions.find(x => x.id === 'q2').options.length === 2, '選択肢は「、」や「/」で分かれない');
+}
+// 決めること：タイプ（書いて答える・ひとこと）
+{
+  env.token = { iss: 'accounts.google.com', aud: 'cid', email: 'p2@example.com', email_verified: 'true', exp: Date.now() / 1000 + 600, nonce: 'n9' };
+  const S9 = post(env, { action: 'login', idToken: 'x', nonce: 'n9' }).session;
+  let r = post(env, { action: 'saveDecision', session: S, item: { id: 'w1', q: '次の旅行、どう思う？', type: 'write', options: ['無視される'], note: '背景' } });
+  let bd = post(env, { action: 'boot', session: S, today }).data;
+  let w = bd.decisions.find(x => x.id === 'w1');
+  ok(r.ok && w.type === 'write' && w.options.length === 0, '相談タイプ：書いて答える（選択肢は持たない）');
+  ok(bd.decisions.find(x => x.id === 'q2').type === 'choose', '相談タイプ：タイプ無しの相談は選ぶ');
+  const long = 'あ'.repeat(500);
+  post(env, { action: 'answerDecision', session: S, id: 'w1', answer: long });
+  r = post(env, { action: 'decide', session: S, id: 'w1', decided: '行く' });
+  ok(!r.ok && r.code === 'not_agreed', '書いて答える：片方だけでは決まらない');
+  post(env, { action: 'answerDecision', session: S9, id: 'w1', answer: 'いいと思う' });
+  bd = post(env, { action: 'boot', session: S, today }).data; w = bd.decisions.find(x => x.id === 'w1');
+  ok(w.a1.length === 500 && w.a2 === 'いいと思う', '書いて答える：長い答えを2人とも書ける');
+  r = post(env, { action: 'decide', session: S, id: 'w1', decided: '' });
+  ok(!r.ok && r.code === 'bad_request', '書いて答える：決まったことが空では決まらない');
+  r = post(env, { action: 'decide', session: S, id: 'w1', decided: '来春に行く' });
+  bd = post(env, { action: 'boot', session: S, today }).data; w = bd.decisions.find(x => x.id === 'w1');
+  ok(r.ok && w.state === '決まった' && w.decided === '来春に行く', '書いて答える：2人が書いた後に決まったことを書いて決まり');
+  post(env, { action: 'decide', session: S, id: 'w1', reopen: true });
+  post(env, { action: 'saveDecision', session: S, item: { id: 'w1', q: '次の旅行、どう思う？（直し）', options: ['A', 'B'] } });
+  bd = post(env, { action: 'boot', session: S, today }).data; w = bd.decisions.find(x => x.id === 'w1');
+  ok(w.type === 'write' && w.options.length === 0 && !w.a1 && !w.a2, '書いて答える：問いを直すと答えが消え、タイプは変わらない');
+  // 選ぶ：ひとこと
+  post(env, { action: 'saveDecision', session: S, item: { id: 'c1', q: '朝ごはん', options: ['パン', 'ご飯'] } });
+  post(env, { action: 'answerDecision', session: S, id: 'c1', answer: 'パン', note: 'ご飯は昨日だったので' });
+  bd = post(env, { action: 'boot', session: S, today }).data; let c = bd.decisions.find(x => x.id === 'c1');
+  ok(c.a1 === 'パン' && c.n1 === 'ご飯は昨日だったので', '選ぶ：ひとことを添えて答えられる');
+  post(env, { action: 'answerDecision', session: S, id: 'c1', answer: 'パン' });
+  bd = post(env, { action: 'boot', session: S, today }).data; c = bd.decisions.find(x => x.id === 'c1');
+  ok(c.n1 === 'ご飯は昨日だったので', '選ぶ：noteを送らない古い画面ではひとことを触らない');
+  post(env, { action: 'answerDecision', session: S, id: 'c1', answer: '' });
+  bd = post(env, { action: 'boot', session: S, today }).data; c = bd.decisions.find(x => x.id === 'c1');
+  ok(!c.a1 && !c.n1, '選ぶ：答えを外すとひとことも消える');
 }
 // 期限
 {
@@ -770,7 +807,7 @@ ok(b3.api === 26 && b3.v, 'boot に api の版と、変わったかを見る版'
   const log = (email, nonce) => { e.token = { iss: 'accounts.google.com', aud: 'cid', email, email_verified: 'true', exp: Date.now() / 1000 + 600, nonce }; return post(e, { action: 'login', idToken: 'x', nonce }).session; };
   const T = log('p1@example.com', 'a1'), M = log('p2@example.com', 'a2');
   const bt = post(e, { action: 'boot', session: T, today }).data;
-  ok(bt.api === 26 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
+  ok(bt.api === 27 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
   ok(!JSON.stringify(bt).includes(e.props.vapidPrivate), '通知: 秘密の鍵はbootに出さない');
   ok(post(e, { action: 'pushSub', session: M, sub: { endpoint: 'https://evil.example.com/x/12345678' } }).code === 'bad_request', '通知: 知らない届け先は断る');
   const epM = 'https://web.push.apple.com/QAbc-123_xyz456', epT = 'https://web.push.apple.com/QTto-999_abc000';
