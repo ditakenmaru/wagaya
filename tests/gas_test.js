@@ -189,7 +189,7 @@ b2 = post(env, { action: 'boot', session: S, today });
 ok(b2.data.weather && b2.data.weather.place === '東京' && b2.data.weather.max === 18 && b2.data.weather.pop === 70, '天気: 地名と最高気温と降水確率');
 // 続けた日数：昨日の担当を全部済にすると1日
 {
-  const y = (d => { const t = new Date(d + 'T00:00:00'); t.setDate(t.getDate() - 1); return t.toISOString().slice(0, 10); })(today);
+  const y = (d => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() - 1); return t.toISOString().slice(0, 10); })(today);   // UTC で計算（日本時間のパソコンでもずれない）
   const chkSh = env.ss.getSheetByName('チェック');
   const yd = new Date(y + 'T00:00:00'), dow = yd.getDay();
   const ids = b2.data.dutiesAll.filter(d => !d.date && (d.rule === '毎日' || !d.rule)).map(d => d.id);
