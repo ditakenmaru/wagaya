@@ -9,7 +9,7 @@ PowerShell ではなく Git Bash を使う（スクリプトがそのまま動�
 2. スタートメニューから「Git Bash」を開き、`npm i -g @google/clasp` → `clasp --version` で確認（以下はすべて Git Bash）
 3. **アプリ専用の Google アカウント**で https://script.google.com/home/usersettings を開き、「Google Apps Script API」をオン
 4. `clasp login` → 開いたブラウザで**アプリ専用のアカウント**を選ぶ（個人のアカウントではない）
-5. `git clone https://github.com/ditakenmaru/wagaya.git ~/wagaya && cd ~/wagaya`
+5. `git clone https://github.com/ditakenmaru/wagaya.git ~/Documents/wagaya && cd ~/Documents/wagaya`
 6. Apps Script のエディタの「プロジェクトの設定」→ スクリプト ID を写し、`echo '{"scriptId":"ここにID","rootDir":"gas"}' > .clasp.json`
 7. `clasp list-deployments` → `@HEAD` ではない方（今のウェブアプリ）の ID で、`echo 'ここにID' > .clasp-deploy`
 8. 最初の1回だけ確かめる：push は Apps Script の中身を丸ごと置き換える。エディタのファイルが「コード.gs」と appsscript.json だけか見ておく（ほかにあると消える）。入れた後は「コード.gs」が「Code.gs」という名前になる（動きは同じ）
@@ -17,7 +17,7 @@ PowerShell ではなく Git Bash を使う（スクリプトがそのまま動�
 .clasp.json・.clasp-deploy は .gitignore 済み（公開リポジトリに入らない）。
 
 ## 使い方
-Git Bash で `cd ~/wagaya && ./tools/gas-deploy.sh`
+Git Bash で `cd ~/Documents/wagaya && ./tools/gas-deploy.sh`
 1. GitHub の main を取り込む（gas/ に手元の変更があれば止まる）
 2. `node tests/gas_test.js` を流す（通らなければ止まる）
 3. 「API N を入れて公開します。よいですか？」に y
