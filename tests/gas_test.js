@@ -474,7 +474,7 @@ env.ss.getSheetByName('ニュース').data.push(['nx', '', 'Web', 'x', '', '危�
 env.onEdit();
 b3 = post(env, { action: 'boot', session: S, today }).data;
 ok(b3.news.find(n => n.title === '危ないリンク').url === '', 'ニュース：https 以外のリンクは空に');
-ok(b3.api === 27 && b3.v, 'boot に api の版と、変わったかを見る版');
+ok(b3.api === 28 && b3.v, 'boot に api の版と、変わったかを見る版');
 // 日本語の長いデータでもキャッシュの1件100KBを超えない
 {
   const big = 'あ'.repeat(200000);
@@ -552,6 +552,33 @@ ok(b3.api === 27 && b3.v, 'boot に api の版と、変わったかを見る版'
   post(env, { action: 'answerDecision', session: S, id: 'c1', answer: '' });
   bd = post(env, { action: 'boot', session: S, today }).data; c = bd.decisions.find(x => x.id === 'c1');
   ok(!c.a1 && !c.n1, '選ぶ：答えを外すとひとことも消える');
+}
+// アーカイブ（相談・申し送り・お出かけ）
+{
+  post(env, { action: 'saveDecision', session: S, item: { id: 'ar1', q: 'アーカイブの相談', options: ['A', 'B'] } });
+  let r = post(env, { action: 'archiveItem', session: S, kind: 'decision', id: 'ar1', on: true });
+  let bd = post(env, { action: 'boot', session: S, today }).data; let x = bd.decisions.find(d => d.id === 'ar1');
+  ok(r.ok && x && x.arch === true, 'アーカイブ：相談に印が付き、消えずに残る');
+  ok(!(bd.decisions || []).filter(d => !d.arch && d.state !== '決まった').some(d => d.id === 'ar1'), 'アーカイブ：相談中の一覧からは外れる');
+  post(env, { action: 'archiveItem', session: S, kind: 'decision', id: 'ar1', on: false });
+  bd = post(env, { action: 'boot', session: S, today }).data; x = bd.decisions.find(d => d.id === 'ar1');
+  ok(x && !x.arch, 'アーカイブ：戻せる');
+  r = post(env, { action: 'archiveItem', session: S, kind: 'zzz', id: 'ar1', on: true });
+  ok(!r.ok && r.code === 'bad_request', 'アーカイブ：知らない種類は断る');
+  r = post(env, { action: 'archiveItem', session: S, kind: 'decision', id: 'nope', on: true });
+  ok(!r.ok && r.code === 'not_found', 'アーカイブ：無い id は not_found');
+  post(env, { action: 'saveOuting', session: S, item: { id: 'ao1', name: 'アーカイブのお出かけ', kind: '公園' } });
+  post(env, { action: 'archiveItem', session: S, kind: 'outing', id: 'ao1', on: true });
+  bd = post(env, { action: 'boot', session: S, today }).data;
+  ok(!bd.outings.some(o => o.id === 'ao1') && bd.outingsPast.some(o => o.id === 'ao1' && o.arch), 'アーカイブ：お出かけは過去の一覧へ');
+  r = post(env, { action: 'archiveItem', session: S, kind: 'outing', id: 'ao1', on: 'maybe' });
+  ok(!r.ok && r.code === 'bad_request', 'アーカイブ：on が true／false 以外は断る');
+  r = post(env, { action: 'archiveItem', session: S, kind: 'note', id: 'nsw1', on: true });
+  ok(!r.ok && r.code === 'not_allowed', 'アーカイブ：担当替えの頼みは断る');
+  post(env, { action: 'addNote', session: S, note: { id: 'an1', to: 'まま', text: 'アーカイブの申し送り' } });
+  r = post(env, { action: 'archiveItem', session: S, kind: 'note', id: 'an1', on: true });
+  bd = post(env, { action: 'boot', session: S, today }).data;
+  ok(r.ok && !bd.notes.some(n => n.id === 'an1') && bd.notesPast.some(n => n.id === 'an1'), 'アーカイブ：申し送りは過去の一覧へ');
 }
 // 期限
 {
@@ -807,7 +834,7 @@ ok(b3.api === 27 && b3.v, 'boot に api の版と、変わったかを見る版'
   const log = (email, nonce) => { e.token = { iss: 'accounts.google.com', aud: 'cid', email, email_verified: 'true', exp: Date.now() / 1000 + 600, nonce }; return post(e, { action: 'login', idToken: 'x', nonce }).session; };
   const T = log('p1@example.com', 'a1'), M = log('p2@example.com', 'a2');
   const bt = post(e, { action: 'boot', session: T, today }).data;
-  ok(bt.api === 27 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
+  ok(bt.api === 28 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
   ok(!JSON.stringify(bt).includes(e.props.vapidPrivate), '通知: 秘密の鍵はbootに出さない');
   ok(post(e, { action: 'pushSub', session: M, sub: { endpoint: 'https://evil.example.com/x/12345678' } }).code === 'bad_request', '通知: 知らない届け先は断る');
   const epM = 'https://web.push.apple.com/QAbc-123_xyz456', epT = 'https://web.push.apple.com/QTto-999_abc000';

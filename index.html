@@ -622,14 +622,14 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
                 <span style="{{da.qStyle}}">{{da.q}}</span>
               </div>
               <div style="display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: var(--r-btn); background: var(--done-soft)">
-                <span style="font-size: var(--t-cap); font-weight: 700; color: var(--done)">✓ 決まった</span>
+                <span style="font-size: var(--t-cap); font-weight: 700; color: var(--done)">{{da.statusLabel}}</span>
                 <span style="font-size: var(--t-body); font-weight: 700; line-height: 1.5; color: var(--label)">{{da.decidedText}}</span>
               </div>
               <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap">
                 <button type="button" onClick="{{da.more.go}}" style="{{da.more.style}}">{{da.more.label}}</button>
-                <button type="button" onClick="{{da.reopen}}" class="btn btn-gray" style="min-height: 44px; padding: 0 12px; font-size: var(--t-foot)">相談に戻す</button>
+                <sc-if value="{{da.showReopen}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{da.reopen}}" class="btn btn-gray" style="min-height: 44px; padding: 0 12px; font-size: var(--t-foot)">相談に戻す</button></sc-if>
                 <button type="button" onClick="{{da.edit}}" class="btn btn-gray" style="min-height: 44px; padding: 0 12px; font-size: var(--t-foot)">編集</button>
-                <button type="button" onClick="{{da.del}}" style="{{da.delStyle}}">{{da.delLabel}}</button>
+                <sc-if value="{{da.showDel}}" hint-placeholder-val="{{ false }}"><button type="button" aria-label="{{da.restoreLabel}}" onClick="{{da.del}}" style="{{da.delStyle}}">{{da.delLabel}}</button></sc-if>
               </div>
             </article>
           </sc-for>
@@ -910,6 +910,19 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
       </sc-for>
       <sc-if value="{{outingsEmpty}}" hint-placeholder-val="{{ false }}"><div style="flex-shrink: 0; width: 280px; box-sizing: border-box; padding: 16px; border-radius: var(--r-card); border: 2px dashed var(--sep); font-size: var(--t-foot); line-height: 1.7; color: var(--label2)">週末に行きたいところの候補を置く場所です。「＋ 候補」から足して、2人で「行きたい」を押し、行く日を決めます。</div></sc-if>
     </div>
+    <sc-if value="{{outingsPast.show}}" hint-placeholder-val="{{ false }}">
+      <button type="button" data-outings-past="1" aria-expanded="{{outingsPast.expanded}}" onClick="{{outingsPast.toggle}}" class="btn-link" style="align-self: flex-start; min-height: 44px; padding: 0 4px; font-size: var(--t-sub)">{{outingsPast.label}}</button>
+      <sc-if value="{{outingsPast.open}}" hint-placeholder-val="{{ false }}">
+        <div role="list" aria-label="過去のお出かけ" style="display: flex; flex-direction: column; background: var(--card); border-radius: var(--r-card); overflow: hidden">
+          <sc-for list="{{outingsPast.items}}" as="op" hint-placeholder-count="1">
+            <div role="listitem" style="display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--sep)">
+              <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: var(--t-body); font-weight: 600; overflow-wrap: anywhere">{{op.name}}</span><span style="font-size: var(--t-cap); color: var(--label2)">{{op.meta}}</span></div>
+              <sc-if value="{{op.canRestore}}" hint-placeholder-val="{{ false }}"><button type="button" aria-label="{{op.restoreLabel}}" onClick="{{op.restore}}" class="btn btn-gray" style="min-height: 44px; padding: 0 14px; font-size: var(--t-foot)">戻す</button></sc-if>
+            </div>
+          </sc-for>
+        </div>
+      </sc-if>
+    </sc-if>
     <sc-if value="{{more.outings.show}}" hint-placeholder-val="{{ false }}">
       <button type="button" onClick="{{more.outings.go}}" style="{{more.outings.style}}">{{more.outings.label}}</button>
     </sc-if>
@@ -1140,6 +1153,20 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
         </sc-if>
       </div>
     </sc-for>
+    <sc-if value="{{notesPastShow}}" hint-placeholder-val="{{ false }}">
+      <button type="button" aria-expanded="{{notesPastExpanded}}" onClick="{{toggleNotesPast}}" class="btn-link" style="align-self: flex-start; min-height: 44px; padding: 0 4px; font-size: var(--t-sub)">{{notesPastLabel}}</button>
+      <sc-if value="{{notesPastOpen}}" hint-placeholder-val="{{ false }}">
+        <div role="list" aria-label="過去の申し送り" style="display: flex; flex-direction: column; gap: 8px">
+          <sc-for list="{{notesPast}}" as="np" hint-placeholder-count="1">
+            <div role="listitem" style="display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: var(--r-btn); background: var(--card2)">
+              <div style="display: flex; align-items: center; gap: 8px"><span style="{{np.fromBadge}}">{{np.from}}</span><span style="font-size: var(--t-cap); color: var(--label2)">→ {{np.to}}・{{np.when}}</span></div>
+              <p style="margin: 0; font-size: var(--t-foot); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere">{{np.text}}</p>
+              <sc-if value="{{np.canRestore}}" hint-placeholder-val="{{ false }}"><button type="button" aria-label="{{np.restoreLabel}}" onClick="{{np.restore}}" class="btn btn-gray" style="align-self: flex-start; min-height: 44px; padding: 0 14px; font-size: var(--t-foot)">戻す</button></sc-if>
+            </div>
+          </sc-for>
+        </div>
+      </sc-if>
+    </sc-if>
     <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--sep)">
       <sc-if value="{{notEditing}}" hint-placeholder-val="{{ true }}"><div role="group" aria-label="だれに送るか" style="display: flex; gap: 8px; align-items: center">
         <span class="lbl">宛先</span>
@@ -1496,7 +1523,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=97"></script>
-<script src="app.js?v=97"></script>
+<script src="config.js?v=98"></script>
+<script src="app.js?v=98"></script>
 </body>
 </html>
