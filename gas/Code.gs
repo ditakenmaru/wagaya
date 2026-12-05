@@ -18,7 +18,7 @@ var TZ = 'Asia/Tokyo';
 var DOWS = ['日', '月', '火', '水', '木', '金', '土'];
 var SESSION_DAYS = 180;
 var SNAP_SECONDS = 600;   // まとめたデータを覚えておく時間（予定・写真の更新の目安）
-var API_VERSION = 27;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
+var API_VERSION = 28;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
 var BACKUP_KEEP = 8;      // バックアップを何週分残すか
 
 /* 各シートの見出し（setupで足りない列を足すのに使う。並べ替えは自由） */
@@ -27,7 +27,7 @@ var SHEETS = {
   '画面': ['キー', '見出し', 'みんなのタブ', '人のタブ', '順番', '夜の順番', '旅行中', '見る人', '説明', '下のタブ', '朝の順番'],
   '担当': ['id', '時刻', 'やること', '担当', '曜日', '日付', '親', 'Museに出さない'],
   'チェック': ['日付', '種類', '対象ID', '済', '誰', '更新'],
-  '申し送り': ['id', '作成', 'from', 'to', 'taskId', 'task', 'text', '確認', '確認した人', '依頼', '依頼の日', '依頼の答え'],
+  '申し送り': ['id', '作成', 'from', 'to', 'taskId', 'task', 'text', '確認', '確認した人', '依頼', '依頼の日', '依頼の答え', 'アーカイブ'],
   '日記': ['id', '日付', '時刻', '誰', 'text', '対象'],
   '献立': ['日付', '料理', 'ホットクック', 'メモ', '材料', '作り方', '写真URL', '人数'],
   '買い物': ['週', 'id', '分類', '品名', '量'],
@@ -36,9 +36,9 @@ var SHEETS = {
   'ニュース': ['id', '中期ID', '出どころ', '発信元', '日付', '見出し', 'なぜ今', '本文', 'URL', 'ピン'],
   '話題': ['id', '見出し', 'URL', '説明', '日付', '表示', '優先'],
   '要望': ['id', '日時', '誰', '内容', '画面', '状態', 'メモ'],
-  '相談': ['id', '問い', '選択肢', '期限', '状態', '決まったこと', '人1の答え', '人2の答え', 'メモ', '作成', '添付', 'タイプ', '人1のひとこと', '人2のひとこと'],
+  '相談': ['id', '問い', '選択肢', '期限', '状態', '決まったこと', '人1の答え', '人2の答え', 'メモ', '作成', '添付', 'タイプ', '人1のひとこと', '人2のひとこと', 'アーカイブ'],
   '期限': ['id', '内容', '期限', '担当', '済', 'URL', 'メモ'],
-  'お出かけ': ['id', '名前', '種類', '日付', '場所', 'URL', 'メモ', '人1', '人2', '状態', '行く日'],
+  'お出かけ': ['id', '名前', '種類', '日付', '場所', 'URL', 'メモ', '人1', '人2', '状態', '行く日', 'アーカイブ'],
   '使われ方': ['日付', '誰', '項目', '回数'],
   'ふりかえり': ['週', '作成', '開いた回数', 'よく見たセクション', '見られていないセクション', 'よく使った操作', '未対応の要望', 'エラー', '気づき'],
   '改善ログ': ['日付', 'きっかけ', '仮説', '変えたこと', '結果', '状態'],
@@ -130,6 +130,7 @@ function doPost(e) {
       case 'ackNote': return out(withLock(function () { return ackNote(req.id, !!req.read, me); }));
       case 'pinNews': return out(withLock(function () { return pinNews(req.id, req.pin, me); }));
       case 'updateNote': return out(withLock(function () { return updateNote(req.id, req.text, me); }));
+      case 'archiveItem': return out(withLock(function () { return archiveItem(req.kind, req.id, req.on, me); }));
       case 'deleteNote': return out(withLock(function () { return deleteOwn('申し送り', req.id, 'from', me); }));
       case 'addDiary': return out(withLock(function () { return addDiary(req.entry, me); }));
       case 'deleteDiary': return out(withLock(function () { return deleteOwn('日記', req.id, '誰', me); }));
@@ -387,10 +388,14 @@ function buildBoot(today) {
   var streak = streakOf(dutyRows, doneBy, skipBy, firstDay, t);
 
   var since = Date.now() - 14 * 864e5;
-  var notes = rowsOf('申し送り').filter(function (r) { return r.id; }).map(function (r) {
-    return { id: String(r.id), createdAt: new Date(r['作成']).getTime(), from: whoOf(r.from), to: whoOf(r.to), taskId: text(r.taskId), task: text(r.task), text: text(r.text), read: truthy(r['確認']),
+  var noteMap = function (r) {
+    return { arch: truthy(r['アーカイブ']), id: String(r.id), createdAt: new Date(r['作成']).getTime(), from: whoOf(r.from), to: whoOf(r.to), taskId: text(r.taskId), task: text(r.task), text: text(r.text), read: truthy(r['確認']),
       ask: text(r['依頼']) === 'swap' ? 'swap' : '', askDate: normDate(r['依頼の日']), answer: text(r['依頼の答え']) };
-  }).filter(function (n) { return !n.read || n.createdAt >= since; });
+  };
+  var noteRows = rowsOf('申し送り').filter(function (r) { return r.id; }).map(noteMap);
+  /* 申し送り：アーカイブした物と、確認済みで2週間より前の物は「過去の申し送り」へ（新しい順に60件） */
+  var notes = noteRows.filter(function (n) { return !n.arch && (!n.read || n.createdAt >= since); });
+  var notesPast = noteRows.filter(function (n) { return n.arch || (n.read && n.createdAt < since); }).reverse().slice(0, 60);
 
   var diary = rowsOf('日記').filter(function (r) { return r.id && normDate(r['日付']) === today; }).map(function (r) {
     return { id: String(r.id), date: today, time: normTime(r['時刻']), by: whoOf(r['誰']), text: text(r.text), target: text(r['対象']) };
@@ -454,8 +459,10 @@ function buildBoot(today) {
   var decisions = rowsOf('相談').filter(function (r) { return text(r['問い']); }).map(function (r) {
     return { id: idOf(r, ['問い']), q: text(r['問い']), options: splitOptions(r['選択肢']), due: normDate(r['期限']), state: text(r['状態']) || '相談中', decided: text(r['決まったこと']),
       a1: text(r['人1の答え']), a2: text(r['人2の答え']), note: text(r['メモ']), created: normDate(r['作成']), files: cleanAttach(r['添付']),
-      type: text(r['タイプ']) === '書く' ? 'write' : 'choose', n1: text(r['人1のひとこと']), n2: text(r['人2のひとこと']) };
-  }).filter(function (x) { return x.state !== '決まった' || !x.created || x.created >= dsince || (x.due && x.due >= dsince); });
+      arch: truthy(r['アーカイブ']), type: text(r['タイプ']) === '書く' ? 'write' : 'choose', n1: text(r['人1のひとこと']), n2: text(r['人2のひとこと']) };
+  });
+  /* 相談：アーカイブ（arch）した物と決まった物は新しい順に最大100件まで。相談中の物は全部 */
+  (function () { var open = [], past = []; decisions.forEach(function (x) { (x.state === '決まった' || x.arch ? past : open).push(x); }); decisions = open.concat(past.slice(-100)); })();
 
   /* 期限があるもの：済んでいないものと、済んで3日以内のもの */
   var deadlines = rowsOf('期限').filter(function (r) { return text(r['内容']); }).map(function (r) {
@@ -464,15 +471,18 @@ function buildBoot(today) {
     .sort(function (a, b) { return (a.due || '9999') < (b.due || '9999') ? -1 : 1; });
 
   /* お出かけ：行った・やめた以外 */
-  var outings = rowsOf('お出かけ').filter(function (r) { return text(r['名前']); }).map(function (r) {
-    return { id: idOf(r, ['名前']), name: text(r['名前']), kind: text(r['種類']), date: normDate(r['日付']), place: text(r['場所']), url: safeUrl(r['URL']), note: text(r['メモ']),
+  var outingAll = rowsOf('お出かけ').filter(function (r) { return text(r['名前']); }).map(function (r) {
+    return { arch: truthy(r['アーカイブ']), id: idOf(r, ['名前']), name: text(r['名前']), kind: text(r['種類']), date: normDate(r['日付']), place: text(r['場所']), url: safeUrl(r['URL']), note: text(r['メモ']),
       like1: truthy(r['人1']), like2: truthy(r['人2']), state: text(r['状態']) || '候補', go: normDate(r['行く日']) };
-  }).filter(function (x) { return x.state !== '行った' && x.state !== 'やめた' && (!x.date || x.date >= today) && !(x.go && x.go < today); });
+  });
+  var outingLive = function (x) { return !x.arch && x.state !== '行った' && x.state !== 'やめた' && (!x.date || x.date >= today) && !(x.go && x.go < today); };
+  var outings = outingAll.filter(outingLive);
+  var outingsPast = outingAll.filter(function (x) { return !outingLive(x); }).reverse().slice(0, 60);   /* 過去のお出かけ（アーカイブ・行った・やめた・日が過ぎた） */
 
   var trip = tripRange(s['旅行の期間'], today);
   var ps = people();
   return {
-    topics: topics, topicsArchived: topicsArchived, decisions: decisions, deadlines: deadlines, outings: outings, streak: streak,
+    topics: topics, topicsArchived: topicsArchived, decisions: decisions, deadlines: deadlines, outings: outings, outingsPast: outingsPast, notesPast: notesPast, streak: streak,
     weather: weatherFor(trip[0] && trip[1] && today >= trip[0] && today <= trip[1] && s['旅行先の天気の場所'] ? s['旅行先の天気の場所'] : s['天気の場所'], today),
     today: today, duties: duties, dutiesAll: dutiesAll, swapsAhead: swapsAhead, skipped: skipped, shopSuggest: shopSuggest(shop), done: done, checked: checked, notes: notes, diary: diary, diaryPast: diaryPast,
     menu: menu, menuFrom: ymd(weekStart), menuTo: ymd(menuEnd), shopCats: shopCatsOf(shop), shopLastCat: shopLastCat(menu),
@@ -1040,6 +1050,17 @@ function addNote(n, me) {
 
 /* 自分が書いた普通の申し送りの文を直す（担当替えの頼みは対象外）。相手への通知は出さない */
 /* ニュースのピン留め（気になる印）。ニュースの画面は人1向けなので人1だけ。ピン留めは7日たっても過去へ回らない */
+/* 相談・申し送り・お出かけのアーカイブ（消さずに「過去」へ。on=false で戻す）。申し送りは自分が書いた物だけ */
+function archiveItem(kind, id, on, me) {
+  var M = { decision: ['相談', ['問い']], note: ['申し送り', ['text']], outing: ['お出かけ', ['名前']] }[kind];
+  if (!M || typeof id !== 'string' || !id || id.length > 80 || [true, false, 'true', 'false'].indexOf(on) < 0) return { ok: false, code: 'bad_request' };
+  var r = findById(M[0], id, M[1]);
+  if (!r) return { ok: false, code: 'not_found' };
+  if (kind === 'note' && (whoOf(r.from) !== me.who || text(r['依頼']) === 'swap')) return { ok: false, code: 'not_allowed' };   /* 自分が書いた普通の申し送りだけ（担当替えの頼みは取り消しの仕組みがある） */
+  setCells(M[0], r._row, { 'アーカイブ': (on === true || on === 'true') ? 'TRUE' : '' });
+  return { ok: true };
+}
+
 function pinNews(id, pin, me) {
   if (!newsOwner(me)) return { ok: false, code: 'not_allowed' };
   if (!id || typeof id !== 'string' || id.length > 60) return { ok: false, code: 'bad_request' };
@@ -1671,7 +1692,7 @@ function museList(me) {
     duties: (D.dutiesAll || []).filter(function (d) { return !d.privAny && !d.priv; }).map(function (d) { return { task: d.task, time: d.t == null ? '' : Math.floor(d.t / 60) + ':' + pad(d.t % 60), who: d.who, repeat: d.date ? '' : d.rule, date: d.date || '' }; }),
     plans: (function () { var t0 = parseYmd(today), lim = ymd(new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() + MUSE_PLAN_DAYS - 1)); return (D.plans || []).filter(function (p) { return p.date >= today && p.date <= lim; }); })(),   /* 画面は4週間になったが、Muse に渡すのは今までどおり2週間 */
     deadlines: (D.deadlines || []).filter(function (x) { return !x.done; }).map(function (x) { return { what: x.what, due: x.due, who: x.who }; }),
-    decisions: (D.decisions || []).filter(function (x) { return x.state !== '決まった'; }).map(function (x) { return { q: x.q, options: x.options, due: x.due }; }),
+    decisions: (D.decisions || []).filter(function (x) { return x.state !== '決まった' && !x.arch; }).map(function (x) { return { q: x.q, options: x.options, due: x.due }; }),
     outings: (D.outings || []).map(function (x) { return { name: x.name, date: x.date, place: x.place, state: x.state, go: x.go }; }),
     goals: newsOwner(me) ? (D.goals || []).map(function (g) { return { id: g.id, name: String(g.label).slice(0, 40), next: String(g.next).slice(0, 80) }; }) : [],   /* ニュースを足す時の「中期ID」。ニュースの画面は人1向けなので、人1の鍵だけ */
     news: newsOwner(me) ? rowsOf('ニュース').filter(function (r) { return text(r['見出し']); }).slice(-15).reverse().map(function (r) { var d = r['日付']; return { title: text(r['見出し']), date: d instanceof Date ? (d.getMonth() + 1) + '月' + d.getDate() + '日' : text(d), from: text(r['発信元']), goals: text(r['中期ID']).split(/[,、\s]+/).filter(String) }; }) : [],   /* 足す前に、同じ話がないか見る（7日より前の分も含めて、シートの新しい順） */   /* 足す前に、同じ話がないか見る */
