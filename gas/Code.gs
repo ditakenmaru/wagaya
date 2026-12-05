@@ -18,7 +18,7 @@ var TZ = 'Asia/Tokyo';
 var DOWS = ['日', '月', '火', '水', '木', '金', '土'];
 var SESSION_DAYS = 180;
 var SNAP_SECONDS = 600;   // まとめたデータを覚えておく時間（予定・写真の更新の目安）
-var API_VERSION = 28;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
+var API_VERSION = 29;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
 var BACKUP_KEEP = 8;      // バックアップを何週分残すか
 
 /* 各シートの見出し（setupで足りない列を足すのに使う。並べ替えは自由） */
@@ -329,6 +329,8 @@ function buildBoot(today) {
   var weekStart = new Date(t.getFullYear(), t.getMonth(), t.getDate() - t.getDay());
   /* 献立は今週と来週（日〜土を MENU_WEEKS 週）。金曜に来週を考えられるように */
   var menuEnd = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 7 * MENU_WEEKS - 1);
+  var menuEnd2 = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 13);   /* 画面の7日の窓は今日が左はし。「その先」まで14日分を必ず返す（土曜でも先が空にならない） */
+  if (menuEnd2 > menuEnd) menuEnd = menuEnd2;
   var dow = t.getDay();
   var s = settings();
 
@@ -485,7 +487,7 @@ function buildBoot(today) {
     topics: topics, topicsArchived: topicsArchived, decisions: decisions, deadlines: deadlines, outings: outings, outingsPast: outingsPast, notesPast: notesPast, streak: streak,
     weather: weatherFor(trip[0] && trip[1] && today >= trip[0] && today <= trip[1] && s['旅行先の天気の場所'] ? s['旅行先の天気の場所'] : s['天気の場所'], today),
     today: today, duties: duties, dutiesAll: dutiesAll, swapsAhead: swapsAhead, skipped: skipped, shopSuggest: shopSuggest(shop), done: done, checked: checked, notes: notes, diary: diary, diaryPast: diaryPast,
-    menu: menu, menuFrom: ymd(weekStart), menuTo: ymd(menuEnd), shopCats: shopCatsOf(shop), shopLastCat: shopLastCat(menu),
+    menu: menu, menuFrom: ymd(weekStart), menuTo: ymd(menuEnd), calSync: calSyncInfo(s), shopCats: shopCatsOf(shop), shopLastCat: shopLastCat(menu),
     replies: replies, shop: shop, plans: plansFor(t, new Date(t.getFullYear(), t.getMonth(), t.getDate() + PLAN_DAYS - 1), s['カレンダーID']), plansFrom: ymd(t), plansTo: ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate() + PLAN_DAYS - 1)),   /* 今日から4週間（PLAN_DAYS） */ goals: goals, news: news, newsPast: newsPast,
     photosReady: photoFolders().length > 0, photos: photoList(),
     people: ps.list.map(function (p) { return { name: p.name, ink: p.ink }; }), family: ps.family,
@@ -1725,7 +1727,22 @@ function addToShop(list, cat) {
   return { added: add.map(function (a) { return a['品名']; }), skipped: skipped, log: log };
 }
 
+/* TimeTree→Google カレンダーの転記（Muse がする）の「最後に動いた時刻」。Muse が実行のたびに報告し、時刻は GAS が決める（Muse の申告は件数と元だけ）。
+ * 画面は、この時刻が12時間より古いと「転記が止まっているかも」と小さく知らせる（動いている証拠が無いまま気づけないのを防ぐ） */
+function calSyncInfo(s) {
+  var at = s['転記の最終実行'];
+  if (!at) return null;
+  if (!/^\d{4}-\d{2}-\d{2} \d{1,2}:\d{2}$/.test(at)) return { at: String(at).slice(0, 20), ms: 1, n: 0, src: '' };   /* 手で直して型が変わった等：読めない時は「ずっと前」にして知らせを出す（黙って消さない） */
+  var m = at.match(/^(\d{4})-(\d{2})-(\d{2}) (\d{1,2}):(\d{2})$/);
+  return { at: at, ms: Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4] - 9, +m[5]), n: Number(s['転記の件数']) || 0, src: String(s['転記の元'] || '').slice(0, 20) };
+}
+function setSetting(key, val, note) {
+  var rs = rowsOf('設定').filter(function (x) { return text(x['項目']) === key; });
+  if (rs.length) rs.forEach(function (r) { setCells('設定', r._row, { '値': val }); }); else appendObj('設定', { '項目': key, '値': val, '説明': note || '' });
+}
+
 var MUSE_HELP = {
+  'sync.report': 'source?(転記の元。例 TimeTree・20字まで), count?(今回足した・直した予定の数。0〜9999) 転記を終えるたびに1回。時刻は GAS が決める。アプリは12時間以上報告が無いと「転記が止まっているかも」と知らせる。失敗した時は報告しない（報告しないことで気づく）',
   list: '今の一覧を見る（買い物・献立・担当・予定・期限・相談・お出かけ・自分宛ての申し送り）',
   history: 'kind（menu＝過去の献立 / shopTrend＝品ごとの買い方 / dutyBalance＝担当ごと・人ごとの済の回数）, weeks?(1〜8。既定 menu・shopTrend 8、dutyBalance 4) 読むだけ。鍵ごとに読める種類が決まっている',
   'shop.add': 'items:[{name, qty?, cat?}] 買い物リストに足す（まだ買っていない同じ品名は足さない）',
@@ -1743,6 +1760,15 @@ var MUSE_HELP = {
 };
 
 var MUSE_OPS = {
+  'sync.report': function (q) {
+    var src = typeof q.source === 'string' ? q.source.replace(/\s+/g, ' ').slice(0, 20).trim() : '';
+    var n = Math.max(0, Math.min(9999, Math.round(Number(q.count) || 0)));
+    var at = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd H:mm');
+    setSetting('転記の最終実行', at, 'Muse が転記を終えた時刻（GASが書く）。手で直さない');
+    setSetting('転記の件数', String(n), '今回の転記で足した・直した予定の数');
+    setSetting('転記の元', src, '転記の元（例 TimeTree）');
+    return { ok: true, at: at, log: [['設定', 'sync', (src || '転記') + ' ' + n + '件']] };
+  },
   'shop.add': function (q) {
     var r = addToShop(q.items || (q.name ? [{ name: q.name, qty: q.qty, cat: q.cat }] : []), q.cat);
     if (!r.added.length && !r.skipped.length) return { ok: false, code: 'bad_request' };

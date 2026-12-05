@@ -64,18 +64,24 @@ async def main():
         wk = page.locator('#w-week'); await wk.scroll_into_view_if_needed(); await page.wait_for_timeout(1200)
         # 来週の献立：週を「来週」に送る → 来週の火曜（見本：豚汁）
         wsec = page.locator('section[aria-labelledby=sec-week]')
-        await wsec.get_by_role('group', name='週を選ぶ').get_by_role('button', name='来週').click(); await page.wait_for_timeout(400)
-        await wsec.get_by_role('group', name='曜日を選ぶ').get_by_role('button').nth(2).click(); await page.wait_for_timeout(500)
+        import datetime
+        today_d = datetime.date.today(); sunday = today_d - datetime.timedelta(days=(today_d.weekday() + 1) % 7)
+        async def pick_day(off):   # 今週の日曜から off 日目を選ぶ（7日の窓は今日が左はし。7日先からは「その先」）
+            delta = (sunday + datetime.timedelta(days=off) - today_d).days
+            pg = 0 if delta <= 6 else 1
+            await wsec.get_by_role('group', name='週を選ぶ').get_by_role('button', name='今日から' if pg == 0 else 'その先').click(); await page.wait_for_timeout(300)
+            await wsec.get_by_role('group', name='曜日を選ぶ').get_by_role('button').nth(delta - 7 * pg).click(); await page.wait_for_timeout(500)
+        await pick_day(9)   # 来週の火曜
         t = await wsec.inner_text()
-        print('next week menu shown:', '見本：豚汁' in t and '来週火曜の夕ごはん' in t)
+        print('next week menu shown:', '見本：豚汁' in t and '火曜' in t)
         # 来週の日にも献立を入れられる（水曜は空き）
-        await wsec.get_by_role('group', name='曜日を選ぶ').get_by_role('button').nth(3).click(); await page.wait_for_timeout(300)
+        await pick_day(10)
         await wsec.get_by_role('button', name='献立を入れる').click(); await page.wait_for_timeout(300)
         await page.fill('#ed-dish', '見本：焼き魚'); await page.fill('#ed-ings', '見本の魚 2切れ')
         await page.get_by_role('button', name='保存する').click(); await page.wait_for_timeout(500)
         print('next week menu saved:', '見本：焼き魚' in await wsec.inner_text())
         # 材料を送る前のシート：品ごとに行き先を選ぶ
-        await wsec.get_by_role('group', name='曜日を選ぶ').get_by_role('button').nth(2).click(); await page.wait_for_timeout(400)
+        await pick_day(9)
         await wsec.get_by_role('button', name='材料を買い物リストへ').click(); await page.wait_for_timeout(500)
         sheet = page.locator('section[aria-labelledby=ed-title]')
         rows = sheet.locator('[data-toshop]')
@@ -102,12 +108,9 @@ async def main():
         tag_text = [ (await tags.nth(i).inner_text()) for i in range(await tags.count()) ]
         print('shop shows which menu:', any('豚汁' in x for x in tag_text) and any(x.startswith('来週火・木') or '・来週火・木' in x for x in tag_text), tag_text)
         await page.screenshot(path='/tmp/s_shop_formenu.png')
-        await wsec.get_by_role('group', name='週を選ぶ').get_by_role('button', name='今週').click(); await page.wait_for_timeout(300)
+        await wsec.get_by_role('group', name='週を選ぶ').get_by_role('button', name='今日から').click(); await page.wait_for_timeout(300)
         print('back to this week shows 今日:', '今日' in await wsec.get_by_role('group', name='曜日を選ぶ').inner_text())
-        dow = await page.evaluate('new Date().getDay()')
-        if dow >= 2:   # 今週の月曜（過ぎた日）には「材料を買い物リストへ」を出さない
-            await wsec.get_by_role('group', name='曜日を選ぶ').get_by_role('button').nth(1).click(); await page.wait_for_timeout(300)
-            print('past day hides send button:', await wsec.get_by_role('button', name='材料を買い物リストへ').count() == 0 and '鶏と大根の煮物' in await wsec.inner_text())
+        print('past days are not shown (today is leftmost):', (await wsec.get_by_role('group', name='曜日を選ぶ').get_by_role('button').nth(0).inner_text()).startswith('今日'))
 
         # 今週末
         await go('予定')

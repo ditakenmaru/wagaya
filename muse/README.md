@@ -37,6 +37,7 @@
 | `feedback.add` | `text, screen?` | アプリへの要望・不具合（「ここ直しといて」） |
 | `topic.add` | `title, url?, note?` | いま話している資料へのリンク（https だけ） |
 | `news.add` | `title, goals?, why?, body?, from?, url?, date?` | アプリの「ニュース」に記事を足す（私＝人1の鍵だけ。1日10件まで）。`goals` は `list` の `goals` にある id をカンマ区切りで（例 `ai,work`）。同じ見出し・同じURLは自動で飛ばす（`skipped:true`） |
+| `sync.report` | `source?, count?` | TimeTree→Googleカレンダーの転記を**1回終えるたびに**送る（成功した時だけ。`source` は「TimeTree」、`count` は今回足した・直した予定の数）。時刻はアプリ側が決める。12時間以上報告が無いと、アプリが「転記が止まっているかも」と知らせる |
 | `decision.add` | `q, options?, due?, note?` | ふたりで決めることに出す。答えと決定は2人がアプリでする |
 | `deadline.add` | `what, due?, who?, url?, note?` | 期限があるもの |
 | `outing.add` | `name, kind?, date?, place?, url?, note?` | お出かけの候補 |
