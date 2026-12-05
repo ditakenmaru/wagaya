@@ -1,6 +1,6 @@
 #!/bin/bash
-# GAS（gas/ の中身）を Apps Script に入れて、今のデプロイを新しい版にする。持ち主の Mac で動かす。
-# 最初の準備は docs/gas-deploy.md。鍵（~/.clasprc.json）と .clasp.json・.clasp-deploy はこの Mac にだけ置く。
+# GAS（gas/ の中身）を Apps Script に入れて、今のデプロイを新しい版にする。持ち主のパソコン（Windows の Git Bash）で動かす。
+# 最初の準備は docs/gas-deploy.md。鍵（~/.clasprc.json）と .clasp.json・.clasp-deploy はこのパソコンにだけ置く。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
