@@ -17,6 +17,35 @@
     del: function (k) { try { localStorage.removeItem(LSP + k); } catch (e) {} }
   };
 
+  /* ---------------- 言い間違いの辞書（音声入力の誤変換を、保存する時に直す） ----------------
+   * 端末ごと・本人ごと（話し方のくせは人で違う）。例：「サッカー」→「坂」。2文字以上の言葉だけ登録できる（「は」などを直さないため）。
+   * 直るのは保存する文（気づき・申し送り）だけ。直した言葉は、保存した時のトーストに出す */
+  var FIXES = {
+    MAX: 30,
+    get: function () {
+      var a = LS.get('fixes');
+      return (Array.isArray(a) ? a : []).filter(function (x) { return x && typeof x[0] === 'string' && x[0].length >= 2 && typeof x[1] === 'string'; });
+    },
+    set: function (a) { LS.set('fixes', a.slice(0, FIXES.MAX)); },
+    add: function (from, to) {
+      from = String(from || '').trim().slice(0, 20); to = String(to || '').trim().slice(0, 20);
+      if (from.length < 2) return 'short';
+      if (from === to) return 'same';
+      var a = FIXES.get().filter(function (x) { return x[0] !== from; });
+      if (a.length >= FIXES.MAX) return 'full';
+      a.push([from, to]); FIXES.set(a); return 'ok';
+    },
+    del: function (from) { FIXES.set(FIXES.get().filter(function (x) { return x[0] !== from; })); },
+    apply: function (text) {
+      var changes = [], out = String(text || '');
+      FIXES.get().sort(function (a, b) { return b[0].length - a[0].length; }).forEach(function (x) {
+        var parts = out.split(x[0]);
+        if (parts.length > 1) { changes.push([x[0], x[1]]); out = parts.join(x[1]); }
+      });
+      return { text: out, changes: changes };
+    }
+  };
+
   /* ---------------- 使われ方（回数だけ。書いた文章は残さない） ---------------- */
   var USAGE = {
     add: function (k, n) {
@@ -290,7 +319,7 @@
       who: LS.get('who') || 'all', day: null, menuWeek: 0, dayAnim: 0, hideBought: false, now: Date.now(), toast: null, upMsg: null, sheet: false,
       loading: !cached, data: cached, photos: [],
       slideIdx: 0, slideAt: Date.now(), paused: false,
-      noteOpen: false, noteMode: 'diary', noteTarget: '', noteTaskId: null, noteDraft: '', listening: false,
+      noteOpen: false, noteMode: 'diary', noteTarget: '', noteTaskId: null, noteDraft: '', listening: false, fixOpen: false, fixFrom: '', fixTo: '',
       notesOpen: false, draft: '', draftTo: null, noteEditId: null,
       mounted: {}, seen: {}, goal: 'all', goalAnim: 0, newsOpen: {},
       needLogin: !DEMO && !LS.get('session'), loginError: '', loggingIn: false,
@@ -870,7 +899,7 @@
     var revert = function () { self.mutate(function (d) { d.notes = (d.notes || []).filter(function (x) { return x.id !== note.id; }); }); };
     this.send('addNote', { note: note }, revert);
     var back = !!this.state.noteBack && ask; this.setState({ noteBack: false });
-    this.showToast(back ? to + 'に頼みました。返事があるまでは自分の担当のままです' : to + 'に申し送りを送りました', function () { revert(); self.send('deleteNote', { id: note.id }); self.setState({ toast: null }); });
+    this.showToast((back ? to + 'に頼みました。返事があるまでは自分の担当のままです' : to + 'に申し送りを送りました') + (this.fxMsg || ''), function () { revert(); self.send('deleteNote', { id: note.id }); self.setState({ toast: null }); });
   };
   App.prototype.saveNote = function () {
     var self = this;
@@ -878,14 +907,17 @@
     var handover = this.state.noteMode === 'handover';
     if (!text) { this.showToast(handover ? '申し送りの内容を入力してください' : '気づきの内容を入力してください', null); return; }
     try { if (this.rec) this.rec.stop(); } catch (e) {}
-    this.setState({ noteOpen: false, noteDraft: '', listening: false });
+    var fx = FIXES.apply(text); text = fx.text;
+    var fxMsg = fx.changes.length ? '（言葉を直した：' + fx.changes.map(function (c) { return c[0] + '→' + (c[1] || '消す'); }).join('、') + '）' : '';
+    this.setState({ noteOpen: false, noteDraft: '', listening: false, fixOpen: false });
+    this.fxMsg = fxMsg;
     if (handover) { this.addNote(this.state.draftTo || this.otherWho(), text, this.state.noteTaskId, this.state.noteTarget, !!this.state.noteAsk && this.canAskSwap(this.state.noteTaskId, this.state.noteAskDate), this.state.noteAskDate); return; }
     var d0 = new Date();
     var k = { id: uid('k'), date: ymd(d0), time: d0.getHours() + ':' + pad(d0.getMinutes()), by: this.meWho(), text: text, target: this.state.noteTarget || '今日の日記' };
     this.mutate(function (d) { d.diary = (d.diary || []).concat([k]); });
     var revert = function () { self.mutate(function (d) { d.diary = (d.diary || []).filter(function (x) { return x.id !== k.id; }); }); };
     this.send('addDiary', { entry: k }, revert);
-    this.showToast('気づきを今日の日記に残しました', function () { revert(); self.send('deleteDiary', { id: k.id }); self.setState({ toast: null }); });
+    this.showToast('気づきを今日の日記に残しました' + fxMsg, function () { revert(); self.send('deleteDiary', { id: k.id }); self.setState({ toast: null }); });
   };
   App.prototype.setDone = function (d0, val) {
     if (this.stale()) return;
@@ -3145,6 +3177,20 @@
       sheetPlaceholder: st.noteMode === 'handover' ? '例：お迎えのとき、上履きを持ち帰ってください' : '例：今日はお風呂を嫌がらずに入れた',
       saveLabel: st.noteMode === 'handover' ? '送る' : '日記に残す',
       setNoteDraft: function (e) { self.setState({ noteDraft: e.target.value }); },
+      fixOpen: !!st.fixOpen, fixFrom: st.fixFrom || '', fixTo: st.fixTo || '',
+      fixToggle: function () { self.setState({ fixOpen: !st.fixOpen }); },
+      fixToggleLabel: '言い間違いの辞書（' + FIXES.get().length + '件）' + (st.fixOpen ? ' ▲' : ' ▼'),
+      setFixFrom: function (e) { self.setState({ fixFrom: e.target.value }); },
+      setFixTo: function (e) { self.setState({ fixTo: e.target.value }); },
+      addFix: function () {
+        var r = FIXES.add(st.fixFrom, st.fixTo);
+        if (r === 'short') self.showToast('間違った言葉は2文字以上で入れてください', null);
+        else if (r === 'same') self.showToast('同じ言葉です', null);
+        else if (r === 'full') self.showToast('辞書は' + FIXES.MAX + '件までです。いらない物を消してください', null);
+        else { USAGE.add('act:fix_add'); self.setState({ fixFrom: '', fixTo: '' }); self.showToast('登録しました。次から保存する時に直します', null); }
+      },
+      fixRows: FIXES.get().map(function (x) { return { label: x[0] + ' → ' + (x[1] || '（消す）'), delAria: x[0] + 'の登録を消す', del: function () { FIXES.del(x[0]); self.setState({ fixTick: Date.now() }); } }; }),
+      fixNone: FIXES.get().length === 0,
       closeNote: function () { self.closeNote(); },
       saveNote: function () { self.saveNote(); },
       toggleMic: function () { self.toggleMic(); },
