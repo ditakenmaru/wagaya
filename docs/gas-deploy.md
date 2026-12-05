@@ -17,6 +17,8 @@ PowerShell ではなく Git Bash を使う（スクリプトがそのまま動�
 .clasp.json・.clasp-deploy は .gitignore 済み（公開リポジトリに入らない）。
 
 ## 使い方
+いちばん楽な方法：ドキュメントの「Futable_GAS入れ替え.bat」をダブルクリック → y（中身は下と同じ。リポジトリの外に置いた手元だけのファイル。Git Bash の場所が違うと動かないので、その時は下の1行で）
+
 Git Bash で `cd ~/Documents/wagaya && ./tools/gas-deploy.sh`
 1. GitHub の main を取り込む（gas/ に手元の変更があれば止まる）
 2. `node tests/gas_test.js` を流す（通らなければ止まる）

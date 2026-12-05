@@ -36,7 +36,7 @@
 - ログイン：Googleの id_token をリダイレクトで受け取り（ポップアップなし）、GASが tokeninfo で確かめ、設定の2人なら180日のセッションを発行（_sessionsにはハッシュだけ保存）
 
 ## GASのコードを変えた時
-- ふだん：持ち主のパソコン（Windows の Surface。Git Bash）で `./tools/gas-deploy.sh`（clasp。main を取り込み→gas_test→確認→push→今のデプロイを新しい版に。URLは変わらない）。準備と困った時は `docs/gas-deploy.md`。Claude は GAS の変更を main に入れたら、持ち主に「Git Bash で ./tools/gas-deploy.sh を」と伝える（パソコンのシェルにつながっている時だけ Claude が打ってよい）。GAS の変更は1回のデプロイにまとめる
+- ふだん：持ち主のパソコン（Windows の Surface。Git Bash）で `./tools/gas-deploy.sh`（clasp。main を取り込み→gas_test→確認→push→今のデプロイを新しい版に。URLは変わらない）。準備と困った時は `docs/gas-deploy.md`。Claude は GAS の変更を main に入れたら、持ち主に「ドキュメントの Futable_GAS入れ替え.bat をダブルクリック→y（または Git Bash で ./tools/gas-deploy.sh）」と伝える（パソコンのシェルにつながっている時だけ Claude が打ってよい）。GAS の変更は1回のデプロイにまとめる
 - 新しいシート・列・権限が増える時だけ、エディタで関数 setup を1回実行（足りない物だけ足す。今ある行は消さない）
 - 予備（clasp が使えない時）：内蔵ブラウザで script.google.com/u/1/home/all の新しい方の「無題のプロジェクト」→ raw.githubusercontent.com のコミット固定URLの中身を Monaco の pushEditOperations で貼る →「ドライブにプロジェクトを保存」→ デプロイ → デプロイを管理 → 鉛筆 → 新バージョン → デプロイ。11/19にGoogleがプロジェクトを一時止めたことがあるので、機械的な操作を何度も繰り返さない
 
