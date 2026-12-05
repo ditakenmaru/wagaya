@@ -1221,6 +1221,23 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
     </div>
     <button type="button" onClick="{{saveNote}}" class="btn btn-fill" style="margin-top: 4px; min-height: 50px; font-size: var(--t-sub)">{{saveLabel}}</button>
     <sc-if value="{{showPolish}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{polishMuse}}" class="btn-link" style="align-self: center; min-height: 44px; padding: 0 8px; font-size: var(--t-sub)">Museに整えてもらう</button></sc-if>
+    <button type="button" aria-expanded="{{fixOpen}}" onClick="{{fixToggle}}" class="btn-link" style="align-self: center; min-height: 44px; padding: 0 8px; font-size: var(--t-foot)">{{fixToggleLabel}}</button>
+    <sc-if value="{{fixOpen}}" hint-placeholder-val="{{ false }}">
+      <div data-fixes="1" style="display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: var(--r-card); background: var(--fill)">
+        <p style="margin: 0; font-size: var(--t-foot); color: var(--label2); line-height: 1.6">音声入力で間違って出る言葉と、本当の言葉を登録すると、保存する時に自動で直します（例：サッカー → 坂）。直した言葉は保存した時に知らせます。本当にその言葉を書く時も直るので、紛らわしい言葉は避けてください。</p>
+        <label for="fix-from" class="lbl">間違って出る言葉（2文字以上）</label>
+        <input id="fix-from" type="text" value="{{fixFrom}}" onChange="{{setFixFrom}}" maxlength="20" class="field" style="box-sizing: border-box; width: 100%; padding: 10px 12px; min-height: 44px">
+        <label for="fix-to" class="lbl">本当の言葉（空にすると消します）</label>
+        <input id="fix-to" type="text" value="{{fixTo}}" onChange="{{setFixTo}}" maxlength="20" class="field" style="box-sizing: border-box; width: 100%; padding: 10px 12px; min-height: 44px">
+        <button type="button" onClick="{{addFix}}" class="btn" style="min-height: 44px">登録する</button>
+        <sc-for list="{{fixRows}}" as="fr" hint-placeholder-count="2">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px">
+            <span style="font-size: var(--t-sub)">{{fr.label}}</span>
+            <button type="button" aria-label="{{fr.delAria}}" onClick="{{fr.del}}" class="btn-link" style="min-height: 44px; padding: 0 8px">消す</button>
+          </div>
+        </sc-for>
+      </div>
+    </sc-if>
   </section>
 
   <button type="button" aria-label="材料と作り方を閉じる" onClick="{{closeSheet}}" style="{{backdropStyle}}"></button>
@@ -1524,7 +1541,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=99"></script>
-<script src="app.js?v=99"></script>
+<script src="config.js?v=100"></script>
+<script src="app.js?v=100"></script>
 </body>
 </html>
