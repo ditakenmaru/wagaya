@@ -17,6 +17,7 @@
 | `docs/food.md` | 献立（今週／来週）・材料を買い物へ・品名の横の献立・献立の写真・買うかも |
 | `docs/talk.md` | 話題（横スライド・優先度・リンク集）・相談・申し送りと返信・詳細とコメント・マイクのボタン |
 | `docs/muse.md` | Muse の鍵と操作・日記の書き込み・Museに出さない担当・履歴・Museに相談／整えてもらうボタン |
+| `docs/gas-deploy.md` | GAS をコマンドで入れる（clasp）の準備・使い方・困った時 |
 | `muse/README.md` | Museに渡す説明（鍵は書かない） |
 
 ## 構成
@@ -34,11 +35,10 @@
   - 書き込む文字は先頭に ' を付けて文字として入れる（「1/2」が日付に、「=」「-」で始まる文が数式に化けない）
 - ログイン：Googleの id_token をリダイレクトで受け取り（ポップアップなし）、GASが tokeninfo で確かめ、設定の2人なら180日のセッションを発行（_sessionsにはハッシュだけ保存）
 
-## GASのコードを変えた時（ブラウザでの手作業が要る）
-1. Apps Script の `コード.gs`（と必要なら appsscript.json）を `https://raw.githubusercontent.com/ditakenmaru/wagaya/main/gas/…` の中身に貼り替えて保存
-2. 関数 setup を実行（足りないシート・列・設定の行だけ足す。何度実行しても今ある行は消さない。権限が増えた時はここで許可）
-3. デプロイ → デプロイを管理 → 鉛筆 → バージョン「新バージョン」→ デプロイ（URLは変わらない）
-- 実際の手順：内蔵ブラウザで script.google.com/u/1/home/all の新しい方の「無題のプロジェクト」→ raw.githubusercontent.com のコミット固定URLの中身を Monaco の pushEditOperations で貼る →「ドライブにプロジェクトを保存」→ 上の3。11/19にGoogleがプロジェクトを一時止めたことがあるので、機械的な操作を何度も繰り返さない。GASの変更は1回のデプロイにまとめる
+## GASのコードを変えた時
+- ふだん：持ち主の Mac で `./tools/gas-deploy.sh`（clasp。main を取り込み→gas_test→確認→push→今のデプロイを新しい版に。URLは変わらない）。準備と困った時は `docs/gas-deploy.md`。Claude は GAS の変更を main に入れたら、持ち主に「Mac で ./tools/gas-deploy.sh を」と伝える（Mac のシェルにつながっている時だけ Claude が打ってよい）。GAS の変更は1回のデプロイにまとめる
+- 新しいシート・列・権限が増える時だけ、エディタで関数 setup を1回実行（足りない物だけ足す。今ある行は消さない）
+- 予備（clasp が使えない時）：内蔵ブラウザで script.google.com/u/1/home/all の新しい方の「無題のプロジェクト」→ raw.githubusercontent.com のコミット固定URLの中身を Monaco の pushEditOperations で貼る →「ドライブにプロジェクトを保存」→ デプロイ → デプロイを管理 → 鉛筆 → 新バージョン → デプロイ。11/19にGoogleがプロジェクトを一時止めたことがあるので、機械的な操作を何度も繰り返さない
 
 ## 確かめ方
 - 変更のたびに、プロの開発者とPMOの2つの視点でレビューして直す（持ち主の希望）。重さは変更の大きさで分ける（2026-11-21、使用量を抑えるため持ち主と決めた）：
@@ -51,7 +51,7 @@
 - `python3 tests/ui_subtasks.py`：大項目と小項目（見本モード）
 - 画面：`python3 -m http.server 8765` で配信し、`python3 tests/ui_demo.py` と `python3 tests/ui_sections.py`（Playwright、見本モード、iPhoneサイズ）で操作を通しで確かめる。別のポートなら環境変数 `WAGAYA_PORT`
 - GAS：`node tests/gas_test.js`（SpreadsheetApp などをまねて doPost を呼ぶ。ログイン、書き込み、読み出し、まとめの競合、文字の書き込み、ログアウト）
-- 作業はブラウザ（内蔵ブラウザで Apps Script を開き、エディタに貼り付けて保存・デプロイ）。GitHub ActionsなどでGoogleの鍵を預ける自動化はしない（持ち主の判断）
+- GitHub ActionsなどでGoogleの鍵を預ける自動化はしない（持ち主の判断）。clasp の鍵は持ち主の Mac にだけ置く
 - 実物：GAS と github.io は作業環境の網から届かない。持ち主のパソコンの内蔵ブラウザ（Claude_Browser）で github.io を開き、fetch で確かめる
 - 機能ごとのテスト（見本モード）：`tests/ui_plan_more.py`（予定の ‹ ›）・`tests/ui_menu_nav.py`（メニューの移動）・`tests/ui_muse_polish.py`（Museに整えてもらう）
 
