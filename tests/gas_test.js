@@ -7,6 +7,7 @@ function fmt(d, tz, f) {
   const g = t => p.find(x => x.type === t).value;
   if (f === 'yyyy-MM-dd') return `${g('year')}-${g('month')}-${g('day')}`;
   if (f === 'H:mm') return `${Number(g('hour')) % 24}:${g('minute')}`;
+  if (f === 'yyyy-MM-dd H:mm') return `${g('year')}-${g('month')}-${g('day')} ${Number(g('hour')) % 24}:${g('minute')}`;
   if (f === 'M/d H:mm') return `${Number(g('month'))}/${Number(g('day'))} ${Number(g('hour')) % 24}:${g('minute')}`;
   throw new Error('fmt ' + f);
 }
@@ -474,7 +475,7 @@ env.ss.getSheetByName('ニュース').data.push(['nx', '', 'Web', 'x', '', '危�
 env.onEdit();
 b3 = post(env, { action: 'boot', session: S, today }).data;
 ok(b3.news.find(n => n.title === '危ないリンク').url === '', 'ニュース：https 以外のリンクは空に');
-ok(b3.api === 28 && b3.v, 'boot に api の版と、変わったかを見る版');
+ok(b3.api === 29 && b3.v, 'boot に api の版と、変わったかを見る版');
 // 日本語の長いデータでもキャッシュの1件100KBを超えない
 {
   const big = 'あ'.repeat(200000);
@@ -625,13 +626,13 @@ ok(b3.api === 28 && b3.v, 'boot に api の版と、変わったかを見る版'
   ok(bd.shopCats[0] === bd.shop.groups[0].label && bd.shopCats.includes('WEB') && bd.shopCats.includes('お店で買う'), 'boot: 買い物の分類の一覧（今のリストの順が先）' + JSON.stringify(bd.shopCats));
   const day = n => { const t = new Date(today + 'T00:00:00'); t.setDate(t.getDate() + n); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); };
   const dow = new Date(today + 'T00:00:00').getDay();
-  const nextSun = day(7 - dow), nextSat = day(13 - dow), after = day(14 - dow);
+  const nextSun = day(7 - dow), nextSat = day(13 - dow), after = day(14);
   post(env, { action: 'saveMenu', session: S, menu: { date: nextSun, dish: '来週の豚汁', ingredients: [{ name: 'オムツ', qty: '' }, { name: '冷凍うどん' }, { name: 'しめじ' }] } });
   post(env, { action: 'saveMenu', session: S, menu: { date: nextSat, dish: '来週の土曜', ingredients: [] } });
   post(env, { action: 'saveMenu', session: S, menu: { date: after, dish: '再来週', ingredients: [] } });
   bd = post(env, { action: 'boot', session: S, today }).data;
   ok(bd.menu.some(x => x.date === nextSun && x.dish === '来週の豚汁') && bd.menu.some(x => x.date === nextSat) && !bd.menu.some(x => x.date === after), 'boot: 来週の献立も返す（再来週は返さない）');
-  ok(bd.menuFrom === day(-dow) && bd.menuTo === nextSat && bd.menu.every((x, i, a) => !i || a[i - 1].date <= x.date), 'boot: menuFrom〜menuTo は今週の日曜〜来週の土曜・日付順');
+  ok(bd.menuFrom === day(-dow) && bd.menuTo === day(13) && bd.menu.every((x, i, a) => !i || a[i - 1].date <= x.date), 'boot: menuFrom〜menuTo は今週の日曜〜（来週の土曜か、今日から13日先の遅い方）・日付順');
   ok(bd.shopLastCat['オムツ'] === 'WEB' && bd.shopLastCat['冷凍うどん'] === 'WEB' && !('しめじ' in bd.shopLastCat) && !('牛乳' in bd.shopLastCat), 'boot: 献立の材料ごとに前に入れた分類（献立に出る品だけ）' + JSON.stringify(bd.shopLastCat));
   ['来週の豚汁', '来週の土曜', '再来週'].forEach((_, i) => post(env, { action: 'deleteMenu', session: S, date: [nextSun, nextSat, after][i] }));
 }
@@ -717,6 +718,16 @@ ok(b3.api === 28 && b3.v, 'boot に api の版と、変わったかを見る版'
     const l0 = mt({ op: 'list' });
     ok(Array.isArray(l0.goals) && Array.isArray(l0.news), 'Muse: list に goals と news（足す前の確認用）');
     const gid = (l0.goals[0] || {}).id;
+    { const cs0 = post(env, { action: 'boot', session: S, today }).data;
+      ok(cs0.calSync === null, '転記: 報告が無い間は calSync が null（画面は知らせを出さない）');
+      ok(mt({ op: 'help' }).ops['sync.report'], '転記: help に sync.report');
+      const r1 = mt({ op: 'sync.report', source: 'TimeTree', count: 3 });
+      ok(r1.ok && /^\d{4}-\d{2}-\d{2} \d{1,2}:\d{2}$/.test(r1.at), '転記: 報告できる（時刻は GAS が決める）');
+      const cs1 = post(env, { action: 'boot', session: S, today, fresh: true }).data.calSync;
+      ok(cs1 && cs1.src === 'TimeTree' && cs1.n === 3 && Math.abs(Date.now() - cs1.ms) < 120000, '転記: boot に最後の報告（元・件数・時刻）');
+      ok(mt({ op: 'sync.report', count: -5, source: 'x'.repeat(50) }).ok && post(env, { action: 'boot', session: S, today, fresh: true }).data.calSync.n === 0 && post(env, { action: 'boot', session: S, today, fresh: true }).data.calSync.src.length <= 20, '転記: 件数は0以上・元は20字まで');
+      ok(env.ss.getSheetByName('設定').data.filter(r => r[0] === '転記の最終実行').length === 1, '転記: 設定の行は1つだけ（何度報告しても増えない）');
+    }
     const n1 = mt({ op: 'news.add', title: 'テストのニュース', goals: (gid || 'zz') + ',nai', why: '旅行前に確認', body: '本文', from: 'テスト新聞', url: 'https://example.com/a', date: '2026-11-22' });
     ok(n1.ok && n1.id && !n1.skipped, 'Muse: news.add で足せる');
     ok(mt({ op: 'news.add', title: 'テストのニュース' }).skipped === true && mt({ op: 'news.add', title: '別の見出し', url: 'https://example.com/a' }).skipped === true, 'Muse: 同じ見出し・同じURLは足さない');
@@ -834,7 +845,7 @@ ok(b3.api === 28 && b3.v, 'boot に api の版と、変わったかを見る版'
   const log = (email, nonce) => { e.token = { iss: 'accounts.google.com', aud: 'cid', email, email_verified: 'true', exp: Date.now() / 1000 + 600, nonce }; return post(e, { action: 'login', idToken: 'x', nonce }).session; };
   const T = log('p1@example.com', 'a1'), M = log('p2@example.com', 'a2');
   const bt = post(e, { action: 'boot', session: T, today }).data;
-  ok(bt.api === 28 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
+  ok(bt.api === 29 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
   ok(!JSON.stringify(bt).includes(e.props.vapidPrivate), '通知: 秘密の鍵はbootに出さない');
   ok(post(e, { action: 'pushSub', session: M, sub: { endpoint: 'https://evil.example.com/x/12345678' } }).code === 'bad_request', '通知: 知らない届け先は断る');
   const epM = 'https://web.push.apple.com/QAbc-123_xyz456', epT = 'https://web.push.apple.com/QTto-999_abc000';

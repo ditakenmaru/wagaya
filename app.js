@@ -1987,7 +1987,13 @@
     var nowMin = now.getHours() * 60 + now.getMinutes();
     var dows = DOWS;
     var todayIdx = now.getDay();
-    var dayIdx = st.day === null ? todayIdx : st.day;
+    /* 献立の7日は「今日が一番左」。選んだ日は「窓の中の位置」なので、日付が変わったら選びを捨てて今日に戻す（夜をまたいで開いたままでも別の日を指さない） */
+    var selStale = !!st.dayYmd && st.dayYmd !== ymd(now);
+    var selDay = selStale ? null : st.day, selWeek = selStale ? 0 : (st.menuWeek || 0);
+    var today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var menuWeeks = D.menuTo && Math.round((parseYmd(D.menuTo) - today0) / 864e5) >= 13 ? 2 : 1;
+    var wkOff = Math.max(0, Math.min(menuWeeks - 1, selWeek));
+    var dayIdx = selDay === null ? 0 : selDay;
     var done = D.done || {}, checked = D.checked || {}, notesAll = D.notes || [], diaryAll = (D.diary || []).filter(function (k) { return k.date === ymd(now); });
     var meWho = this.meWho();
     var names = this.names(), ui = this.ui();
@@ -2045,7 +2051,7 @@
 
     /* 今日の流れの並び：これから＋過ぎて3時間以内の物（時刻順） → 3時間より前に過ぎてまだの物 → 済んだ物。朝が終われば朝の物は下に下がり、夜の物が上に出る（今日を見ている時だけ。同じ組の中は時刻順） */
     var flowSrc = mine;
-    if (st.day === null || st.day === todayIdx) {
+    if (selDay === null || (wkOff === 0 && selDay === 0)) {
       var grp = function (d) { var dn = !!done[d.id]; return dn ? 2 : (d.t != null && d.t < nowMin - 180 ? 1 : 0); };   /* 過ぎて3時間までは「いま」の組（朝のやり残しが夜の物の上に来る）。3時間を超えたら下げる */
       flowSrc = mine.map(function (d, k) { return { d: d, k: k, g: grp(d) }; }).sort(function (x, y) { return x.g - y.g || x.k - y.k; }).map(function (x) { return x.d; });
     }
@@ -2128,11 +2134,9 @@
 
     /* 今週のごはん（来週へも送れる。来週の献立は GAS が menuTo まで返す。古い GAS なら今週だけ） */
     var start0 = new Date(now.getFullYear(), now.getMonth(), now.getDate() - todayIdx);
-    var menuWeeks = D.menuTo ? Math.max(1, Math.min(2, Math.round((parseYmd(D.menuTo) - start0) / 864e5 / 7))) : 1;
-    var wkOff = Math.max(0, Math.min(menuWeeks - 1, st.menuWeek || 0));
-    var start = new Date(start0.getFullYear(), start0.getMonth(), start0.getDate() + 7 * wkOff);
-    var todayInWeek = wkOff === 0 ? todayIdx : -1;
-    if (wkOff && st.day === null) dayIdx = 0;
+    /* 7日の窓は今日が一番左（今日〜6日先）。「その先」は7日先から。GAS が14日先まで返す時（menuTo が今日+13日以降）だけ出す */
+    var start = new Date(today0.getFullYear(), today0.getMonth(), today0.getDate() + 7 * wkOff);
+    var todayInWeek = wkOff === 0 ? 0 : -1;
     var todayStrM = D.today || ymd(now);
     var menuMap = {};
     (D.menu || []).forEach(function (m) { menuMap[m.date] = m; });
@@ -2142,19 +2146,20 @@
     });
     var todayMenu = menuMap[ymd(now)];
     var mdLabel = function (dt) { return (dt.getMonth() + 1) + '/' + dt.getDate(); };
-    var weekNav = menuWeeks < 2 ? [] : [[0, '今週'], [1, '来週']].map(function (w) {
+    var weekNav = menuWeeks < 2 ? [] : [[0, '今日から'], [1, 'その先']].map(function (w) {
       var on = w[0] === wkOff;
       return { label: w[1], pressed: on ? 'true' : 'false', style: chip(on),
-        pick: function () { if (self.state.menuWeek === w[0]) return; USAGE.add('act:menuWeek'); self.setState({ menuWeek: w[0], day: null, dayAnim: self.state.dayAnim + 1 }); } };
+        pick: function () { if (wkOff === w[0]) return; USAGE.add('act:menuWeek'); self.setState({ menuWeek: w[0], day: null, dayYmd: ymd(new Date()), dayAnim: self.state.dayAnim + 1 }); } };
     });
-    var weekRange = mdLabel(start) + '（日）〜' + mdLabel(new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6)) + '（土）';
-    var week = dows.map(function (d, i) {
-      var dt = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+    var weekEnd = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+    var weekRange = mdLabel(start) + '（' + DOWS[start.getDay()] + '）〜' + mdLabel(weekEnd) + '（' + DOWS[weekEnd.getDay()] + '）';
+    var week = dows.map(function (_, i) {
+      var dt = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i), d = DOWS[dt.getDay()];
       var on = i === dayIdx;
       var isToday = i === todayInWeek;
       return {
         dow: isToday ? '今日' : d, date: dt.getDate(), pressed: on ? 'true' : 'false',
-        pick: function () { self.setState({ day: i, dayAnim: self.state.dayAnim + 1 }); },
+        pick: function () { self.setState({ day: i, menuWeek: wkOff, dayYmd: ymd(new Date()), dayAnim: self.state.dayAnim + 1 }); },
         style: 'flex: 1 1 0; min-width: 44px; min-height: 72px; border-radius: 14px; border: ' + (isToday && !on ? '2px solid #17201B' : '2px solid transparent') + '; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; transition: background .2s, color .2s; ' + (on ? 'background: #17201B; color: #FFFFFF' : 'background: #FFFFFF; color: #17201B'),
         aria: (isToday ? '今日' : d + '曜') + ' ' + dt.getDate() + '日、' + (menuMap[ymd(dt)] ? (menuByDow[i].hotcook ? 'ホットクックの献立あり' : '献立あり') : '献立なし'),
         dotStyle: 'width: 6px; height: 6px; border-radius: 50%; background: ' + (!menuMap[ymd(dt)] ? 'transparent' : (menuByDow[i].hotcook ? '#C99A1E' : (on ? '#FFFFFF' : '#8A948D')))
@@ -2164,7 +2169,7 @@
     var dmDate = ymd(new Date(start.getFullYear(), start.getMonth(), start.getDate() + dayIdx)), dmReal = menuMap[dmDate] || null;
     var dayOfYear = Math.floor((new Date(start.getFullYear(), start.getMonth(), start.getDate() + dayIdx) - new Date(now.getFullYear(), 0, 1)) / 86400000);
     var dayMenu = {
-      label: dayIdx === todayInWeek ? '今日' : wkOff ? '来週' + dows[dayIdx] + '曜' : dows[dayIdx] + '曜', servingsLabel: dm.servings ? '・' + dm.servings + '人分' : '', dish: dm.dish, hotcook: !!dm.hotcook, note: dm.note || '',
+      label: dayIdx === todayInWeek ? '今日' : DOWS[new Date(start.getFullYear(), start.getMonth(), start.getDate() + dayIdx).getDay()] + '曜（' + mdLabel(new Date(start.getFullYear(), start.getMonth(), start.getDate() + dayIdx)) + '）', servingsLabel: dm.servings ? '・' + dm.servings + '人分' : '', dish: dm.dish, hotcook: !!dm.hotcook, note: dm.note || '',
       ingredients: (dm.ingredients || []).map(function (x) { return { name: x[0], qty: x[1] }; }), how: dm.how || '',
       photo: dm.photo || pexels(MOOD[((dayOfYear % MOOD.length) + MOOD.length) % MOOD.length]),
       photoAlt: dm.photo ? (dm.photoBy === 'wiki' ? dm.dish + 'に近い料理の写真（ウィキペディア「' + (dm.photoTitle || '') + '」）' : dm.dish + 'の写真') : '食卓を囲むイメージ写真',
@@ -2174,6 +2179,13 @@
       photoLicenseLink: dm.photoBy === 'wiki' && dm.photoCredit && /^https:\/\//.test(dm.photoCredit.licenseUrl || '') ? dm.photoCredit.licenseUrl : '',
       photoStyle: 'display: block; width: 100%; height: 100%; object-fit: cover; animation: ' + (st.dayAnim % 2 ? 'slideA' : 'slideB') + ' .5s cubic-bezier(.2,.8,.2,1) both'
     };
+
+    /* Muse の予定の転記：最後の報告から12時間以上たったら小さく知らせる（止まっても誰にも通知が行かないため）。まだ一度も報告が無ければ出さない */
+    var cs = D.calSync, calSyncWarn = { on: false, text: '' };
+    if (cs && cs.ms && st.now - cs.ms > 12 * 36e5) {
+      var hrs = Math.floor((st.now - cs.ms) / 36e5);
+      calSyncWarn = { on: true, text: '予定の転記（' + (cs.src || 'TimeTree') + '→Googleカレンダー）が' + (hrs >= 48 ? Math.floor(hrs / 24) + '日' : hrs + '時間') + '以上、報告がありません。止まっているかもしれません（最後 ' + cs.at.slice(5).replace('-', '/') + '）' };
+    }
 
     /* 買い物 */
     var groups = (D.shop && D.shop.groups) || [];
@@ -2799,7 +2811,7 @@
     var secByKey = {}; secCfg.forEach(function (c) { secByKey[c.key] = c; });
     var title = {}, sections = [];
     SEC_DEF.forEach(function (x) { title[x[0]] = (secByKey[x[0]] && secByKey[x[0]].title) || x[1]; });
-    if (wkOff && /今週/.test(title.week)) title.week = title.week.replace('今週', '来週');   /* 来週を見ている時は見出しも来週に */
+    if (wkOff && /今週/.test(title.week)) title.week = title.week.replace('今週', 'その先');   /* 「その先」を見ている時は見出しも変える */
     var secAll = secCfg.concat(SEC_DEF.filter(function (x) { return !secByKey[x[0]]; }).map(function (x, k) { return { key: x[0], title: x[1], all: true, person: true, order: 50 + k, evening: 50 + k, travel: true }; }));
     /* 夜（設定の時刻から）は「夜の順番」、旅行中は話題を一番上に */
     var ordOf = function (c) {
@@ -3144,7 +3156,7 @@
       noteSheetStyle: sheetStyle(st.noteOpen, ''),
       toastHasUndo: !!(st.toast && st.toast.undo),
       celebrate: (total > 0 && got === total) || (duties.length > 0 && duties.every(function (d) { return done[d.id]; })),
-      week: week, dayMenu: dayMenu,
+      week: week, dayMenu: dayMenu, calSyncWarn: calSyncWarn,
       shop: shop, shopCount: got + ' / ' + total + ' 品',
       shopBarStyle: 'height: 100%; width: ' + (total ? got / total * 100 : 0) + '%; background: #2C6B52; border-radius: 999px; transition: width .35s ease-out',
       hideBought: st.hideBought ? 'true' : 'false',
@@ -3467,7 +3479,8 @@
         diary: [{ id: 'k1', date: ymd(t), time: '7:40', by: 'まま', text: '散歩で、公園の手前からふたりとも自分で歩きたがった。', target: '今日の日記' }],
         menu: dishes.map(function (x, i) { var m = { date: dd(i), dish: x[0], hotcook: x[1], note: x[2], ingredients: x[3], how: x[4], photo: x[5] ? pexels(x[5]) : '' }; if (i % 2 && m.photo) { m.photoBy = 'wiki'; m.photoTitle = x[0]; m.photoCredit = { artist: '見本の作者', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0', page: 'https://commons.wikimedia.org/wiki/File:Example.jpg' }; } return m; })
           .concat(nextDishes.map(function (x) { return { date: dd(x[0]), dish: x[1], hotcook: x[2], note: x[3], ingredients: x[4], how: x[5], photo: '' }; })),
-        menuFrom: dd(0), menuTo: dd(13),
+        menuFrom: dd(0), menuTo: ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate() + 13)),
+        calSync: /[?&]stale=1/.test(location.search) ? { at: '2026-12-04 7:00', ms: Date.now() - 30.5 * 36e5, n: 3, src: 'TimeTree' } : { at: '2026-12-05 7:00', ms: Date.now() - 2 * 36e5, n: 1, src: 'TimeTree' },
         shop: { week: dd(0), groups: [{ label: 'お店で買う', items: [['e', '大根', '1本'], ['f', 'じゃがいも', '4個']] }, { label: 'WEBで頼む（冷凍・重いもの）', items: [['a', '鶏もも肉', '600g'], ['c', '冷凍ブロッコリー', '1袋']] }] },
         shopCats: ['お店で買う', 'WEBで頼む（冷凍・重いもの）'],
         shopLastCat: { '豚こま肉': 'WEBで頼む（冷凍・重いもの）', '冷凍いんげん': 'WEBで頼む（冷凍・重いもの）', 'にんじん': 'お店で買う' },
