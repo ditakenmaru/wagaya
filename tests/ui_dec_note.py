@@ -14,7 +14,7 @@ with sync_playwright() as p:
     pg.get_by_text('＋ 相談').first.click(); pg.wait_for_timeout(300); pg.locator('[role=dialog]:visible').get_by_role('button', name='選ぶ').click(); pg.wait_for_timeout(250)
     ok(pg.get_by_text('タイトル（短く）').count() == 1, 'タイトルの欄')
     long_q = '売るもの　以下のものについてカテゴライズしてみました。いや、これは残しておいた方がいい、これは追加で売ろう'
-    pg.fill('#ed-q', long_q)
+    pg.fill('#ed-q', long_q); pg.wait_for_timeout(400)
     btn = pg.get_by_role('button', name='最初の区切りまでをタイトルに、残りを説明にする')
     ok(btn.count() == 1, '長いタイトルに「分ける」ボタンが出る')
     btn.click(); pg.wait_for_timeout(200)
