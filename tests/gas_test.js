@@ -475,7 +475,7 @@ env.ss.getSheetByName('ニュース').data.push(['nx', '', 'Web', 'x', '', '危�
 env.onEdit();
 b3 = post(env, { action: 'boot', session: S, today }).data;
 ok(b3.news.find(n => n.title === '危ないリンク').url === '', 'ニュース：https 以外のリンクは空に');
-ok(b3.api === 29 && b3.v, 'boot に api の版と、変わったかを見る版');
+ok(b3.api === 30 && b3.v, 'boot に api の版と、変わったかを見る版');
 // 日本語の長いデータでもキャッシュの1件100KBを超えない
 {
   const big = 'あ'.repeat(200000);
@@ -691,6 +691,35 @@ ok(b3.api === 29 && b3.v, 'boot に api の版と、変わったかを見る版'
   ok(mpost({ op: 'menu.add', date: today, dish: '別の料理' }).code === 'taken', 'Muse: 献立のある日は置きかえない（replaceが要る）');
   const m2 = mpost({ op: 'menu.add', dish: 'カレー' });
   ok(m2.ok && m2.date > today, 'Muse: 日を省くと次の空いている日');
+  // 献立の自動チェック（menu.add の返事の warnings と menu.check。目安で、書き換えない）
+  const pt = mpost({ op: 'menu.add', date: '2099-03-01', dish: 'ポトフ', hotcook: true, servings: 4, note: '夜＋翌朝分', ingredients: [{ name: 'コンソメ（顆粒）', qty: '大さじ2' }, { name: 'ウインナー', qty: '8本' }, { name: 'じゃがいも', qty: '300g' }, { name: 'キャベツ', qty: '300g' }, { name: '水', qty: '500mL' }] });
+  ok(pt.ok && pt.warnings.some(w => w.includes('食塩の概算') && w.includes('0.8g')), 'Muse: 献立を足すと、子どもの食塩の目安を超えそうな時に warnings が返る ' + JSON.stringify(pt.warnings));
+  const lt = mpost({ op: 'menu.add', date: '2099-03-02', dish: '肉じゃが', hotcook: true, servings: 4, ingredients: [{ name: 'しょうゆ', qty: '大さじ1と1 2' }, { name: '豚バラ', qty: '200g' }, { name: '野菜', qty: '1袋（750g）' }] });
+  ok(lt.ok && !lt.warnings.some(w => w.includes('食塩')) && !lt.warnings.some(w => w.includes('足りない')), 'Muse: 薄味で量が足りる料理には食塩・量の警告を出さない ' + JSON.stringify(lt.warnings));
+  const cu = mpost({ op: 'menu.add', date: '2099-03-03', dish: '無水カレー', hotcook: true, servings: 4, ingredients: [{ name: '鶏もも', qty: '300g' }, { name: '野菜ミックス', qty: '1袋（750g）' }, { name: 'トマト缶', qty: '1缶（400g）' }, { name: 'カレールウ', qty: '2皿分' }] });
+  ok(cu.ok && cu.warnings.some(w => w.includes('塩分が多い食材') && w.includes('カレールウ')), 'Muse: ルウなど塩分の多い食材を知らせる');
+  mpost({ op: 'menu.add', date: '2099-03-04', dish: 'カレーの温め直し＋冷凍ブロッコリー' });
+  mpost({ op: 'menu.add', date: '2099-03-07', dish: '冷凍カレーの温め直し' });
+  let ck = mpost({ op: 'menu.check', from: '2099-03-01', days: 7 });
+  const cuw = ck.items.find(i => i.date === '2099-03-03');
+  ok(ck.ok && cuw && cuw.warnings.some(w => w.includes('3食分') && w.includes('足りない')), 'Muse: menu.check は、温め直しの日の数から、1回の鍋で足りない料理を知らせる ' + JSON.stringify(ck.items.map(i => i.date + ':' + i.warnings.length)));
+  ok(ck.weekWarnings.some(w => w.includes('魚が見つかりませんでした')), 'Muse: menu.check は、5日以上の献立に魚が無いと知らせる');
+  mpost({ op: 'menu.add', date: '2099-03-05', dish: '鮭の塩焼き' });
+  ck = mpost({ op: 'menu.check', from: '2099-03-01', days: 7 });
+  ok(ck.ok && ck.weekWarnings.length === 0, 'Muse: 魚が入れば魚の警告は消える');
+  const before = JSON.stringify(env.ss.getSheetByName('献立').data);
+  ok(mpost({ op: 'menu.check', from: '2099-03-01', days: 7, dish: 'x' }).ok && JSON.stringify(env.ss.getSheetByName('献立').data) === before, 'Muse: menu.check は読むだけ（献立シートが変わらない）');
+  ok(mpost({ op: 'menu.check', from: '2000-01-01', days: 3 }).from === today, 'Muse: menu.check は過去の日から始めても、今日から（過去の献立は返さない）');
+  const lo = mpost({ op: 'menu.add', date: '2099-04-01', dish: '減塩の煮物', hotcook: true, servings: 4, ingredients: [{ name: '減塩しょうゆ', qty: '大さじ2' }, { name: '大根', qty: '500g' }] });
+  ok(lo.ok && !lo.warnings.some(w => w.includes('食塩の概算')), 'Muse: 減塩しょうゆは食塩を半分に数える ' + JSON.stringify(lo.warnings));
+  const fr = mpost({ op: 'menu.add', date: '2099-04-02', dish: '肉じゃが', servings: 4, ingredients: [{ name: 'しょうゆ', qty: '大さじ1/2' }, { name: 'みそ', qty: '小さじ1 2' }] });
+  ok(fr.ok && fr.warnings.length === 0, 'Muse: 「大さじ1/2」「小さじ1 2」を分数に読む ' + JSON.stringify(fr.warnings));
+  const one = mpost({ op: 'menu.add', date: '2099-04-03', dish: '鶏の煮物', hotcook: true, servings: 4, ingredients: [{ name: '鶏もも', qty: '300g' }, { name: '大根', qty: '400g' }] });
+  ok(one.ok && !one.warnings.some(w => w.includes('足りない')), 'Muse: 1食の日は量の警告を出さない');
+  const two = mpost({ op: 'menu.add', date: '2099-04-04', dish: 'スープ', hotcook: true, servings: 2, note: '夜＋翌朝分', ingredients: [{ name: '野菜', qty: '300g' }] });
+  ok(two.ok && two.warnings.some(w => w.includes('2食分') && w.includes('足りない')), 'Muse: 人数に合わせて量を見る（2人×2食） ' + JSON.stringify(two.warnings));
+  ck = mpost({ op: 'menu.check', from: '2099-05-01', days: 7 });
+  ok(ck.ok && ck.weekWarnings.length === 0, 'Muse: 5日分に満たない時は魚の警告を出さない');
   m = mpost({ op: 'note.add', text: '牛乳を足しました' });
   bd = post(env, { action: 'boot', session: S, today }).data;
   ok(m.ok && bd.notes.some(n => n.from === 'まま' && n.to === 'ケン' && n.text === '牛乳を足しました'), 'Muse: 申し送り（宛先を省くと相手）');
@@ -845,7 +874,7 @@ ok(b3.api === 29 && b3.v, 'boot に api の版と、変わったかを見る版'
   const log = (email, nonce) => { e.token = { iss: 'accounts.google.com', aud: 'cid', email, email_verified: 'true', exp: Date.now() / 1000 + 600, nonce }; return post(e, { action: 'login', idToken: 'x', nonce }).session; };
   const T = log('p1@example.com', 'a1'), M = log('p2@example.com', 'a2');
   const bt = post(e, { action: 'boot', session: T, today }).data;
-  ok(bt.api === 29 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
+  ok(bt.api === 30 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
   ok(!JSON.stringify(bt).includes(e.props.vapidPrivate), '通知: 秘密の鍵はbootに出さない');
   ok(post(e, { action: 'pushSub', session: M, sub: { endpoint: 'https://evil.example.com/x/12345678' } }).code === 'bad_request', '通知: 知らない届け先は断る');
   const epM = 'https://web.push.apple.com/QAbc-123_xyz456', epT = 'https://web.push.apple.com/QTto-999_abc000';

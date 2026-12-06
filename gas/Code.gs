@@ -18,7 +18,7 @@ var TZ = 'Asia/Tokyo';
 var DOWS = ['日', '月', '火', '水', '木', '金', '土'];
 var SESSION_DAYS = 180;
 var SNAP_SECONDS = 600;   // まとめたデータを覚えておく時間（予定・写真の更新の目安）
-var API_VERSION = 29;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
+var API_VERSION = 30;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
 var BACKUP_KEEP = 8;      // バックアップを何週分残すか
 
 /* 各シートの見出し（setupで足りない列を足すのに使う。並べ替えは自由） */
@@ -1746,6 +1746,7 @@ var MUSE_HELP = {
   list: '今の一覧を見る（買い物・献立・担当・予定・期限・相談・お出かけ・自分宛ての申し送り）',
   history: 'kind（menu＝過去の献立 / shopTrend＝品ごとの買い方 / dutyBalance＝担当ごと・人ごとの済の回数）, weeks?(1〜8。既定 menu・shopTrend 8、dutyBalance 4) 読むだけ。鍵ごとに読める種類が決まっている',
   'shop.add': 'items:[{name, qty?, cat?}] 買い物リストに足す（まだ買っていない同じ品名は足さない）',
+  'menu.check': 'from?(yyyy-mm-dd。省くと今日), days?(1〜14。省くと7) 読むだけ。その期間の献立を点検する（子どもの食塩の目安・1回の鍋で足りる量・魚が入っているか）。警告は目安で、決めるのは2人。menu.add の返事の warnings・weekWarnings も同じ点検',
   'menu.add': 'servings?(何人分), date?(yyyy-mm-dd。省くと今日から7日で献立が空いている最初の日), dish, ingredients:[{name, qty?}], how?, note?, url?(https), hotcook?(true/false), toShop?(true＝材料のうちリストに無い物を買い物に足す), replace?(true＝その日の献立を置きかえる)',
   'duty.add': 'task, time?(H:mm), who?(呼び名・家族。省くと自分), date?(その日だけ) か repeat?(毎日・平日・土日・月水金 など。省くと毎日)',
   'note.add': 'text, to?(省くと相手) 相手への申し送り',
@@ -1759,7 +1760,102 @@ var MUSE_HELP = {
   undo: 'id（足した時に返ったid）自分の鍵で足したものを24時間以内なら取り消す'
 };
 
+/* ================= 献立の自動チェック（目安。決めつけない） =================
+ * Muse が献立を足した時（menu.add の返事の warnings）と、いつでも（menu.check）に使う。読むだけで、何も書き換えない。
+ * 係数は食品成分表で確かめた値ではない概算で、誤差が大きい。「多そう・足りなさそう」の目安にだけ使い、直すのは Muse と持ち主。
+ * 食塩の目標：幼児（1〜2歳）の低い方で1日2.5g未満（日本人の食事摂取基準2025年版）。1食あたり約0.8g。 */
+var MENU_SALT_PER_SERVING = 1.0;   // 1人分（大人サイズ）の食塩の概算がこれを超えたら知らせる。子どもは量が少ない分を見込んだ値
+var MENU_MEAL_G = 185;             // 1人1食の量の目安（推測）。人数をかけて使う
+var MENU_SALT_SPOON = [            // [名前, 大さじ1あたりの食塩g]（小さじは1/3）
+  [/しょうゆ|醤油/, 2.7], [/^塩$|^食塩$/, 15], [/コンソメ|ブイヨン/, 3.9], [/味噌|みそ/, 2.2], [/鶏がら|中華(だし|スープ)/, 3.0]
+];
+var MENU_SALT_GRAM = [             // [名前, 1gあたりの食塩g, 1つあたりのg（「8本」など）]
+  [/ベーコン/, 0.02, 20], [/ウインナー|ソーセージ/, 0.019, 18], [/ハム/, 0.025, 15]
+];
+var MENU_SALTY_NAMES = /ルウ|めんつゆ|ポン酢|ケチャップ|ソース|ちくわ|かまぼこ|チーズ|漬/;
+var MENU_FISH = /魚|鮭|サケ|サーモン|サバ|鯖|ブリ|鰤|タラ|鱈|アジ|鯵|イワシ|鰯|サンマ|秋刀魚|カレイ|ホッケ|サワラ|マグロ|まぐろ|カツオ|かつお|しらす|シラス|ツナ|エビ|えび|海老|イカ|タコ|ホタテ|あさり|アサリ|カニ|鯛|ししゃも/;
+
+function menuIsHc(r) { var v = r['ホットクック']; return v === true || String(v).toUpperCase() === 'TRUE'; }
+function menuParseIngs(s) {
+  return String(s || '').split(' / ').map(function (x) { var i = x.indexOf(':'); return i < 0 ? { name: x.trim(), qty: '' } : { name: x.slice(0, i).trim(), qty: x.slice(i + 1).trim() }; }).filter(function (x) { return x.name; });
+}
+/* 大さじ・小さじを大さじ換算で足す。「1と1 2」＝1と1/2、「1 2」＝1/2（書き込みで / は空白になる） */
+function menuSpoons(qty) {
+  var re = /(大さじ|小さじ)\s*(\d+(?:\.\d+)?)(?:\s*と\s*(\d)[\s\/]+(\d)(?![\dgkmL])|[\s\/]+(\d)(?![\dgkmL]))?/g, m, t = 0;   /* 「1/2」「1 2」＝1/2、「1と1/2」。分母は1けただけ（「大さじ1 50g」を分数に読まない） */
+  while ((m = re.exec(qty))) {
+    var v = Number(m[2]);
+    if (m[3] && Number(m[4])) v += Number(m[3]) / Number(m[4]);
+    else if (m[5] && Number(m[5]) > v) v = v / Number(m[5]);
+    t += v * (m[1] === '大さじ' ? 1 : 1 / 3);
+  }
+  return t;
+}
+function menuGrams(qty) {
+  var re = /(\d+(?:\.\d+)?)\s*(kg|g|ml|mL|L)/g, m, t = 0;
+  while ((m = re.exec(qty))) { var v = Number(m[1]), u = m[2]; t += u === 'kg' || u === 'L' ? v * 1000 : v; }
+  return t;
+}
+function menuSalt(ings) {
+  var t = 0;
+  ings.forEach(function (x) {
+    var k = /無塩/.test(x.name) ? 0 : /減塩|塩分カット|低塩/.test(x.name) ? 0.5 : 1;   /* 減塩は半分、無塩は0（目安） */
+    MENU_SALT_SPOON.some(function (p) { if (!p[0].test(x.name)) return false; t += menuSpoons(x.qty) * p[1] * k; return true; });
+    MENU_SALT_GRAM.some(function (p) {
+      if (!p[0].test(x.name)) return false;
+      var g = menuGrams(x.qty), n = x.qty.match(/(\d+)\s*(本|枚|切れ|個)/);
+      t += (g || (n ? Number(n[1]) * p[2] : 0)) * p[1] * k; return true;
+    });
+  });
+  return t;
+}
+function menuPotGrams(ings) {
+  var t = 0;
+  ings.forEach(function (x) { if (!/冷凍|ごはん|ご飯|米/.test(x.name)) t += menuGrams(x.qty); });
+  return t;
+}
+/* その料理を何食ぶん作る必要があるか：その日の夕食＋「翌朝」＋あとで「○○の温め直し」になる日の数 */
+function menuMeals(r, all) {
+  var d = normDate(r['日付']), dish = text(r['料理']), n = 1;
+  if (/翌朝/.test(dish + text(r['メモ']) + text(r['作り方']))) n++;
+  all.forEach(function (o) {
+    var od = normDate(o['日付']), m = text(o['料理']).match(/^(?:冷凍)?(.+?)の温め直し/);
+    if (!m || od <= d) return;
+    var best = null;
+    all.forEach(function (c) { var cd = normDate(c['日付']); if (cd < od && menuIsHc(c) && text(c['料理']).indexOf(m[1]) >= 0 && (!best || cd > normDate(best['日付']))) best = c; });
+    if (best && normDate(best['日付']) === d) n++;
+  });
+  return n;
+}
+function menuRowWarnings(r, all) {
+  var w = [], ings = menuParseIngs(r['材料']), sv = Number(r['人数']) || 4, hc = menuIsHc(r);
+  var salt = menuSalt(ings), per = salt / sv;
+  if (Math.round(per * 10) / 10 > MENU_SALT_PER_SERVING) w.push('食塩の概算が約' + salt.toFixed(1) + 'g（' + sv + '人分で1人あたり約' + per.toFixed(1) + 'g）。子ども1食の目安（約0.8g）を超えるかもしれません。しょうゆ・コンソメ・ベーコンなどをレシピの半分にして、子どもの分を先に取り分け、大人は食べる時に足してください（概算・誤差大）');
+  var salty = ings.filter(function (x) { return MENU_SALTY_NAMES.test(x.name); }).map(function (x) { return x.name; });
+  if (salty.length) w.push('塩分が多い食材：' + salty.join('、') + '。箱の「食塩相当量」を確かめ、子どもの分は量を減らしてください');
+  if (hc) {
+    var have = menuPotGrams(ings), meals = menuMeals(r, all), need = meals * sv * MENU_MEAL_G;
+    if (meals >= 2 && have >= 300 && need > have)   /* 翌朝・温め直しに回す時だけ見る（1食の日は材料の重さと食べる量が比べにくい） */ w.push(meals + '食分（約' + need + 'g必要の目安）に対して、材料の合計が約' + Math.round(have) + 'gで、足りないかもしれません（食べる量は推測の目安）。冷凍や翌朝に回す分を減らすか、材料を増やしてください');
+  }
+  return w;
+}
+function menuReview(from, days) {
+  delete _tables['献立'];
+  var all = rowsOf('献立').filter(function (r) { return normDate(r['日付']) && text(r['料理']); });
+  var f = parseYmd(from), e = new Date(f.getFullYear(), f.getMonth(), f.getDate() + days - 1), to = ymd(e);
+  var win = all.filter(function (r) { var d = normDate(r['日付']); return d >= from && d <= to; }).sort(function (a, b) { return normDate(a['日付']) < normDate(b['日付']) ? -1 : 1; });
+  var items = [];
+  win.forEach(function (r) { var w = menuRowWarnings(r, all); if (w.length) items.push({ date: normDate(r['日付']), dish: text(r['料理']), warnings: w }); });
+  var weekWarnings = [];
+  if (days >= 5 && win.length >= 5 && !win.some(function (r) { return MENU_FISH.test(text(r['料理']) + ' ' + text(r['材料'])); })) weekWarnings.push(from + '〜' + to + 'の' + win.length + '日分に、魚が見つかりませんでした（入っていないかもしれません）。どこかで1〜2回入れるか、持ち主に聞いてください（これは提案で、公的な基準ではありません）');
+  return { from: from, to: to, days: days, count: win.length, items: items, weekWarnings: weekWarnings, note: '目安です。食塩と量は概算で誤差が大きい。決めるのは2人' };
+}
+
 var MUSE_OPS = {
+  'menu.check': function (q) {
+    var today0 = ymd(new Date()), from = normDate(q.from) || today0, days = Math.max(1, Math.min(14, Math.round(Number(q.days)) || 7));
+    if (from < today0) from = today0;   /* 過去の献立は返さない（過去の読み取りは history の許可を通す） */
+    var r = menuReview(from, days); r.ok = true; return r;
+  },
   'sync.report': function (q) {
     var src = typeof q.source === 'string' ? q.source.replace(/\s+/g, ' ').slice(0, 20).trim() : '';
     var n = Math.max(0, Math.min(9999, Math.round(Number(q.count) || 0)));
@@ -1792,6 +1888,11 @@ var MUSE_OPS = {
     if (used[date]) setCells('献立', used[date]._row, obj); else appendObj('献立', obj);
     var log = [['献立', 'menu:' + date, dish]], res = { ok: true, date: date, dish: dish, replaced: !!used[date] };
     if (q.toShop && ings.length) { var s = addToShop(ings); res.shopAdded = s.added; res.shopSkipped = s.skipped; log = log.concat(s.log); }
+    res.warnings = []; res.weekWarnings = [];
+    try {   /* 足した直後の自動チェック（読むだけ。警告は目安）。失敗しても、もう書いた献立の返事は成功のまま返す */
+      var rv = menuReview(date, 1), rw = menuReview(ymd(new Date()), 7);
+      res.warnings = rv.items.length ? rv.items[0].warnings : []; res.weekWarnings = rw.weekWarnings;
+    } catch (e) { res.checkFailed = true; }
     res.ids = log.map(function (l) { return l[1]; }); res.log = log;
     return res;
   },
