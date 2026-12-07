@@ -1,0 +1,12 @@
+#!/bin/sh
+# push するコミットの追加行とメッセージを確かめる
+Z=0000000000000000000000000000000000000000
+while read local_ref local_sha remote_ref remote_sha; do
+  [ "$local_sha" = "$Z" ] && continue
+  if [ "$remote_sha" = "$Z" ] || ! git cat-file -e "$remote_sha" 2>/dev/null; then
+    sh "$(git rev-parse --show-toplevel)/.githooks/_run.sh" --range "$local_sha~1..$local_sha" --all || exit 1
+  else
+    sh "$(git rev-parse --show-toplevel)/.githooks/_run.sh" --range "$remote_sha..$local_sha" || exit 1
+  fi
+done
+exit 0

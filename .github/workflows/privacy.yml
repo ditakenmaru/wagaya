@@ -1,0 +1,25 @@
+name: 公開前チェック
+# push の後の見張り。引っかかったら GitHub から持ち主にメールが届く。
+# Google の鍵は使わない（持ち主の決まり）。Secret「PRIVATE_WORDS」は任意（家族の言葉の一覧）。
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 50
+      - name: 今のファイル全部と、今回のコミット
+        env:
+          PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -n "$BEFORE" ] && git cat-file -e "$BEFORE" 2>/dev/null; then
+            python3 tools/privacy_check.py --all --range "$BEFORE..$GITHUB_SHA"
+          else
+            python3 tools/privacy_check.py --all
+          fi
