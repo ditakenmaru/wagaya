@@ -848,9 +848,10 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
         </div>
       </sc-if>
     </div>
-    <div style="display: flex; gap: 8px">
-      <button type="button" aria-pressed="{{hideBought}}" onClick="{{toggleHide}}" style="min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1.5px solid #B9C3B5; background: transparent; color: #17201B; font-size: 14px; font-weight: 700; cursor: pointer">{{hideLabel}}</button>
-      <button type="button" aria-pressed="{{shopEdit}}" onClick="{{toggleShopEdit}}" style="min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1.5px solid #B9C3B5; background: transparent; color: #17201B; font-size: 14px; font-weight: 700; cursor: pointer">{{shopEditLabel}}</button>
+    <div style="display: flex; flex-wrap: wrap; gap: 8px">
+      <button type="button" aria-pressed="{{hideBought}}" onClick="{{toggleHide}}" style="min-height: 44px; padding: 0 11px; border-radius: 12px; border: 1.5px solid #B9C3B5; background: transparent; color: #17201B; font-size: 14px; font-weight: 700; cursor: pointer">{{hideLabel}}</button>
+      <button type="button" aria-pressed="{{shopEdit}}" onClick="{{toggleShopEdit}}" style="min-height: 44px; padding: 0 11px; border-radius: 12px; border: 1.5px solid #B9C3B5; background: transparent; color: #17201B; font-size: 14px; font-weight: 700; cursor: pointer">{{shopEditLabel}}</button>
+      <button type="button" aria-label="{{shopSortAria}}" onClick="{{toggleShopSort}}" style="min-height: 44px; padding: 0 11px; border-radius: 12px; border: 1.5px solid #B9C3B5; background: transparent; color: #17201B; font-size: 14px; font-weight: 700; cursor: pointer">{{shopSortLabel}}</button>
     </div>
     <sc-for list="{{shop}}" as="g" hint-placeholder-count="2">
       <div style="display: flex; flex-direction: column; margin-top: 8px">
@@ -1541,7 +1542,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=100"></script>
-<script src="app.js?v=100"></script>
+<script src="config.js?v=101"></script>
+<script src="app.js?v=101"></script>
 </body>
 </html>
