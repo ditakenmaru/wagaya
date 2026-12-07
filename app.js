@@ -316,7 +316,7 @@
     DCLogic.call(this);
     var cached = LS.get('boot');
     this.state = {
-      who: LS.get('who') || 'all', day: null, menuWeek: 0, dayAnim: 0, hideBought: false, now: Date.now(), toast: null, upMsg: null, sheet: false,
+      who: LS.get('who') || 'all', day: null, menuWeek: 0, dayAnim: 0, hideBought: false, shopSort: LS.get('shopSort') === 'old' ? 'old' : 'new', now: Date.now(), toast: null, upMsg: null, sheet: false,
       loading: !cached, data: cached, photos: [],
       slideIdx: 0, slideAt: Date.now(), paused: false,
       noteOpen: false, noteMode: 'diary', noteTarget: '', noteTaskId: null, noteDraft: '', listening: false, fixOpen: false, fixFrom: '', fixTo: '',
@@ -2238,7 +2238,8 @@
     };
     var shop = groups.map(function (g) {
       var items = [];
-      g.items.forEach(function (x) {
+      /* 並びは、足した順（シートの行の順）の逆＝新しいものが上（既定）。「古い順」で足した順に。端末に覚える */
+      (st.shopSort === 'old' ? g.items : g.items.slice().reverse()).forEach(function (x) {
         var on = !!checked[x[0]], fm = forMenuOf(x[1]);
         total += 1; if (on) got += 1;
         if (st.hideBought && on) return;
@@ -3208,6 +3209,9 @@
       hideBought: st.hideBought ? 'true' : 'false',
       hideLabel: st.hideBought ? '買ったものも表示' : '買ったものを隠す',
       toggleHide: function () { self.setState({ hideBought: !self.state.hideBought }); },
+      shopSortLabel: st.shopSort === 'old' ? '古い順' : '新しい順',
+      shopSortAria: st.shopSort === 'old' ? '並び：古い順（押すと新しい順）' : '並び：新しい順（押すと古い順）',
+      toggleShopSort: function () { var v = self.state.shopSort === 'old' ? 'new' : 'old'; LS.set('shopSort', v); self.setState({ shopSort: v }); },
       noPhotos: o.length === 0,
       figStyle: 'margin: 8px 16px 0; position: relative; height: ' + (o.length ? 310 : 280) + 'px; border-radius: var(--r-card); box-shadow: 0 14px 34px rgba(0,0,0,0.22); overflow: hidden; background: var(--fill); animation: rise .55s cubic-bezier(.2,.8,.2,1) both',
       photoHint: (D.photos && D.photos.length) ? '写真を読み込んでいます…' : 'ここに子どもたちの写真が流れます。',
