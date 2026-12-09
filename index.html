@@ -544,8 +544,10 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
               <sc-for list="{{dc.wRows}}" as="wr" hint-placeholder-count="2">
                 <div style="display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: var(--r-btn); background: rgba(255,255,255,.96)"><span style="{{wr.badgeStyle}}; align-self: flex-start">{{wr.who}}</span><p style="{{wr.textStyle}}">{{wr.text}}</p></div>
               </sc-for>
+              <sc-if value="{{dc.wInput}}" hint-placeholder-val="{{ true }}">
               <textarea aria-label="{{dc.wAria}}" maxlength="1000" rows="3" value="{{dc.wDraft}}" onInput="{{dc.setW}}" placeholder="あなたの答え・考えを書く" class="field" style="box-sizing: border-box; width: 100%; padding: 12px; line-height: 1.6; resize: none; min-height: 84px"></textarea>
               <button type="button" aria-label="{{dc.qAria}}に{{dc.wLabel}}" onClick="{{dc.wSend}}" class="btn btn-fill" style="min-height: 48px; font-size: var(--t-sub)">{{dc.wLabel}}</button>
+              </sc-if>
             </div>
           </sc-if>
           <sc-if value="{{dc.isChoose}}" hint-placeholder-val="{{ true }}">
@@ -1542,7 +1544,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=103"></script>
-<script src="app.js?v=103"></script>
+<script src="config.js?v=104"></script>
+<script src="app.js?v=104"></script>
 </body>
 </html>

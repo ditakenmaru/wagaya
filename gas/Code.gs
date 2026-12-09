@@ -1325,6 +1325,7 @@ function saveDecision(x, me) {
     var wasWrite = text(r['タイプ']) === '書く';
     if (wasWrite) { obj['選択肢'] = ''; }   /* 書いて答える相談の型は変えない */
     if (text(r['問い']) !== q || (!wasWrite && splitOptions(r['選択肢']).join('\n') !== opts.join('\n'))) { obj['人1の答え'] = ''; obj['人2の答え'] = ''; obj['人1のひとこと'] = ''; obj['人2のひとこと'] = ''; obj['状態'] = '相談中'; obj['決まったこと'] = ''; }
+    if (!text(r['送った人']) && (x.sender === '人1' || x.sender === '人2')) obj['送った人'] = x.sender;   /* 送った人の記録が無い古い相談に、持ち主が1度だけ足す */
     setCells('相談', r._row, obj);
   } else {
     obj['状態'] = '相談中'; obj['作成'] = ymd(new Date()); if (me) obj['送った人'] = personCol(me); if (isWrite) obj['タイプ'] = '書く'; appendObj('相談', obj);

@@ -2344,11 +2344,12 @@
       var wDraft = dr['w:' + x.id] !== undefined ? dr['w:' + x.id] : myTxt;
       var nDraft = dr['n:' + x.id] !== undefined ? dr['n:' + x.id] : (myNote || '');
       var bothW = canDec;
-      if (isW && mineIsSender && !mine && !decided) waiting = !other ? otherName + 'が書くのを待っています。あなたは書かなくても決められます' : otherName + 'が書きました。コメントで話して、決まったことを書きましょう';
+      if (isW && mineIsSender && !mine && !decided) waiting = !other ? otherName + 'が書くのを待っています。やり取りはコメントでできます' : otherName + 'が書きました。コメントで話して、決まったことを書きましょう';
       else if (isW) waiting = !mine && !other ? 'まだ2人とも書いていません。あなたから書けます' : !mine ? 'あなたの番です（' + otherName + 'は書きました）' : !other ? otherName + 'が書くのを待っています' : '2人とも書きました。話して、決まったことを書きましょう';
-      var wRows = [[names[0], x.a1, 0], [names[1], x.a2, 1]].map(function (r) { return { who: r[0], badgeStyle: self.badge(r[0]), has: !!r[1], text: r[1] || 'まだ書いていません', textStyle: 'margin: 0; font-size: var(--t-foot); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; color: ' + (r[1] ? '#1D1D1F' : 'rgba(60,60,67,.6)') }; });
+      var skipMine = isW && mineIsSender && !mine && !decided;   /* 送った人の書く欄は出さない（やり取りはコメントで。v104） */
+      var wRows = [[names[0], x.a1, 0], [names[1], x.a2, 1]].filter(function (r) { return !(skipMine && r[2] === (me1 ? 0 : 1)); }).map(function (r) { return { who: r[0], badgeStyle: self.badge(r[0]), has: !!r[1], text: r[1] || 'まだ書いていません', textStyle: 'margin: 0; font-size: var(--t-foot); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; color: ' + (r[1] ? '#1D1D1F' : 'rgba(60,60,67,.6)') }; });
       var nRows = [[names[0], x.n1], [names[1], x.n2]].filter(function (r) { return r[1]; }).map(function (r) { return { who: r[0], text: r[1], badgeStyle: self.badge(r[0]) }; });
-      return { arch: !!x.arch, isWrite: isW, isChoose: !isW, wRows: wRows, nRows: nRows, hasNRows: nRows.length > 0, canNote: !isW && !!mine && self.decTypesOk(), canWriteDecide: isW && bothW && !decided,
+      return { arch: !!x.arch, isWrite: isW, wInput: !skipMine, isChoose: !isW, wRows: wRows, nRows: nRows, hasNRows: nRows.length > 0, canNote: !isW && !!mine && self.decTypesOk(), canWriteDecide: isW && bothW && !decided,
         wDraft: wDraft, setW: function (ev) { var m = Object.assign({}, self.state.decDraft || {}); m['w:' + x.id] = ev.target.value; self.setState({ decDraft: m }); },
         wLabel: myTxt ? '書き直して送る' : '送る', wSend: function () { self.answerText(x, wDraft, false); }, wAria: '「' + x.q + '」への' + (mine ? '自分の答えを書き直す' : '答え'), qAria: '「' + x.q + '」',
         nDraft: nDraft, setN: function (ev) { var m = Object.assign({}, self.state.decDraft || {}); m['n:' + x.id] = ev.target.value; self.setState({ decDraft: m }); },
