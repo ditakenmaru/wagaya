@@ -566,7 +566,6 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
         </sc-if>
         <div style="display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid var(--sep)">
           <sc-if value="{{dc.threadOpen}}" hint-placeholder-val="{{ false }}">
-          <sc-if value="{{dc.moreComments}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{dc.toggleAll}}" class="btn-link" style="align-self: flex-start; min-height: 44px; padding: 0 4px; font-size: var(--t-foot)">{{dc.moreComments}}</button></sc-if>
           <sc-for list="{{dc.comments}}" as="cm" hint-placeholder-count="0">
             <div style="display: flex; flex-direction: column; gap: 8px">
               <div style="{{cm.style}}">
@@ -590,6 +589,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
               </sc-for>
             </div>
           </sc-for>
+          <sc-if value="{{dc.moreComments}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{dc.toggleAll}}" class="btn-link" style="align-self: flex-start; min-height: 44px; padding: 0 4px; font-size: var(--t-foot)">{{dc.moreComments}}</button></sc-if>
           </sc-if>
           <sc-if value="{{dc.commentOpen}}" hint-placeholder-val="{{ false }}">
             <sc-if value="{{dc.replyToLabel}}" hint-placeholder-val="{{ false }}"><div style="display: flex; align-items: center; justify-content: space-between; font-size: var(--t-cap); font-weight: 700; color: var(--label2)"><span>{{dc.replyToLabel}}</span><button type="button" onClick="{{dc.cancelReplyTo}}" aria-label="返信をやめてコメントにする" style="min-height: 44px; padding: 0 8px; border: none; background: transparent; color: var(--label2); font-size: var(--t-cap); cursor: pointer">返信をやめる</button></div></sc-if>
@@ -1542,7 +1542,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=102"></script>
-<script src="app.js?v=102"></script>
+<script src="config.js?v=103"></script>
+<script src="app.js?v=103"></script>
 </body>
 </html>

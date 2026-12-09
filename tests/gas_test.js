@@ -475,7 +475,7 @@ env.ss.getSheetByName('ニュース').data.push(['nx', '', 'Web', 'x', '', '危�
 env.onEdit();
 b3 = post(env, { action: 'boot', session: S, today }).data;
 ok(b3.news.find(n => n.title === '危ないリンク').url === '', 'ニュース：https 以外のリンクは空に');
-ok(b3.api === 30 && b3.v, 'boot に api の版と、変わったかを見る版');
+ok(b3.api === 31 && b3.v, 'boot に api の版と、変わったかを見る版');
 // 日本語の長いデータでもキャッシュの1件100KBを超えない
 {
   const big = 'あ'.repeat(200000);
@@ -516,6 +516,40 @@ ok(b3.api === 30 && b3.v, 'boot に api の版と、変わったかを見る版'
   post(env, { action: 'saveDecision', session: S, item: { id: 'q2', q: '帰省', options: ['先にとと実家、あとでまま実家', '12/29から'] } });
   bd = post(env, { action: 'boot', session: S, today }).data;
   ok(bd.decisions.find(x => x.id === 'q2').options.length === 2, '選択肢は「、」や「/」で分かれない');
+}
+// 決めること：送った人は答えなくてよい（API 31）
+{
+  env.token = { iss: 'accounts.google.com', aud: 'cid', email: 'p2@example.com', email_verified: 'true', exp: Date.now() / 1000 + 600, nonce: 'n8' };
+  const S8 = post(env, { action: 'login', idToken: 'x', nonce: 'n8' }).session;
+  post(env, { action: 'saveDecision', session: S, item: { id: 'sd1', q: '送った側は答えない', options: ['甲', '乙'] } });
+  let bd = post(env, { action: 'boot', session: S, today }).data;
+  ok(bd.decisions.find(x => x.id === 'sd1').c === '1', '送った人：作った人が分かる（c）');
+  let r = post(env, { action: 'decide', session: S, id: 'sd1' });
+  ok(!r.ok && r.code === 'not_agreed', '送った人：相手の答えが無いうちは決まらない');
+  post(env, { action: 'answerDecision', session: S8, id: 'sd1', answer: '話したい' });
+  r = post(env, { action: 'decide', session: S, id: 'sd1' });
+  ok(!r.ok && r.code === 'not_agreed', '送った人：相手が「話したい」なら決まらない');
+  post(env, { action: 'answerDecision', session: S8, id: 'sd1', answer: '乙' });
+  post(env, { action: 'answerDecision', session: S, id: 'sd1', answer: '甲' });
+  r = post(env, { action: 'decide', session: S, id: 'sd1' });
+  ok(!r.ok && r.code === 'not_agreed', '送った人：送った人が答えていて食い違うと決まらない');
+  post(env, { action: 'answerDecision', session: S, id: 'sd1', answer: '' });
+  r = post(env, { action: 'decide', session: S, id: 'sd1' });
+  bd = post(env, { action: 'boot', session: S, today }).data;
+  const sd1 = bd.decisions.find(x => x.id === 'sd1');
+  ok(r.ok && sd1.state === '決まった' && sd1.decided === '乙', '送った人：答えなくても、相手の答えで決められる');
+  post(env, { action: 'saveDecision', session: S, item: { id: 'sw1', q: '送った側は書かない', type: 'write' } });
+  r = post(env, { action: 'decide', session: S, id: 'sw1', decided: '行く' });
+  ok(!r.ok && r.code === 'not_agreed', '送った人（書く）：相手が書く前は決まらない');
+  post(env, { action: 'answerDecision', session: S8, id: 'sw1', answer: 'いいね' });
+  r = post(env, { action: 'decide', session: S, id: 'sw1', decided: '行く' });
+  ok(r.ok, '送った人（書く）：書かなくても、相手が書けば決められる');
+  // 送った人が分からない古い相談は、2人の答えがそろった時だけ
+  const sh = env.ss.getSheetByName('相談'), hd = sh.data[0];
+  const old = hd.map(() => ''); old[hd.indexOf('id')] = 'old1'; old[hd.indexOf('問い')] = '古い相談'; old[hd.indexOf('選択肢')] = '甲\n乙'; old[hd.indexOf('状態')] = '相談中'; old[hd.indexOf('人2の答え')] = '乙';
+  sh.data.push(old); env.onEdit();
+  r = post(env, { action: 'decide', session: S, id: 'old1' });
+  ok(!r.ok && r.code === 'not_agreed', '古い相談（送った人が不明）：片方だけでは決まらない');
 }
 // 決めること：タイプ（書いて答える・ひとこと）
 {
@@ -874,7 +908,7 @@ ok(b3.api === 30 && b3.v, 'boot に api の版と、変わったかを見る版'
   const log = (email, nonce) => { e.token = { iss: 'accounts.google.com', aud: 'cid', email, email_verified: 'true', exp: Date.now() / 1000 + 600, nonce }; return post(e, { action: 'login', idToken: 'x', nonce }).session; };
   const T = log('p1@example.com', 'a1'), M = log('p2@example.com', 'a2');
   const bt = post(e, { action: 'boot', session: T, today }).data;
-  ok(bt.api === 30 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
+  ok(bt.api === 31 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
   ok(!JSON.stringify(bt).includes(e.props.vapidPrivate), '通知: 秘密の鍵はbootに出さない');
   ok(post(e, { action: 'pushSub', session: M, sub: { endpoint: 'https://evil.example.com/x/12345678' } }).code === 'bad_request', '通知: 知らない届け先は断る');
   const epM = 'https://web.push.apple.com/QAbc-123_xyz456', epT = 'https://web.push.apple.com/QTto-999_abc000';

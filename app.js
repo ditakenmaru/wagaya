@@ -1635,7 +1635,7 @@
     var opts = String(e.options || '').split(/\n/).map(function (x) { return x.trim(); }).filter(String).slice(0, 6);
     var isW = e.type === 'write'; if (isW) opts = [];
     var item = { id: e.id, q: q, type: isW ? 'write' : 'choose', options: opts, due: e.due || '', note: (e.note || '').trim().slice(0, this.decNoteMax()), files: (e.files || []).slice(0, this.attachMax()).map(function (f) { return { id: f.id, t: f.t, n: f.n || '' }; }), files0: (e.files0 || []).slice() };
-    var cleared = false;
+    var cleared = false, senderC = this.names()[0] === this.meWho() ? '1' : '2';
     this.mutate(function (d) {
       var list = d.decisions || [], old = list.filter(function (x) { return x.id === item.id; })[0];
       if (old) {
@@ -1644,7 +1644,7 @@
           old.a1 = ''; old.a2 = ''; old.n1 = ''; old.n2 = ''; old.state = '相談中'; old.decided = '';
         }
         Object.assign(old, item);
-      } else list.push(Object.assign({ state: '相談中', a1: '', a2: '', n1: '', n2: '', decided: '' }, item));
+      } else list.push(Object.assign({ state: '相談中', a1: '', a2: '', n1: '', n2: '', decided: '', c: senderC }, item));
       d.decisions = list;
     });
     this.setState({ editor: null });
@@ -1752,6 +1752,14 @@
         style: 'flex-shrink: 0; box-sizing: border-box; height: 72px; padding: 0; border: 1px solid var(--sep); border-radius: 12px; overflow: hidden; background: var(--card); color: var(--label); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; ' + (img ? 'width: 72px' : 'min-width: 72px; max-width: 150px; padding: 0 12px') };
     });
   };
+  /* 決められるか：送った側（x.c＝'1'か'2'）は答えなくてよい。相手の答えがあれば決まりにできる（送った側が答えていて食い違う時は決めない）。送った側が分からない古い相談は、2人の答えがそろった時だけ（v103） */
+  App.prototype.decideAns = function (x) {
+    var a1 = x.a1 || '', a2 = x.a2 || '', c = x.c;
+    if (x.type === 'write') return !c ? (a1 && a2 ? 'ok' : '') : ((c === '1' ? a2 : a1) ? 'ok' : '');
+    if (!c) return a1 && a1 === a2 && a1 !== '話したい' ? a1 : '';
+    var other = c === '1' ? a2 : a1, mine = c === '1' ? a1 : a2;
+    return other && other !== '話したい' && (!mine || mine === other) ? other : '';
+  };
   App.prototype.answer = function (x, opt) {
     var me1 = this.names()[0] === this.meWho(), key = me1 ? 'a1' : 'a2', nk = me1 ? 'n1' : 'n2';
     var val = x[key] === opt ? '' : opt;
@@ -1775,7 +1783,7 @@
     this.showToast(asNote ? 'ひとことを送りました' : '送りました', null);
   };
   App.prototype.decideNow = function (x, reopen, text) {
-    var self = this, w = x.type === 'write', dt = w ? String(text || '').replace(/\s+/g, ' ').trim().slice(0, 200) : x.a1;
+    var self = this, w = x.type === 'write', dt = w ? String(text || '').replace(/\s+/g, ' ').trim().slice(0, 200) : (this.decideAns(x) || x.a1);
     if (!reopen && w && !dt) { this.showToast('決まったことを一言書いてください', null); return; }
     this.mutate(function (d) { (d.decisions || []).forEach(function (y) { if (y.id === x.id) { y.state = reopen ? '相談中' : '決まった'; y.decided = reopen ? '' : dt; } }); });
     this.send('decide', { id: x.id, reopen: !!reopen, decided: reopen ? '' : dt }, this.snapshot());
@@ -2309,12 +2317,12 @@
       return n < 0 ? md + '（' + (-n) + '日過ぎ）' : n === 0 ? md + '（今日）' : n === 1 ? md + '（明日）' : md + '（あと' + n + '日）';
     };
     var todayStr0 = ymd(now);
-    var myTurnOf = function (x) { return x.state !== '決まった' && !(me1 ? x.a1 : x.a2) ? 0 : 1; };
+    var myTurnOf = function (x) { return x.state !== '決まった' && !(me1 ? x.a1 : x.a2) && x.c !== (me1 ? '1' : '2') ? 0 : 1; };
     var decisions = (D.decisions || []).slice().sort(function (a, b) { return (a.state === '決まった') - (b.state === '決まった') || myTurnOf(a) - myTurnOf(b) || ((a.due || '9') < (b.due || '9') ? -1 : 1); }).map(function (x) {
       var decided = x.state === '決まった';
       var tone = TOPIC_TONES[hashIdx(x.id || x.q, TOPIC_TONES.length)];   /* 上の帯と、下の薄い色（v73） */
       var mine = me1 ? x.a1 : x.a2;
-      var both = x.a1 && x.a1 === x.a2 && x.a1 !== '話したい';
+      var both = !!x.a1 && x.a1 === x.a2 && x.a1 !== '話したい', mineIsSender = x.c === (me1 ? '1' : '2'), canDec = !!self.decideAns(x);
       var base = x.type === 'write' ? [] : (x.options || []).filter(function (o) { return o && o !== '話したい'; });   /* シートに「話したい」があっても2つ出さない */
       var opts = x.type === 'write' ? [] : (base.length ? base : ['賛成', '反対']).concat(['話したい']).map(function (o) {
         var picks = [];
@@ -2330,12 +2338,14 @@
         : !other ? otherName + 'の答え待ち'
         : (mine === '話したい' || other === '話したい') ? (other === '話したい' ? otherName + 'が話したいそうです' : '話したい、と伝えています')
         : both ? '答えがそろいました' : '答えが分かれています。話して決めましょう';
+      if (mineIsSender && !mine && !decided) waiting = !other ? otherName + 'の答え待ちです。あなたは答えなくても決められます' : other === '話したい' ? otherName + 'が話したいそうです。コメントで話しましょう' : canDec ? otherName + 'が答えました。このまま決められます' : otherName + 'の答え待ちです';
       var isW = x.type === 'write', dr = st.decDraft || {};
       var myTxt = mine || '', myNote = me1 ? x.n1 : x.n2;
       var wDraft = dr['w:' + x.id] !== undefined ? dr['w:' + x.id] : myTxt;
       var nDraft = dr['n:' + x.id] !== undefined ? dr['n:' + x.id] : (myNote || '');
-      var bothW = !!(x.a1 && x.a2);
-      if (isW) waiting = !mine && !other ? 'まだ2人とも書いていません。あなたから書けます' : !mine ? 'あなたの番です（' + otherName + 'は書きました）' : !other ? otherName + 'が書くのを待っています' : '2人とも書きました。話して、決まったことを書きましょう';
+      var bothW = canDec;
+      if (isW && mineIsSender && !mine && !decided) waiting = !other ? otherName + 'が書くのを待っています。あなたは書かなくても決められます' : otherName + 'が書きました。コメントで話して、決まったことを書きましょう';
+      else if (isW) waiting = !mine && !other ? 'まだ2人とも書いていません。あなたから書けます' : !mine ? 'あなたの番です（' + otherName + 'は書きました）' : !other ? otherName + 'が書くのを待っています' : '2人とも書きました。話して、決まったことを書きましょう';
       var wRows = [[names[0], x.a1, 0], [names[1], x.a2, 1]].map(function (r) { return { who: r[0], badgeStyle: self.badge(r[0]), has: !!r[1], text: r[1] || 'まだ書いていません', textStyle: 'margin: 0; font-size: var(--t-foot); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; color: ' + (r[1] ? '#1D1D1F' : 'rgba(60,60,67,.6)') }; });
       var nRows = [[names[0], x.n1], [names[1], x.n2]].filter(function (r) { return r[1]; }).map(function (r) { return { who: r[0], text: r[1], badgeStyle: self.badge(r[0]) }; });
       return { arch: !!x.arch, isWrite: isW, isChoose: !isW, wRows: wRows, nRows: nRows, hasNRows: nRows.length > 0, canNote: !isW && !!mine && self.decTypesOk(), canWriteDecide: isW && bothW && !decided,
@@ -2350,13 +2360,14 @@
           var all = (D.replies || []).filter(function (r) { return r.target === 'decide:' + x.id; }).sort(function (a, b) { return a.at - b.at; });
           var tops = all.filter(function (r) { return !r.parent || !all.some(function (p) { return p.id === r.parent; }); });
           var showAll = !!(st.decAllOpen || {})[x.id];
-          return (showAll ? tops : tops.slice(-2)).map(function (r) { return self.commentVM(r, all.filter(function (c) { return c.parent === r.id; }), x.id); });
+          var disp = tops.slice().reverse();   /* 新しい順（最新が一番上。v103） */
+          return (showAll ? disp : disp.slice(0, 2)).map(function (r) { return self.commentVM(r, all.filter(function (c) { return c.parent === r.id; }), x.id); });
         })(),
         moreComments: (function () {
           var all = (D.replies || []).filter(function (r) { return r.target === 'decide:' + x.id; });
           var tops = all.filter(function (r) { return !r.parent || !all.some(function (p) { return p.id === r.parent; }); }).length;
           if (tops <= 2) return '';
-          return (st.decAllOpen || {})[x.id] ? '前のコメントを閉じる ⌃' : '前のコメントをさらに見る（' + (tops - 2) + '件）⌄';
+          return (st.decAllOpen || {})[x.id] ? '古いコメントを閉じる ⌃' : '古いコメントをさらに見る（' + (tops - 2) + '件）⌄';
         })(),
         toggleAll: function () { var m = Object.assign({}, self.state.decAllOpen || {}); if (m[x.id]) delete m[x.id]; else m[x.id] = true; self.setState({ decAllOpen: m }); },
         commentOpen: st.decCommentId === x.id, commentLabel: st.decCommentId === x.id ? 'やめる' : 'コメントする',
@@ -2379,7 +2390,7 @@
         openAll: function () { self.openDetail('decide', x.id); },
         del: function () { if (self.archiveOk()) self.archiveItem('decision', x.id, true, '相談'); else self.tapDelete('dq:' + x.id, function () { self.deleteDecisionById(x.id); }); }, delLabel: self.archiveOk() ? 'アーカイブ' : self.delLabelOf2('dq:' + x.id), delStyle: self.archiveOk() ? self.archBtnStyle(true) : self.delBtnStyle('dq:' + x.id, true),
         files: self.attachVM((x.files || []).slice(0, (x.files || []).length > 3 ? 2 : 3)), hasFiles: !!(x.files && x.files.length), moreFiles: (x.files || []).length > 3 ? '＋' + ((x.files || []).length - 2) : '', hasMoreFiles: (x.files || []).length > 3,   /* カードの幅は3マス：4つ以上なら、2つ＋「＋N」 */
-        muse: function () { self.openMuse('decide', x); }, canDecide: !isW && both && !decided, decide: function () { self.decideNow(x, false); }, reopen: function () { self.decideNow(x, true); }, edit: function () { self.openDecision(x); },
+        muse: function () { self.openMuse('decide', x); }, canDecide: !isW && canDec && !decided, decide: function () { self.decideNow(x, false); }, reopen: function () { self.decideNow(x, true); }, edit: function () { self.openDecision(x); },
         /* 話題と同じ横スライドのカード。上の質問の帯だけ相談ごとの色（TOPIC_TONES）、答える所は白で読みやすく */
         cardStyle: 'flex-shrink: 0; width: var(--w-slide); box-sizing: border-box; scroll-snap-align: start; display: flex; flex-direction: column; gap: 8px; padding: 0 16px 8px; overflow: hidden; border-radius: var(--r-card); ' + (decided ? 'box-shadow: none; background: var(--card2)' : 'color: #FFFFFF; box-shadow: var(--shadow-card); background: linear-gradient(150deg, ' + tone.join(', ') + ')'),
         headStyle: 'display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 4px; align-items: flex-start; margin: 0 -16px 4px; padding: 16px 16px 4px; box-sizing: border-box; color: #FFFFFF; background: ' + (decided ? 'linear-gradient(150deg, ' + tone.join(', ') + ')' : 'transparent') };
@@ -2947,7 +2958,7 @@
     /* ホーム以外のタブは短いので、遅れて出す仕組みを使わずにすぐ出す（並べ替えで見張りが外れても空白にならない） */
     if (!isHome) Object.keys(lazy).forEach(function (id) { lazy[id].on = true; lazy[id].off = false; lazy[id].wrapStyle = 'opacity: 1; transform: none'; });
     /* 自分の番：自分宛ての未確認の申し送りと、まだ答えていない相談 */
-    var myTurnDecide = (D.decisions || []).filter(function (x) { return x.state !== '決まった' && !x.arch && !(me1 ? x.a1 : x.a2); }).length;
+    var myTurnDecide = (D.decisions || []).filter(function (x) { return x.state !== '決まった' && !x.arch && !(me1 ? x.a1 : x.a2) && x.c !== (me1 ? '1' : '2'); }).length;
     var twoTab = tabOf(secByKey.decide || { key: 'decide' });
     /* ホーム画面のアイコンの数字：あなたの番（自分宛ての未確認・相手からの新しい返信・まだ答えていない相談） */
     var appBadge = myUnread.length + newReplies.length + myTurnDecide;
@@ -3087,7 +3098,7 @@
         var tgt = x.kind + ':' + x.id;
         var all0 = (D.replies || []).filter(function (r) { return r.target === tgt; }).sort(function (a, b) { return a.at - b.at; });
         var tops0 = all0.filter(function (r) { return !r.parent || !all0.some(function (p) { return p.id === r.parent; }); });
-        var ordered = []; tops0.forEach(function (t0) { ordered.push(t0); all0.forEach(function (c) { if (c.parent === t0.id) ordered.push(c); }); });
+        var ordered = []; tops0.slice().reverse().forEach(function (t0) { ordered.push(t0); all0.forEach(function (c) { if (c.parent === t0.id) ordered.push(c); }); });
         var rs = ordered.map(function (r) {
           var d0 = new Date(r.at || 0), mine = r.who === meWho, child = !!(r.parent && all0.some(function (p) { return p.id === r.parent; }));
           var parentWho = child ? all0.filter(function (p) { return p.id === r.parent; })[0].who : '';
