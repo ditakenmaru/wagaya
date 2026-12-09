@@ -550,6 +550,13 @@ ok(b3.api === 31 && b3.v, 'boot に api の版と、変わったかを見る版'
   sh.data.push(old); env.onEdit();
   r = post(env, { action: 'decide', session: S, id: 'old1' });
   ok(!r.ok && r.code === 'not_agreed', '古い相談（送った人が不明）：片方だけでは決まらない');
+  post(env, { action: 'saveDecision', session: S, item: { id: 'old1', q: '古い相談', options: ['甲', '乙'], sender: '人1' } });
+  bd = post(env, { action: 'boot', session: S, today }).data;
+  ok(bd.decisions.find(x => x.id === 'old1').c === '1', '古い相談：持ち主が送った人を足せる');
+  ok(bd.decisions.find(x => x.id === 'old1').a2 === '乙', '古い相談：送った人を足しても答えは残る');
+  post(env, { action: 'saveDecision', session: S, item: { id: 'old1', q: '古い相談', options: ['甲', '乙'], sender: '人2' } });
+  bd = post(env, { action: 'boot', session: S, today }).data;
+  ok(bd.decisions.find(x => x.id === 'old1').c === '1', '古い相談：送った人は上書きできない');
 }
 // 決めること：タイプ（書いて答える・ひとこと）
 {
