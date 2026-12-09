@@ -1441,7 +1441,7 @@
   /* 相談のカードのコメント1件ぶんの表示。長い文は3行で切り「続きを読む」で全文。返信（1段だけ）を下に並べる */
   App.prototype.commentVM = function (r, children, qid) {
     var self = this, st = this.state;
-    var base = 'margin: 0; font-size: var(--t-sub); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; ';
+    var base = 'margin: 0; font-size: var(--t-sub); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--label); ';
     var one = function (c, isChild) {
       var o = !!(st.cmOpen || {})[c.id], lg = String(c.text).length > 60 || String(c.text).split('\n').length > 3;
       return { who: c.who, time: whenLabel(c.at), text: c.text, badgeStyle: self.badge(c.who), long: lg,
