@@ -489,7 +489,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
                 <sc-if value="{{r.once}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-cap); font-weight: 700; color: var(--attn-ink); background: var(--attn-soft); border-radius: var(--r-chip); padding: 2px 8px">今日</span></sc-if>
               </span>
             </button>
-            <button type="button" onClick="{{r.openWho}}" aria-label="{{r.whoAria}}" style="flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 52px; min-height: 52px; padding: 0 2px; border: none; background: transparent; cursor: pointer; color: inherit; font-family: inherit"><span style="{{r.badgeStyle}}">{{r.whoLabel}}</span><sc-if value="{{r.swapped}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-cap); font-weight: 600; color: var(--done); white-space: nowrap">今日の担当</span></sc-if></button>
+            <button type="button" onClick="{{r.openWho}}" aria-label="{{r.whoAria}}" style="flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 52px; min-height: 52px; padding: 0 2px; border: none; background: transparent; cursor: pointer; color: inherit; font-family: inherit"><span style="{{r.badgeStyle}}">{{r.whoLabel}}</span><sc-if value="{{r.swapped}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-cap); font-weight: 600; color: var(--done); white-space: nowrap">今日の担当</span></sc-if><sc-if value="{{r.tent}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-cap); font-weight: 600; color: var(--label2); white-space: nowrap">頼み中</span></sc-if></button>
             <button type="button" aria-label="{{r.noteLabel}}" onClick="{{r.openNote}}" style="{{r.noteBtnStyle}}">
               <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14v10H9l-4 4z"></path></svg>
               <sc-if value="{{r.hasNotes}}" hint-placeholder-val="{{ false }}">
@@ -1544,7 +1544,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=105"></script>
-<script src="app.js?v=105"></script>
+<script src="config.js?v=106"></script>
+<script src="app.js?v=106"></script>
 </body>
 </html>
