@@ -1,4 +1,4 @@
-"""今日の流れの並び：これから → 時刻を過ぎてまだ → 済（見本モード）。python3 -m http.server 8765 を起動してから実行"""
+"""今日の流れの並び：まだの物は朝から時刻順、済は下（v105。見本モード）。python3 -m http.server 8765 を起動してから実行"""
 import os
 from playwright.sync_api import sync_playwright
 PORT = os.environ.get('WAGAYA_PORT', '8765')
@@ -21,10 +21,7 @@ with sync_playwright() as p:
         sec = pg.locator('section, div').filter(has=pg.locator('#sec-flow')).last
         t = pg.locator('body').inner_text()
         a, z = t.find('起こして朝ごはん', t.find('今日の流れ') if '今日の流れ' in t else 0), t.find('寝かしつけ', t.find('今日の流れ') if '今日の流れ' in t else 0)
-        if hh in (5, 8):
-            ok(0 <= a < z, label + '：朝の物が先（これから・過ぎて3時間以内）')
-        else:
-            ok(0 <= z < a, label + '：朝が過ぎたら夜の物（寝かしつけ）が朝の物より上')
+        ok(0 <= a < z, label + '：まだの物は朝から時刻順（時刻を過ぎても朝の物が上）')
         ok(not errs, label + ' JSエラーなし ' + str(errs))
         pg.close()
     b.close()
