@@ -2051,7 +2051,10 @@
     /* 小項目（parent あり）は大項目の行の中に並べる。数・つぎの担当・タイムラインは大項目だけで数える */
     var kidsOf = {};
     (D.duties || []).forEach(function (x) { if (x.parent) (kidsOf[x.parent] = kidsOf[x.parent] || []).push(x); });
-    var duties = (D.duties || []).filter(function (x) { return !x.parent || !(D.duties || []).some(function (y) { return y.id === x.parent; }); }).sort(function (a, b) { return tOrd(a) - tOrd(b); });
+    /* v105：今日の担当替えを頼んで、まだ返事がない物は、頼んだ相手の名前で出す（「頼み中」）。「むずかしい」の返事（answer=ng）が付けば元の名前に戻る。シートの値は変えない（見せ方だけ） */
+    var pendTo = {};
+    (D.notes || []).forEach(function (n) { if (n.ask === 'swap' && !n.answer && n.askDate === (D.today || ymd(new Date())) && n.taskId && n.to && n.from) pendTo[n.taskId] = n; });
+    var duties = (D.duties || []).filter(function (x) { return !x.parent || !(D.duties || []).some(function (y) { return y.id === x.parent; }); }).map(function (x) { var pn = pendTo[x.id]; return pn && x.who === pn.from ? Object.assign({}, x, { who: pn.to, tent: true, tentFrom: pn.from }) : x; }).sort(function (a, b) { return tOrd(a) - tOrd(b); });
     /* 大項目の済は「小項目が全部済」。行・見出しの数・つぎの担当・タイムラインを同じ決まりで数える */
     done = Object.assign({}, done);
     Object.keys(kidsOf).forEach(function (pid) { var ks = kidsOf[pid]; if (ks.length) { if (ks.every(function (k) { return done[k.id]; })) done[pid] = true; else delete done[pid]; } });
@@ -2151,8 +2154,8 @@
         markStyle: 'width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%; box-sizing: border-box; display: flex; align-items: center; justify-content: center; transition: background .2s; border: 2px solid ' + inkText(c.ink) + '; background: ' + (isDone ? inkText(c.ink) : 'transparent'),
         taskStyle: 'display: inline; font-size: var(--t-body); font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; -webkit-box-decoration-break: clone; box-decoration-break: clone; background-image: linear-gradient(currentColor, currentColor); background-repeat: no-repeat; background-position: 0 55%; transition: background-size .35s cubic-bezier(.2,.8,.2,1), color .3s; background-size: ' + (isDone ? '100% 1.5px; color: var(--label2)' : '0% 1.5px'),
         badgeStyle: self.badge(d.who),
-        whoLabel: d.who, swapped: !!d.orig, swapNote: '',
-        whoAria: '担当：' + d.who + (d.orig ? '（今日の担当。いつもは' + d.orig + '）' : '') + '。押すと担当を替えられます',
+        whoLabel: d.who, swapped: !!d.orig, tent: !!d.tent, swapNote: '',
+        whoAria: '担当：' + d.who + (d.tent ? '（' + d.tentFrom + 'から頼み中。返事待ち）' : '') + (d.orig ? '（今日の担当。いつもは' + d.orig + '）' : '') + '。押すと担当を替えられます',
         openWho: function () { self.openWho(d); }
       };
     });
