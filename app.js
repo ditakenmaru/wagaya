@@ -2089,10 +2089,10 @@
       return { dotStyle: 'position: absolute; top: ' + (14 - size / 2) + 'px; left: calc(' + pct(d.t) + '% - ' + size / 2 + 'px); width: ' + size + 'px; height: ' + size + 'px; border-radius: 50%; box-sizing: border-box; border: 2px solid ' + (fill === 'var(--card)' ? 'var(--label3)' : 'var(--accent)') + '; background: ' + fill };
     });
 
-    /* 今日の流れの並び：これから＋過ぎて3時間以内の物（時刻順） → 3時間より前に過ぎてまだの物 → 済んだ物。朝が終われば朝の物は下に下がり、夜の物が上に出る（今日を見ている時だけ。同じ組の中は時刻順） */
+    /* 今日の流れの並び（v105）：まだの物を朝から時刻順 → 済んだ物は下。時刻を過ぎていても、まだの物は上に残す（今日を見ている時だけ。同じ組の中は時刻順） */
     var flowSrc = mine;
     if (selDay === null || (wkOff === 0 && selDay === 0)) {
-      var grp = function (d) { var dn = !!done[d.id]; return dn ? 2 : (d.t != null && d.t < nowMin - 180 ? 1 : 0); };   /* 過ぎて3時間までは「いま」の組（朝のやり残しが夜の物の上に来る）。3時間を超えたら下げる */
+      var grp = function (d) { return done[d.id] ? 1 : 0; };
       flowSrc = mine.map(function (d, k) { return { d: d, k: k, g: grp(d) }; }).sort(function (x, y) { return x.g - y.g || x.k - y.k; }).map(function (x) { return x.d; });
     }
     var flow = flowSrc.map(function (d) {
@@ -2135,7 +2135,7 @@
             markStyle: 'width: 20px; height: 20px; flex-shrink: 0; border-radius: 6px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 2px solid ' + inkText(c.ink) + '; background: ' + (kd ? inkText(c.ink) : 'transparent'),
             taskStyle: 'font-size: var(--t-sub); font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; ' + (kd ? 'color: var(--label2); text-decoration: line-through' : '') };
         }),
-        wrapStyle: 'border-radius: var(--r-card); transition: background .3s, opacity .3s; background: ' + (isDone ? 'var(--card2)' : 'var(--card)') + '; ' + (past && !isDone ? 'opacity: 0.72' : ''),
+        wrapStyle: 'border-radius: var(--r-card); transition: background .3s, opacity .3s; background: ' + (isDone ? 'var(--card2)' : 'var(--card)') + ';',
         notes: tnotes.map(function (n) {
           return {
             text: n.text,
