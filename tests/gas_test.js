@@ -149,6 +149,7 @@ r = post(env, { action: 'addDiary', session: S, entry: { id: 'k1', date: today, 
 b2 = post(env, { action: 'boot', session: S, today });
 ok(b2.data.notes.length === 1 && b2.data.notes[0].to === 'まま' && b2.data.diary.length === 1, '申し送り・日記');
 r = post(env, { action: 'ackNote', session: S, id: 'n1', read: true });
+ok(post(env, { action: 'updateDiary', session: S, id: 'k1', text: '日記を直した' }).ok && post(env, { action: 'boot', session: S, today }).data.diary[0].text === '日記を直した' && post(env, { action: 'updateDiary', session: S, id: 'k1', text: '' }).code === 'bad_request', 'updateDiary: 自分の日記を直せる（API 32）');
 r = post(env, { action: 'deleteDiary', session: S, id: 'k1' });
 b2 = post(env, { action: 'boot', session: S, today });
 ok(b2.data.notes[0].read === true && b2.data.diary.length === 0, '確認・日記の削除');
@@ -475,7 +476,7 @@ env.ss.getSheetByName('ニュース').data.push(['nx', '', 'Web', 'x', '', '危�
 env.onEdit();
 b3 = post(env, { action: 'boot', session: S, today }).data;
 ok(b3.news.find(n => n.title === '危ないリンク').url === '', 'ニュース：https 以外のリンクは空に');
-ok(b3.api === 31 && b3.v, 'boot に api の版と、変わったかを見る版');
+ok(b3.api === 32 && b3.v, 'boot に api の版と、変わったかを見る版');
 // 日本語の長いデータでもキャッシュの1件100KBを超えない
 {
   const big = 'あ'.repeat(200000);
@@ -901,6 +902,9 @@ ok(b3.api === 31 && b3.v, 'boot に api の版と、変わったかを見る版'
   ok(post(env, { action: 'addReply', session: S, reply: { id: 'rp5', target: 'decide:q1', text: 'x', parent: 'a b<' } }).ok && post(env, { action: 'boot', session: S, today }).data.replies.find(x => x.id === 'rp5').parent === '', 'addReply: 返信先の形がおかしい時は空');
   ok(post(env, { action: 'addReply', session: S, reply: { id: 'rp3', target: 'notes:n1', text: '了解' } }).ok && post(env, { action: 'boot', session: S, today }).data.replies.some(x => x.id === 'rp3' && x.target === 'notes:n1'), 'addReply: 申し送りへの返信');
   ok(post(env, { action: 'addReply', session: S, reply: { id: 'rp3', target: 'decide:q1', text: '  ' } }).code === 'bad_request', 'addReply: 空は断る');
+  ok(post(env, { action: 'editReply', session: S, id: 'rp1', text: '直しました' }).ok && post(env, { action: 'boot', session: S, today }).data.replies.find(x => x.id === 'rp1').text === '直しました', 'editReply: 自分のコメントを直せる（API 32）');
+  ok(post(env, { action: 'editReply', session: S, id: 'rp1', text: '  ' }).code === 'bad_request' && post(env, { action: 'editReply', session: S, id: 'nope', text: 'x' }).code === 'not_found', 'editReply: 空と無い物は断る');
+  ok(post(env, { action: 'editReply', session: S, id: 'rp1', text: '=1+1' }).ok && post(env, { action: 'boot', session: S, today }).data.replies.find(x => x.id === 'rp1').text === '=1+1', 'editReply: 数式に見える文も文字のまま');
   ok(post(env, { action: 'deleteReply', session: S, id: 'rp1' }).ok && !post(env, { action: 'boot', session: S, today }).data.replies.some(x => x.id === 'rp1'), 'deleteReply: 自分の返信を消す');
 }
 
@@ -915,7 +919,7 @@ ok(b3.api === 31 && b3.v, 'boot に api の版と、変わったかを見る版'
   const log = (email, nonce) => { e.token = { iss: 'accounts.google.com', aud: 'cid', email, email_verified: 'true', exp: Date.now() / 1000 + 600, nonce }; return post(e, { action: 'login', idToken: 'x', nonce }).session; };
   const T = log('p1@example.com', 'a1'), M = log('p2@example.com', 'a2');
   const bt = post(e, { action: 'boot', session: T, today }).data;
-  ok(bt.api === 31 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
+  ok(bt.api === 32 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
   ok(!JSON.stringify(bt).includes(e.props.vapidPrivate), '通知: 秘密の鍵はbootに出さない');
   ok(post(e, { action: 'pushSub', session: M, sub: { endpoint: 'https://evil.example.com/x/12345678' } }).code === 'bad_request', '通知: 知らない届け先は断る');
   const epM = 'https://web.push.apple.com/QAbc-123_xyz456', epT = 'https://web.push.apple.com/QTto-999_abc000';
