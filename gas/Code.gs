@@ -18,7 +18,7 @@ var TZ = 'Asia/Tokyo';
 var DOWS = ['日', '月', '火', '水', '木', '金', '土'];
 var SESSION_DAYS = 180;
 var SNAP_SECONDS = 600;   // まとめたデータを覚えておく時間（予定・写真の更新の目安）
-var API_VERSION = 31;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
+var API_VERSION = 32;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
 var BACKUP_KEEP = 8;      // バックアップを何週分残すか
 
 /* 各シートの見出し（setupで足りない列を足すのに使う。並べ替えは自由） */
@@ -160,6 +160,8 @@ function doPost(e) {
       case 'deleteMenu': return out(withLock(function () { return deleteMenu(req.date); }));
       case 'addReply': return out(withLock(function () { return addReply(req.reply || {}, me); }));
       case 'deleteReply': return out(withLock(function () { return deleteOwn('返信', req.id, '誰', me); }));
+      case 'editReply': return out(withLock(function () { return editOwnText('返信', req.id, '誰', '本文', req.text, me); }));   /* API 32：自分のコメントを直す */
+      case 'updateDiary': return out(withLock(function () { return editOwnText('日記', req.id, '誰', 'text', req.text, me); }));   /* API 32：自分の日記を直す */
       case 'addShopMany': return out(withLock(function () { return addShopMany(req.items || []); }));
       case 'logUsage': return out(logUsage(req.counts, req.date, me, req.batch));
       case 'addFeedback': return out(withLock(function () { return addFeedback(req.feedback || {}, me); }));
@@ -2010,6 +2012,19 @@ function museNewKey() {
 }
 
 /* 自分が書いたものだけ消せる（whoHead は「誰」の列の見出し） */
+/* 自分が書いた行の文だけを直す（コメント・日記）。相手の物・空の文は断る（API 32） */
+function editOwnText(name, id, whoHead, textHead, newText, me) {
+  var body = String(newText || '').slice(0, 1000).trim();
+  if (!id || !body) return { ok: false, code: 'bad_request' };
+  var rows = rowsOf(name), o = {};
+  for (var i = rows.length - 1; i >= 0; i--) {
+    if (String(rows[i].id) !== String(id)) continue;
+    if (whoOf(rows[i][whoHead]) !== me.who) return { ok: false, code: 'not_yours' };
+    o[textHead] = body; setCells(name, rows[i]._row, o);
+    return { ok: true };
+  }
+  return { ok: false, code: 'not_found' };
+}
 function deleteOwn(name, id, whoHead, me) {
   var rows = rowsOf(name);
   for (var i = rows.length - 1; i >= 0; i--) {

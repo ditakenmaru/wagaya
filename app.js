@@ -1475,7 +1475,7 @@
         textStyle: base + (lg && !o ? 'display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden' : ''),
         expandLabel: o ? '閉じる ⌃' : 'さらに見る ⌄',
         toggle: function () { var m = Object.assign({}, self.state.cmOpen || {}); if (m[c.id]) delete m[c.id]; else m[c.id] = true; self.setState({ cmOpen: m }); },
-        mine: c.who === self.meWho(), del: function () { self.tapDeleteReply(c.id); }, delLabel: self.delLabelOf(c.id),
+        mine: c.who === self.meWho(), canEdit: c.who === self.meWho() && self.replyEditOk(), edit: function () { self.openReplyEdit(c.id, c.text); }, del: function () { self.tapDeleteReply(c.id); }, delLabel: self.delLabelOf(c.id),
         style: 'display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border-radius: var(--r-btn); background: ' + (isChild ? 'var(--card); margin-left: 16px; border-left: 3px solid var(--sep)' : 'var(--card2)') };
     };
     var vm = one(r, false);
@@ -1521,6 +1521,18 @@
   App.prototype.delLabelOf2 = function (key) { return this.state.delArm === key ? 'もう一度で消す' : '消す'; };
   /* 「消す」はボタンの形（薄い赤）。1回押すと濃い赤に変わる */
   App.prototype.delBtnStyle = function (key, onColor) { return 'min-height: 44px; padding: 0 18px; border: none; border-radius: var(--r-btn); font-size: var(--t-sub); font-weight: 700; cursor: pointer; ' + (this.state.delArm === key ? 'background: var(--danger); color: #FFFFFF' : (onColor ? 'background: rgba(255,255,255,.24); color: #FFFFFF' : 'background: var(--danger-soft); color: var(--danger)')); };   /* onColor＝色つきのカードの上（半透明の白） */
+  /* 日記を直す（GAS 32 から） */
+  App.prototype.diaryEditOk = function () { return DEMO || Number((this.state.data || {}).api || 0) >= 32; };
+  App.prototype.openDiaryEdit = function (k) { this.setState({ editor: { kind: 'diary', isNew: false, id: k.id, note: k.text || '' } }); };
+  App.prototype.saveDiaryEdit = function () {
+    var E = this.state.editor, text = String(E.note || '').trim().slice(0, 1000);
+    if (!text) { this.showToast('文を空にはできません', null); return; }
+    var revert = this.snapshot(), id = E.id;
+    this.setState({ editor: null });
+    this.mutate(function (d) { (d.diary || []).concat(d.diaryPast || []).forEach(function (x) { if (x.id === id) x.text = text; }); });
+    this.send('updateDiary', { id: id, text: text }, revert);
+    this.showToast('日記を直しました', null);
+  };
   App.prototype.noteEditOk = function () { return DEMO || Number((this.state.data || {}).api || 0) >= 22; };   /* 申し送りを直すのは GAS 22 から */
   App.prototype.updateNoteById = function (id, text) {
     var revert = this.snapshot();
@@ -1572,6 +1584,18 @@
     this.mutate(function (d) { d.notes = (d.notes || []).filter(function (x) { return x.id !== id; }); d.replies = (d.replies || []).filter(function (x) { return x.target !== 'notes:' + id; }); });
     this.send('deleteNote', { id: id }, revert);
     this.showToast('申し送りを消しました', null);
+  };
+  /* 自分のコメントを直す（GAS 32 から）。直しても相手に通知は出さない（もう読んだ人を呼び戻さない） */
+  App.prototype.replyEditOk = function () { return DEMO || Number((this.state.data || {}).api || 0) >= 32; };
+  App.prototype.openReplyEdit = function (id, text) { this.setState({ editor: { kind: 'reply', isNew: false, id: id, note: text || '' } }); };
+  App.prototype.saveReplyEdit = function () {
+    var E = this.state.editor, text = String(E.note || '').trim().slice(0, 1000);
+    if (!text) { this.showToast('文を空にはできません（消す時は「削除」）', null); return; }
+    var revert = this.snapshot(), id = E.id;
+    this.setState({ editor: null });
+    this.mutate(function (d) { (d.replies || []).forEach(function (x) { if (x.id === id) x.text = text; }); });
+    this.send('editReply', { id: id, text: text }, revert);
+    this.showToast('コメントを直しました', null);
   };
   App.prototype.deleteReply = function (id) {
     var revert = this.snapshot();
@@ -2485,9 +2509,9 @@
 
     /* 編集シート（担当・買い物・話題） */
     var E = st.editor;
-    var ed = { open: !!E, showSave: !(E && E.kind === 'who'), whoSheet: !!E && E.kind === 'who', duty: !!E && E.kind === 'duty', depart: !!E && E.kind === 'depart', shop: !!E && E.kind === 'shop', topic: !!E && E.kind === 'topic', decide: !!E && E.kind === 'decide', deadline: !!E && E.kind === 'deadline', outing: !!E && E.kind === 'outing', menu: !!E && E.kind === 'menu', toshop: !!E && E.kind === 'toShop', isNew: !!(E && E.isNew), canDelete: !!(E && !E.isNew && E.kind !== 'depart' && E.kind !== 'who'), saveLabel: '保存する' };
+    var ed = { open: !!E, showSave: !(E && E.kind === 'who'), whoSheet: !!E && E.kind === 'who', duty: !!E && E.kind === 'duty', depart: !!E && E.kind === 'depart', shop: !!E && E.kind === 'shop', topic: !!E && E.kind === 'topic', decide: !!E && E.kind === 'decide', deadline: !!E && E.kind === 'deadline', outing: !!E && E.kind === 'outing', menu: !!E && E.kind === 'menu', toshop: !!E && E.kind === 'toShop', textEdit: !!E && (E.kind === 'reply' || E.kind === 'diary'), isNew: !!(E && E.isNew), canDelete: !!(E && !E.isNew && E.kind !== 'depart' && E.kind !== 'who' && E.kind !== 'reply' && E.kind !== 'diary'), saveLabel: '保存する' };
     if (E) {
-      var HEAD = { who: ['担当を替える', '担当を替える'], depart: ['家を出る時刻', '家を出る時刻'], duty: ['担当を足す', '担当を直す'], shop: ['買い物を直す', '買い物を直す'], topic: ['話題を足す', '話題を直す'], decide: ['相談を足す', '相談を直す'], deadline: ['期限を足す', '期限を直す'], outing: ['お出かけの候補を足す', 'お出かけの候補を直す'], menu: ['献立を入れる', '献立を直す'], toShop: ['材料を買い物リストへ', '材料を買い物リストへ'] };
+      var HEAD = { who: ['担当を替える', '担当を替える'], depart: ['家を出る時刻', '家を出る時刻'], duty: ['担当を足す', '担当を直す'], shop: ['買い物を直す', '買い物を直す'], topic: ['話題を足す', '話題を直す'], decide: ['相談を足す', '相談を直す'], deadline: ['期限を足す', '期限を直す'], outing: ['お出かけの候補を足す', 'お出かけの候補を直す'], menu: ['献立を入れる', '献立を直す'], toShop: ['材料を買い物リストへ', '材料を買い物リストへ'], reply: ['コメントを直す', 'コメントを直す'], diary: ['日記を直す', '日記を直す'] };
       ed.heading = HEAD[E.kind][E.isNew ? 0 : 1];
       var FIELDS = ['task', 'time', 'rel', 'name', 'qty', 'title', 'url', 'note', 'q', 'options', 'due', 'what', 'place', 'date', 'dish', 'ings', 'how', 'servings'];
       FIELDS.forEach(function (k) { ed[k] = E[k] || ''; });
@@ -2598,6 +2622,9 @@
         ed.save = function () { self.saveDepart(); }; ed.del = function () {};
         var nRel = ((self.state.data || {}).dutiesAll || []).filter(function (x) { return x.rel != null; }).length;
         ed.departHint = nRel ? '「家を出る時刻に合わせる」にした担当（' + nRel + '件）も、一緒にずれます。' : '担当を「家を出る時刻に合わせる」にすると、ここを変えた時に一緒にずれます。';
+      } else if (E.kind === 'reply' || E.kind === 'diary') {
+        ed.save = function () { if (self.state.editor.kind === 'reply') self.saveReplyEdit(); else self.saveDiaryEdit(); }; ed.del = function () {};
+        ed.noteAria = E.kind === 'reply' ? 'コメントの文' : '日記の文';
       } else if (E.kind === 'shop') {
         ed.catChips = shopCats.map(function (c) { var on = E.cat === c; return { label: c, pressed: on ? 'true' : 'false', style: chip(on, '#2C6B52'), pick: function () { self.editSet('cat', c); } }; });
         ed.save = function () { self.saveShopEdit(); }; ed.del = function () { self.deleteShop(); };
@@ -3134,7 +3161,7 @@
         var rs = ordered.map(function (r) {
           var d0 = new Date(r.at || 0), mine = r.who === meWho, child = !!(r.parent && all0.some(function (p) { return p.id === r.parent; }));
           var parentWho = child ? all0.filter(function (p) { return p.id === r.parent; })[0].who : '';
-          return { isNew: !!newIds0[r.id], who: r.who, text: r.text, time: r.at ? (d0.getMonth() + 1) + '/' + d0.getDate() + ' ' + d0.getHours() + ':' + pad(d0.getMinutes()) : '', badgeStyle: self.badge(r.who), mine: mine, del: function () { self.tapDeleteReply(r.id); }, delLabel: self.delLabelOf(r.id),
+          return { isNew: !!newIds0[r.id], who: r.who, text: r.text, time: r.at ? (d0.getMonth() + 1) + '/' + d0.getDate() + ' ' + d0.getHours() + ':' + pad(d0.getMinutes()) : '', badgeStyle: self.badge(r.who), mine: mine, canEdit: !!mine && self.replyEditOk(), edit: function () { self.openReplyEdit(r.id, r.text); }, del: function () { self.tapDeleteReply(r.id); }, delLabel: self.delLabelOf(r.id),
             isChild: child, reLabel: child ? '↳ ' + parentWho + 'への返信' : '', canReply: !child,
             reply: function () { self.setState({ replyTo: { id: r.id, who: r.who } }); setTimeout(function () { var el = document.getElementById('reply-input'); if (el) { el.focus(); el.scrollIntoView({ block: 'center' }); } }, 60); },
             style: 'display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border-radius: var(--r-card); ' + (child ? 'margin-left: 24px; border-left: 3px solid var(--sep); ' : '') + (mine ? 'background: var(--fill)' : 'background: var(--attn-soft)') };
@@ -3190,14 +3217,14 @@
         };
       })(),
       diary: diaryAll.slice().reverse().map(function (k, i) {
-        return { isNew: !!marks['diary:' + k.id], newLabel: (marks['diary:' + k.id] || {}).r || '新着', time: k.time + (k.by ? '　' + k.by : ''), text: k.text, more: moreOf('diary', k.id), textStyle: clamp(5, 'margin: 0; font-size: var(--t-sub); line-height: 1.7'), cardStyle: 'flex-shrink: 0; width: 240px; box-sizing: border-box; background: var(--attn-soft); border-radius: var(--r-card); padding: 16px 16px; display: flex; flex-direction: column; gap: 8px; animation: rise .45s cubic-bezier(.2,.8,.2,1) ' + (i * 60) + 'ms both' };
+        return { canEdit: k.by === self.meWho() && self.diaryEditOk(), edit: function () { self.openDiaryEdit(k); }, isNew: !!marks['diary:' + k.id], newLabel: (marks['diary:' + k.id] || {}).r || '新着', time: k.time + (k.by ? '　' + k.by : ''), text: k.text, more: moreOf('diary', k.id), textStyle: clamp(5, 'margin: 0; font-size: var(--t-sub); line-height: 1.7'), cardStyle: 'flex-shrink: 0; width: 240px; box-sizing: border-box; background: var(--attn-soft); border-radius: var(--r-card); padding: 16px 16px; display: flex; flex-direction: column; gap: 8px; animation: rise .45s cubic-bezier(.2,.8,.2,1) ' + (i * 60) + 'ms both' };
       }),
       diaryArchive: (function () {
         var past = (D.diaryPast || []), open = !!st.diaryArchiveOpen, groups = [], gi = {};
         past.forEach(function (k) {
           if (!(k.date in gi)) { var dt = parseYmd(k.date); gi[k.date] = groups.length; groups.push({ date: k.date, label: (dt.getMonth() + 1) + '/' + dt.getDate() + '（' + DOWS[dt.getDay()] + '）', items: [] }); }
           var o = !!(st.diaryPastOpen || {})[k.id], lg = String(k.text).length > 80 || String(k.text).split('\n').length > 3;
-          groups[gi[k.date]].items.push({ time: (k.time ? k.time + '　' : '') + (k.by || ''), text: k.text, long: lg, expandLabel: o ? '閉じる ⌃' : '続きを読む ⌄',
+          groups[gi[k.date]].items.push({ canEdit: k.by === self.meWho() && self.diaryEditOk(), edit: function () { self.openDiaryEdit(k); }, time: (k.time ? k.time + '　' : '') + (k.by || ''), text: k.text, long: lg, expandLabel: o ? '閉じる ⌃' : '続きを読む ⌄',
             textStyle: 'margin: 0; font-size: var(--t-sub); line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere' + (lg && !o ? '; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden' : ''),
             toggle: function () { var m = Object.assign({}, self.state.diaryPastOpen || {}); if (m[k.id]) delete m[k.id]; else m[k.id] = true; self.setState({ diaryPastOpen: m }); } });
         });
@@ -3335,7 +3362,7 @@
           replies: (D.replies || []).filter(function (r) { return r.target === 'notes:' + n.id; }).sort(function (a, b) { return a.at - b.at; }).map(function (r) {
             var mine = r.who === meWho;
             return { who: r.who, text: r.text, time: whenLabel(r.at), badgeStyle: self.badge(r.who), mine: mine,
-              del: function () { self.tapDeleteReply(r.id); }, delLabel: self.delLabelOf(r.id),
+              canEdit: !!mine && self.replyEditOk(), edit: function () { self.openReplyEdit(r.id, r.text); }, del: function () { self.tapDeleteReply(r.id); }, delLabel: self.delLabelOf(r.id),
               style: 'display: flex; flex-direction: column; gap: 4px; padding: 12px 12px; border-radius: var(--r-btn); background: var(--card); ' + (mine ? 'margin-left: 24px' : 'margin-right: 24px') };
           }),
           replyOpen: st.noteReplyId === n.id, replyExpanded: st.noteReplyId === n.id ? 'true' : 'false',
@@ -3635,6 +3662,8 @@
         if (a === 'deleteNote') db.notes = db.notes.filter(function (x) { return x.id !== p.id; });
         if (a === 'ackNote') db.notes.forEach(function (x) { if (x.id === p.id) x.read = p.read; });
         if (a === 'addDiary') db.diary.push(p.entry);
+        if (a === 'editReply') db.replies.forEach(function (x) { if (x.id === p.id) x.text = p.text; });
+        if (a === 'updateDiary') db.diary.forEach(function (x) { if (x.id === p.id) x.text = p.text; });
         if (a === 'deleteDiary') db.diary = db.diary.filter(function (x) { return x.id !== p.id; });
         if (a === 'saveMenu') { db.menu = db.menu.filter(function (x) { return x.date !== p.menu.date; }).concat([{ date: p.menu.date, dish: p.menu.dish, servings: p.menu.servings, hotcook: p.menu.hotcook, note: p.menu.note, ingredients: p.menu.ingredients.map(function (x) { return [x.name, x.qty]; }), how: p.menu.how, photo: '' }]); }
         if (a === 'deleteMenu') db.menu = db.menu.filter(function (x) { return x.date !== p.date; });
