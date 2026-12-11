@@ -30,7 +30,7 @@ with sync_playwright() as p:
     cedit().click(); pg.wait_for_timeout(300)
     pg.locator('#ed-text').fill('  '); pg.get_by_role('button', name='保存する').click(); pg.wait_for_timeout(300)
     ok(pg.locator('#ed-text').count() == 1, '空のままだと閉じない')
-    pg.get_by_role('button', name='閉じる', exact=True).first.click(); pg.wait_for_timeout(300)
+    pg.locator('#ed-text').locator('xpath=ancestor::*[@role="dialog"][1]').get_by_role('button', name='閉じる', exact=True).click(); pg.wait_for_timeout(300)
     ok(pg.locator('#ed-text').count() == 0, '×で編集画面が閉じる')
     # 相手のコメントには編集を出さない：編集の数 ＝ 削除の数（自分の行だけ両方付く）
     n = pg.evaluate("() => [...document.querySelectorAll('button')].filter(b => b.textContent.trim() === '削除' && !(b.previousElementSibling && b.previousElementSibling.textContent.trim() === '編集')).length")
