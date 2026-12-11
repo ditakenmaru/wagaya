@@ -25,13 +25,10 @@ with sync_playwright() as p:
     pg.wait_for_timeout(600)
     ok(cards.count() == n0 + 1, '書いて答える相談が足される')
     c = sec.locator('article.dcard', has_text='次の旅行、どう思う？')
-    ok(c.get_by_text('まだ書いていません').count() == 2, '2人ともまだ書いていない表示')
+    # v104：自分から送った「書く」相談は、自分の回答欄を出さず（コメントでやり取り）、相手の「まだ書いていません」だけ出る
+    ok(c.get_by_text('まだ書いていません').count() == 1, '送った側の欄は出ず、相手の「まだ書いていません」だけ出る')
     ok(c.get_by_role('button', name='話したい').count() == 0, '書いて答える：選択肢のボタンは出ない')
-    c.locator('textarea').fill('行きたい。理由は…'); pg.wait_for_timeout(100)
-    c.get_by_role('button', name='送る').click(); pg.wait_for_timeout(500)
-    c = sec.locator('article.dcard', has_text='次の旅行、どう思う？')
-    ok(c.get_by_text('行きたい。理由は…').count() == 1 and c.get_by_text('まだ書いていません').count() == 1, '自分の答えが出て、相手は「まだ書いていません」')
-    ok(c.get_by_role('button', name='これで決まりにする').count() == 0, '片方だけでは決まりにできない')
+    ok(c.locator('textarea').count() == 0, '送った側には自分の回答欄（textarea）が出ない')
     # デモの見本：相手が書いた相談に自分が書いて決める
     d = sec.locator('article.dcard', has_text='見本：来年の旅行')
     ok(d.get_by_text('見本：2人で行きたいな').count() == 1, '相手の文章が見える')
