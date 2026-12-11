@@ -533,7 +533,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
     <sc-for list="{{decisions}}" as="dc" hint-placeholder-count="1">
       <article role="listitem" class="dcard" style="{{dc.cardStyle}}">
         <div class="dhead" style="{{dc.headStyle}}">
-          <button type="button" onClick="{{dc.edit}}" style="flex: 1; min-width: 0; padding: 0; border: none; background: transparent; text-align: left; color: inherit; cursor: pointer"><span style="{{dc.qStyle}}">{{dc.q}}</span></button><sc-if value="{{dc.isNew}}" hint-placeholder-val="{{ false }}"><span data-new="1" style="flex-shrink: 0; align-self: center; padding: 2px 8px; border-radius: var(--r-chip); background: var(--attn); color: var(--label); font-size: var(--t-cap); font-weight: 700; animation: pop .4s ease-out">新着</span></sc-if>
+          <button type="button" onClick="{{dc.edit}}" style="flex: 1; min-width: 0; padding: 0; border: none; background: transparent; text-align: left; color: inherit; cursor: pointer"><span style="{{dc.qStyle}}">{{dc.q}}</span></button><sc-if value="{{dc.isNew}}" hint-placeholder-val="{{ false }}"><span data-new="1" style="flex-shrink: 0; align-self: center; padding: 2px 8px; border-radius: var(--r-chip); background: var(--attn); color: var(--label); font-size: var(--t-cap); font-weight: 700; animation: pop .4s ease-out">{{dc.newLabel}}</span></sc-if>
           <sc-if value="{{dc.hasDue}}" hint-placeholder-val="{{ true }}"><span style="flex-shrink: 0; font-size: var(--t-cap); font-weight: 700; color: var(--attn-ink)">{{dc.due}}まで</span></sc-if>
         </div>
         <sc-if value="{{dc.hasNote}}" hint-placeholder-val="{{ false }}"><p style="{{dc.noteStyle}}">{{dc.note}}</p><sc-if value="{{dc.noteLong}}" hint-placeholder-val="{{ false }}"><button type="button" aria-expanded="{{dc.noteOpenAria}}" onClick="{{dc.noteToggle}}" class="btn-link dnote-btn" style="align-self: flex-start; min-height: 44px; padding: 0; border: none; background: transparent; color: var(--accent); font-size: var(--t-sub); font-weight: 600; cursor: pointer">{{dc.noteLabel}}</button></sc-if></sc-if>
@@ -571,7 +571,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
           <sc-for list="{{dc.comments}}" as="cm" hint-placeholder-count="0">
             <div style="display: flex; flex-direction: column; gap: 8px">
               <div style="{{cm.style}}">
-                <div style="display: flex; align-items: center; gap: 8px"><span style="{{cm.badgeStyle}}">{{cm.who}}</span><span style="font-size: var(--t-cap); color: var(--label2)">{{cm.time}}</span>
+                <div style="display: flex; align-items: center; gap: 8px"><span style="{{cm.badgeStyle}}">{{cm.who}}</span><span style="font-size: var(--t-cap); color: var(--label2)">{{cm.time}}</span><sc-if value="{{cm.isNew}}" hint-placeholder-val="{{ false }}"><span style="padding: 1px 6px; border-radius: var(--r-chip); background: var(--attn); color: var(--label); font-size: var(--t-cap); font-weight: 700">新着</span></sc-if>
                   <sc-if value="{{cm.mine}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{cm.del}}" style="margin-left: auto; min-height: 44px; padding: 0 8px; border: none; background: transparent; color: var(--danger); font-size: var(--t-cap); font-weight: 700; cursor: pointer">{{cm.delLabel}}</button></sc-if>
                 </div>
                 <p style="{{cm.textStyle}}">{{cm.text}}</p>
@@ -582,7 +582,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
               </div>
               <sc-for list="{{cm.replies}}" as="cr" hint-placeholder-count="0">
                 <div style="{{cr.style}}">
-                  <div style="display: flex; align-items: center; gap: 8px"><span style="{{cr.badgeStyle}}">{{cr.who}}</span><span style="font-size: var(--t-cap); color: var(--label2)">{{cr.time}}</span>
+                  <div style="display: flex; align-items: center; gap: 8px"><span style="{{cr.badgeStyle}}">{{cr.who}}</span><span style="font-size: var(--t-cap); color: var(--label2)">{{cr.time}}</span><sc-if value="{{cr.isNew}}" hint-placeholder-val="{{ false }}"><span style="padding: 1px 6px; border-radius: var(--r-chip); background: var(--attn); color: var(--label); font-size: var(--t-cap); font-weight: 700">新着</span></sc-if>
                     <sc-if value="{{cr.mine}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{cr.del}}" style="margin-left: auto; min-height: 44px; padding: 0 8px; border: none; background: transparent; color: var(--danger); font-size: var(--t-cap); font-weight: 700; cursor: pointer">{{cr.delLabel}}</button></sc-if>
                   </div>
                   <p style="{{cr.textStyle}}">{{cr.text}}</p>
@@ -678,7 +678,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
       <sc-for list="{{topics}}" as="tp" hint-placeholder-count="2">
         <article role="listitem" class="tcard" style="{{tp.cardStyle}}">
           <span style="display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: var(--t-cap); color: var(--label2)"><span style="font-weight: 700; color: var(--accent)">{{tp.host}}</span><span style="display: flex; align-items: center; gap: 6px"><span>{{tp.date}}</span><button type="button" aria-pressed="{{tp.highPressed}}" onClick="{{tp.toggleHigh}}" style="{{tp.highBtnStyle}}">{{tp.highLabel}}</button></span></span>
-          <span style="{{tp.titleStyle}}">{{tp.title}}</span><sc-if value="{{tp.isNew}}" hint-placeholder-val="{{ false }}"><span data-new="1" style="flex-shrink: 0; align-self: center; padding: 2px 8px; border-radius: var(--r-chip); background: var(--attn); color: var(--label); font-size: var(--t-cap); font-weight: 700; animation: pop .4s ease-out">新着</span></sc-if>
+          <span style="{{tp.titleStyle}}">{{tp.title}}</span><sc-if value="{{tp.isNew}}" hint-placeholder-val="{{ false }}"><span data-new="1" style="flex-shrink: 0; align-self: center; padding: 2px 8px; border-radius: var(--r-chip); background: var(--attn); color: var(--label); font-size: var(--t-cap); font-weight: 700; animation: pop .4s ease-out">{{tp.newLabel}}</span></sc-if>
           <span style="{{tp.noteStyle}}">{{tp.note}}</span>
           <button type="button" data-more onClick="{{tp.more.go}}" style="{{tp.more.style}}">{{tp.more.label}}</button>
           <sc-if value="{{tp.editing}}" hint-placeholder-val="{{ false }}">
@@ -732,7 +732,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
       <sc-for list="{{diary}}" as="dy" hint-placeholder-count="3">
         <article style="{{dy.cardStyle}}">
           <span style="font-size: var(--t-cap); font-weight: 700; color: var(--attn-ink)">{{dy.time}}</span>
-          <sc-if value="{{dy.isNew}}" hint-placeholder-val="{{ false }}"><span data-new="1" style="flex-shrink: 0; align-self: flex-start; padding: 2px 8px; border-radius: var(--r-chip); background: var(--attn); color: var(--label); font-size: var(--t-cap); font-weight: 700; animation: pop .4s ease-out">新着</span></sc-if><p style="{{dy.textStyle}}">{{dy.text}}</p>
+          <sc-if value="{{dy.isNew}}" hint-placeholder-val="{{ false }}"><span data-new="1" style="flex-shrink: 0; align-self: flex-start; padding: 2px 8px; border-radius: var(--r-chip); background: var(--attn); color: var(--label); font-size: var(--t-cap); font-weight: 700; animation: pop .4s ease-out">{{dy.newLabel}}</span></sc-if><p style="{{dy.textStyle}}">{{dy.text}}</p>
           <button type="button" onClick="{{dy.more.go}}" style="{{dy.more.style}}">{{dy.more.label}}</button>
         </article>
       </sc-for>
@@ -1515,7 +1515,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
     <sc-for list="{{dt.replies}}" as="rp" hint-placeholder-count="0">
       <div style="{{rp.style}}">
         <sc-if value="{{rp.isChild}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-cap); font-weight: 700; color: var(--label2)">{{rp.reLabel}}</span></sc-if>
-        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px"><span style="{{rp.badgeStyle}}">{{rp.who}}</span><span style="font-size: var(--t-cap); color: var(--label2)">{{rp.time}}</span></div>
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px"><span style="{{rp.badgeStyle}}">{{rp.who}}</span><span style="font-size: var(--t-cap); color: var(--label2)">{{rp.time}}</span><sc-if value="{{rp.isNew}}" hint-placeholder-val="{{ false }}"><span style="padding: 1px 6px; border-radius: var(--r-chip); background: var(--attn); color: var(--label); font-size: var(--t-cap); font-weight: 700">新着</span></sc-if></div>
         <p style="margin: 0; font-size: var(--t-sub); line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere">{{rp.text}}</p>
         <div style="display: flex; justify-content: flex-end; gap: 4px">
           <sc-if value="{{rp.canReply}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{rp.reply}}" class="btn-link" style="min-height: 36px; padding: 0 12px; font-size: var(--t-foot)">返信</button></sc-if>
@@ -1544,7 +1544,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=106"></script>
-<script src="app.js?v=106"></script>
+<script src="config.js?v=107"></script>
+<script src="app.js?v=107"></script>
 </body>
 </html>

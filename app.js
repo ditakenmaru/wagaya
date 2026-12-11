@@ -629,6 +629,24 @@
     ((D.shop && D.shop.groups) || []).forEach(function (g) { (g.items || []).forEach(function (it) { m['shop:' + it[0]] = [it[1], it[2]].join('|'); }); });
     return m;
   }
+  /* v107：何が変わったか。{ r: 理由の札の文字, n: 増えたコメントの数 }（相手が足した・変えた物だけ印になる） */
+  function markInfo(k, prev, cur) {
+    var pr = String(prev == null ? '' : prev).split('#r'), cr = String(cur).split('#r');
+    var dn = (parseInt(cr[1], 10) || 0) - (parseInt(pr[1], 10) || 0);
+    if (prev == null) return { r: k.indexOf('notes:') === 0 ? '新しい返信' : '新着', n: Math.max(0, dn) };
+    var why = [];
+    if (dn > 0) why.push(k.indexOf('notes:') === 0 ? '新しい返信' : '新しいコメント');
+    if (pr[0] !== cr[0]) {
+      if (k.indexOf('decide:') === 0) {
+        var a = pr[0].split('|'), b = cr[0].split('|');
+        if (a[3] !== b[3] && b[3] === '決まった') why.push('決まった');
+        else if (a[1] !== b[1] || a[2] !== b[2]) why.push('答えが入った');
+        if (a[0] !== b[0] || a[4] !== b[4] || a[5] !== b[5]) why.push('内容が変わった');
+      } else if (k.indexOf('notes:') !== 0) why.push('内容が変わった');
+    }
+    if (!why.length) why.push('新着');
+    return { r: why.slice(0, 2).join('・'), n: Math.max(0, dn) };
+  }
   App.prototype.trackMarks = function (data) {
     this.commitSeen(false);
     var cur = sigsOf(data), seen = LS.get('seen'), own = this.ownKeys || {};
@@ -636,7 +654,7 @@
     var marks = Object.assign({}, this.state.marks || {});
     Object.keys(cur).forEach(function (k) {
       if (cur[k] === seen[k]) return;
-      if (own[k]) seen[k] = cur[k]; else marks[k] = 1;
+      if (own[k]) seen[k] = cur[k]; else marks[k] = markInfo(k, seen[k], cur[k]);
     });
     Object.keys(seen).forEach(function (k) { if (!(k in cur)) delete seen[k]; });
     Object.keys(marks).forEach(function (k) { if (!(k in cur)) delete marks[k]; });
@@ -1439,12 +1457,21 @@
   };
 
   /* 相談のカードのコメント1件ぶんの表示。長い文は3行で切り「続きを読む」で全文。返信（1段だけ）を下に並べる */
+  /* 新しく付いたコメント（相手が書いた物の新しい順に、増えた数だけ） */
+  App.prototype.newCommentIds = function (target) {
+    var mk = (this.state.marks || {})[target], n = mk && mk.n ? mk.n : 0, ids = {};
+    if (!n) return ids;
+    var me = this.meWho();
+    ((this.state.data || {}).replies || []).filter(function (r) { return r.target === target && r.who !== me; }).sort(function (a, b) { return b.at - a.at; }).slice(0, n).forEach(function (r) { ids[r.id] = 1; });
+    return ids;
+  };
   App.prototype.commentVM = function (r, children, qid) {
     var self = this, st = this.state;
     var base = 'margin: 0; font-size: var(--t-sub); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--label); ';
+    var newIds = this.newCommentIds('decide:' + qid);
     var one = function (c, isChild) {
       var o = !!(st.cmOpen || {})[c.id], lg = String(c.text).length > 60 || String(c.text).split('\n').length > 3;
-      return { who: c.who, time: whenLabel(c.at), text: c.text, badgeStyle: self.badge(c.who), long: lg,
+      return { who: c.who, time: whenLabel(c.at), text: c.text, badgeStyle: self.badge(c.who), long: lg, isNew: !!newIds[c.id],
         textStyle: base + (lg && !o ? 'display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden' : ''),
         expandLabel: o ? '閉じる ⌃' : 'さらに見る ⌄',
         toggle: function () { var m = Object.assign({}, self.state.cmOpen || {}); if (m[c.id]) delete m[c.id]; else m[c.id] = true; self.setState({ cmOpen: m }); },
@@ -2302,7 +2329,7 @@
       })
     };
     var topics = (D.topics || []).filter(function (t) { return t.high; }).concat((D.topics || []).filter(function (t) { return !t.high; })).map(function (t) {
-      return { isNew: !!marks['topics:' + t.id], title: t.title, note: t.note, more: moreOf('topics', t.id), titleStyle: clamp(2, 'font-size: var(--t-body); font-weight: 700; line-height: 1.4'), noteStyle: clamp(5, 'font-size: var(--t-foot); color: var(--label); line-height: 1.6'), url: t.url, hasUrl: !!t.url, date: t.date || '', editing: !!st.topicEdit, open: function () { self.openTopic(t); },
+      return { isNew: !!marks['topics:' + t.id], newLabel: (marks['topics:' + t.id] || {}).r || '新着', title: t.title, note: t.note, more: moreOf('topics', t.id), titleStyle: clamp(2, 'font-size: var(--t-body); font-weight: 700; line-height: 1.4'), noteStyle: clamp(5, 'font-size: var(--t-foot); color: var(--label); line-height: 1.6'), url: t.url, hasUrl: !!t.url, date: t.date || '', editing: !!st.topicEdit, open: function () { self.openTopic(t); },
         archive: function () { self.archiveTopic(t, true); },
         high: !!t.high, highLabel: t.high ? '優先度 高' : '優先度を高く', highPressed: t.high ? 'true' : 'false', toggleHigh: function () { self.toggleTopicHigh(t); },
         highBtnStyle: 'flex-shrink: 0; min-height: 32px; padding: 0 10px; border-radius: var(--r-chip); border: none; cursor: pointer; font-size: var(--t-cap); font-weight: 700; ' + (t.high ? 'background: #FFFFFF; color: #1D1D1F' : 'background: rgba(255,255,255,.22); color: #FFFFFF'),
@@ -2359,7 +2386,7 @@
         nSend: function () { self.answerText(x, nDraft, true); }, nChanged: nDraft.trim() !== (myNote || ''),
         dDraft: dr['d:' + x.id] || '', setD: function (ev) { var m = Object.assign({}, self.state.decDraft || {}); m['d:' + x.id] = ev.target.value; self.setState({ decDraft: m }); },
         decideW: function () { self.decideNow(x, false, dr['d:' + x.id]); },
-        isNew: !!marks['decide:' + x.id], more: Object.assign(moreOf('decide', x.id), { label: '詳細を見る' }), qStyle: clamp(2, 'font-size: var(--t-body); font-weight: 700; line-height: 1.45'), noteStyle: (function () { var lg = String(x.note || '').length > 70 || String(x.note || '').split('\n').length > 3, o = !!(st.decNoteOpen || {})[x.id]; return lg && !o ? clamp(3, 'margin: 0; font-size: var(--t-foot); color: var(--label); line-height: 1.6; white-space: pre-wrap') : 'margin: 0; font-size: var(--t-foot); color: var(--label); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere'; })(), noteOpenAria: (st.decNoteOpen || {})[x.id] ? 'true' : 'false', noteLong: String(x.note || '').length > 70 || String(x.note || '').split('\n').length > 3, noteLabel: (st.decNoteOpen || {})[x.id] ? '閉じる ⌃' : '説明を全部読む ⌄', noteToggle: function () { var m = Object.assign({}, self.state.decNoteOpen || {}); if (m[x.id]) delete m[x.id]; else m[x.id] = true; self.setState({ decNoteOpen: m }); }, q: x.q, note: x.note, hasNote: !!x.note, due: dueLabel(x.due), hasDue: !!x.due && !decided, decided: decided, open: !decided, decidedText: x.decided, opts: opts, waiting: waiting,
+        isNew: !!marks['decide:' + x.id], newLabel: (marks['decide:' + x.id] || {}).r || '新着', more: Object.assign(moreOf('decide', x.id), { label: '詳細を見る' }), qStyle: clamp(2, 'font-size: var(--t-body); font-weight: 700; line-height: 1.45'), noteStyle: (function () { var lg = String(x.note || '').length > 70 || String(x.note || '').split('\n').length > 3, o = !!(st.decNoteOpen || {})[x.id]; return lg && !o ? clamp(3, 'margin: 0; font-size: var(--t-foot); color: var(--label); line-height: 1.6; white-space: pre-wrap') : 'margin: 0; font-size: var(--t-foot); color: var(--label); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere'; })(), noteOpenAria: (st.decNoteOpen || {})[x.id] ? 'true' : 'false', noteLong: String(x.note || '').length > 70 || String(x.note || '').split('\n').length > 3, noteLabel: (st.decNoteOpen || {})[x.id] ? '閉じる ⌃' : '説明を全部読む ⌄', noteToggle: function () { var m = Object.assign({}, self.state.decNoteOpen || {}); if (m[x.id]) delete m[x.id]; else m[x.id] = true; self.setState({ decNoteOpen: m }); }, q: x.q, note: x.note, hasNote: !!x.note, due: dueLabel(x.due), hasDue: !!x.due && !decided, decided: decided, open: !decided, decidedText: x.decided, opts: opts, waiting: waiting,
         comments: (function () {
           var all = (D.replies || []).filter(function (r) { return r.target === 'decide:' + x.id; }).sort(function (a, b) { return a.at - b.at; });
           var tops = all.filter(function (r) { return !r.parent || !all.some(function (p) { return p.id === r.parent; }); });
@@ -3103,10 +3130,11 @@
         var all0 = (D.replies || []).filter(function (r) { return r.target === tgt; }).sort(function (a, b) { return a.at - b.at; });
         var tops0 = all0.filter(function (r) { return !r.parent || !all0.some(function (p) { return p.id === r.parent; }); });
         var ordered = []; tops0.slice().reverse().forEach(function (t0) { ordered.push(t0); all0.forEach(function (c) { if (c.parent === t0.id) ordered.push(c); }); });
+        var newIds0 = self.newCommentIds(tgt);
         var rs = ordered.map(function (r) {
           var d0 = new Date(r.at || 0), mine = r.who === meWho, child = !!(r.parent && all0.some(function (p) { return p.id === r.parent; }));
           var parentWho = child ? all0.filter(function (p) { return p.id === r.parent; })[0].who : '';
-          return { who: r.who, text: r.text, time: r.at ? (d0.getMonth() + 1) + '/' + d0.getDate() + ' ' + d0.getHours() + ':' + pad(d0.getMinutes()) : '', badgeStyle: self.badge(r.who), mine: mine, del: function () { self.tapDeleteReply(r.id); }, delLabel: self.delLabelOf(r.id),
+          return { isNew: !!newIds0[r.id], who: r.who, text: r.text, time: r.at ? (d0.getMonth() + 1) + '/' + d0.getDate() + ' ' + d0.getHours() + ':' + pad(d0.getMinutes()) : '', badgeStyle: self.badge(r.who), mine: mine, del: function () { self.tapDeleteReply(r.id); }, delLabel: self.delLabelOf(r.id),
             isChild: child, reLabel: child ? '↳ ' + parentWho + 'への返信' : '', canReply: !child,
             reply: function () { self.setState({ replyTo: { id: r.id, who: r.who } }); setTimeout(function () { var el = document.getElementById('reply-input'); if (el) { el.focus(); el.scrollIntoView({ block: 'center' }); } }, 60); },
             style: 'display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border-radius: var(--r-card); ' + (child ? 'margin-left: 24px; border-left: 3px solid var(--sep); ' : '') + (mine ? 'background: var(--fill)' : 'background: var(--attn-soft)') };
@@ -3162,7 +3190,7 @@
         };
       })(),
       diary: diaryAll.slice().reverse().map(function (k, i) {
-        return { isNew: !!marks['diary:' + k.id], time: k.time + (k.by ? '　' + k.by : ''), text: k.text, more: moreOf('diary', k.id), textStyle: clamp(5, 'margin: 0; font-size: var(--t-sub); line-height: 1.7'), cardStyle: 'flex-shrink: 0; width: 240px; box-sizing: border-box; background: var(--attn-soft); border-radius: var(--r-card); padding: 16px 16px; display: flex; flex-direction: column; gap: 8px; animation: rise .45s cubic-bezier(.2,.8,.2,1) ' + (i * 60) + 'ms both' };
+        return { isNew: !!marks['diary:' + k.id], newLabel: (marks['diary:' + k.id] || {}).r || '新着', time: k.time + (k.by ? '　' + k.by : ''), text: k.text, more: moreOf('diary', k.id), textStyle: clamp(5, 'margin: 0; font-size: var(--t-sub); line-height: 1.7'), cardStyle: 'flex-shrink: 0; width: 240px; box-sizing: border-box; background: var(--attn-soft); border-radius: var(--r-card); padding: 16px 16px; display: flex; flex-direction: column; gap: 8px; animation: rise .45s cubic-bezier(.2,.8,.2,1) ' + (i * 60) + 'ms both' };
       }),
       diaryArchive: (function () {
         var past = (D.diaryPast || []), open = !!st.diaryArchiveOpen, groups = [], gi = {};
