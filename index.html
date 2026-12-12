@@ -562,9 +562,10 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
           <span class="dwait" style="font-size: var(--t-cap); color: var(--label2)">{{dc.waiting}}</span>
           <sc-if value="{{dc.canWriteDecide}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 8px"><input type="text" aria-label="{{dc.qAria}}の決まったこと" value="{{dc.dDraft}}" onInput="{{dc.setD}}" maxlength="200" placeholder="決まったこと（一言）" class="field" style="box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 12px"><button type="button" onClick="{{dc.decideW}}" class="btn btn-fill" style="min-height: 48px; font-size: var(--t-sub)">これで決まりにする</button></div></sc-if>
           <sc-if value="{{dc.canDecide}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{dc.decide}}" class="btn btn-fill" style="min-height: 48px; font-size: var(--t-sub)">これで決まりにする</button></sc-if>
+          <sc-if value="{{dc.canVerbal}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{dc.verbal}}" class="btn-link" style="align-self: flex-start; min-height: 44px; padding: 0; border: none; background: transparent; color: var(--accent); font-size: var(--t-foot); font-weight: 700; cursor: pointer">口頭で決まった</button></sc-if>
         </sc-if>
         <sc-if value="{{dc.decided}}" hint-placeholder-val="{{ false }}">
-          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px"><span style="font-size: var(--t-sub); font-weight: 700; color: var(--done)">決まった：{{dc.decidedText}}</span><button type="button" onClick="{{dc.reopen}}" class="btn btn-gray" style="min-height: 44px; padding: 0 16px; font-size: var(--t-foot)">相談に戻す</button></div>
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px"><span style="font-size: var(--t-sub); font-weight: 700; color: var(--done)">決まった：{{dc.decidedText}}<sc-if value="{{dc.viaLabel}}" hint-placeholder-val="{{ false }}"><span style="display: block; font-size: var(--t-cap); font-weight: 600; color: var(--label2)">{{dc.viaLabel}}</span></sc-if></span><button type="button" onClick="{{dc.reopen}}" class="btn btn-gray" style="min-height: 44px; padding: 0 16px; font-size: var(--t-foot)">相談に戻す</button></div>
         </sc-if>
         <div style="display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid var(--sep)">
           <sc-if value="{{dc.threadOpen}}" hint-placeholder-val="{{ false }}">
@@ -627,6 +628,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
               <div style="display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: var(--r-btn); background: var(--done-soft)">
                 <span style="font-size: var(--t-cap); font-weight: 700; color: var(--done)">{{da.statusLabel}}</span>
                 <span style="font-size: var(--t-body); font-weight: 700; line-height: 1.5; color: var(--label)">{{da.decidedText}}</span>
+                <sc-if value="{{da.viaLabel}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-cap); font-weight: 600; color: var(--label2)">{{da.viaLabel}}</span></sc-if>
               </div>
               <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap">
                 <button type="button" onClick="{{da.more.go}}" style="{{da.more.style}}">{{da.more.label}}</button>
@@ -1380,8 +1382,8 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
     </sc-if>
     <sc-if value="{{ed.textEdit}}" hint-placeholder-val="{{ false }}">
       <label for="ed-text" class="lbl">{{ed.noteAria}}</label>
-      <textarea id="ed-text" aria-label="{{ed.noteAria}}" rows="6" maxlength="1000" value="{{ed.note}}" onInput="{{ed.set.note}}" class="field" style="box-sizing: border-box; width: 100%; padding: 12px; line-height: 1.6"></textarea>
-      <span style="font-size: var(--t-cap); color: var(--label2)">直しても相手には通知しません。</span>
+      <textarea id="ed-text" aria-label="{{ed.noteAria}}" rows="6" maxlength="{{ed.noteMax}}" placeholder="{{ed.notePh}}" value="{{ed.note}}" onInput="{{ed.set.note}}" class="field" style="box-sizing: border-box; width: 100%; padding: 12px; line-height: 1.6"></textarea>
+      <span style="font-size: var(--t-cap); color: var(--label2)">{{ed.textHint}}</span>
     </sc-if>
     <sc-if value="{{ed.shop}}" hint-placeholder-val="{{ false }}">
       <label for="ed-name" style="font-size: 13px; font-weight: 700; color: #55605A">品名</label>
@@ -1551,7 +1553,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=108"></script>
-<script src="app.js?v=108"></script>
+<script src="config.js?v=109"></script>
+<script src="app.js?v=109"></script>
 </body>
 </html>

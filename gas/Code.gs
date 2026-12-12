@@ -18,7 +18,7 @@ var TZ = 'Asia/Tokyo';
 var DOWS = ['日', '月', '火', '水', '木', '金', '土'];
 var SESSION_DAYS = 180;
 var SNAP_SECONDS = 600;   // まとめたデータを覚えておく時間（予定・写真の更新の目安）
-var API_VERSION = 32;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
+var API_VERSION = 33;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
 var BACKUP_KEEP = 8;      // バックアップを何週分残すか
 
 /* 各シートの見出し（setupで足りない列を足すのに使う。並べ替えは自由） */
@@ -36,7 +36,7 @@ var SHEETS = {
   'ニュース': ['id', '中期ID', '出どころ', '発信元', '日付', '見出し', 'なぜ今', '本文', 'URL', 'ピン'],
   '話題': ['id', '見出し', 'URL', '説明', '日付', '表示', '優先'],
   '要望': ['id', '日時', '誰', '内容', '画面', '状態', 'メモ'],
-  '相談': ['id', '問い', '選択肢', '期限', '状態', '決まったこと', '人1の答え', '人2の答え', 'メモ', '作成', '添付', 'タイプ', '人1のひとこと', '人2のひとこと', 'アーカイブ', '送った人'],
+  '相談': ['id', '問い', '選択肢', '期限', '状態', '決まったこと', '人1の答え', '人2の答え', 'メモ', '作成', '添付', 'タイプ', '人1のひとこと', '人2のひとこと', 'アーカイブ', '送った人', '決め方'],
   '期限': ['id', '内容', '期限', '担当', '済', 'URL', 'メモ'],
   'お出かけ': ['id', '名前', '種類', '日付', '場所', 'URL', 'メモ', '人1', '人2', '状態', '行く日', 'アーカイブ'],
   '使われ方': ['日付', '誰', '項目', '回数'],
@@ -147,7 +147,7 @@ function doPost(e) {
       case 'deleteTopic': return out(withLock(function () { return deleteById('話題', req.id, TOPIC_KEYS); }));
       case 'saveDecision': return out(withLock(function () { return saveDecision(req.item || {}, me); }));
       case 'answerDecision': return out(withLock(function () { return answerDecision(req.id, req.answer, me, req.note); }));
-      case 'decide': return out(withLock(function () { return decide(req.id, req.decided, !!req.reopen); }));
+      case 'decide': return out(withLock(function () { return decide(req.id, req.decided, !!req.reopen, !!req.verbal, me); }));
       case 'deleteDecision': return out(withLock(function () { var r0 = findById('相談', req.id, ['問い']), old0 = r0 ? cleanAttach(r0['添付']) : []; var res0 = deleteById('相談', req.id, ['問い']); if (old0.length) trashAttach(old0.map(function (f) { return f.id; })); return res0; }));
       case 'saveDeadline': return out(withLock(function () { return saveDeadline(req.item || {}); }));
       case 'doneDeadline': return out(withLock(function () { var r = findById('期限', req.id, ['内容', '期限']); if (!r) return { ok: false, code: 'not_found' }; setCells('期限', r._row, { '済': !!req.done }); return { ok: true }; }));
@@ -461,7 +461,7 @@ function buildBoot(today) {
   /* ふたりで決めること：相談中のものと、決まって2週間以内のもの */
   var dsince = ymd(new Date(t.getTime() - 14 * 864e5));
   var decisions = rowsOf('相談').filter(function (r) { return text(r['問い']); }).map(function (r) {
-    return { id: idOf(r, ['問い']), q: text(r['問い']), options: splitOptions(r['選択肢']), due: normDate(r['期限']), state: text(r['状態']) || '相談中', decided: text(r['決まったこと']),
+    return { id: idOf(r, ['問い']), q: text(r['問い']), options: splitOptions(r['選択肢']), due: normDate(r['期限']), state: text(r['状態']) || '相談中', decided: text(r['決まったこと']), via: viaOf(r['決め方']),
       a1: text(r['人1の答え']), a2: text(r['人2の答え']), note: text(r['メモ']), created: normDate(r['作成']), files: cleanAttach(r['添付']),
       arch: truthy(r['アーカイブ']), type: text(r['タイプ']) === '書く' ? 'write' : 'choose', n1: text(r['人1のひとこと']), n2: text(r['人2のひとこと']), c: text(r['送った人']) === '人1' ? '1' : text(r['送った人']) === '人2' ? '2' : '' };
   });
@@ -1356,26 +1356,43 @@ function answerDecision(id, answer, me, note) {
 }
 /* 決まったにするのは、相手（送った人ではない側）の答えがある時だけ。送った人は答えなくてよい（API 31）。
    送った人が答えていて食い違う時は決めない。送った人が分からない古い相談は、2人の答えがそろっている時だけ（片方の判断で決定扱いにしない） */
-function decide(id, decided, reopen) {
+/* 決め方の列：口頭で決めた時だけ「口頭|日付|決めた人」。普通に決まった時と、決め直した時は空 */
+function viaOf(v) { var a = String(v || '').split('|'); return a[0] === '口頭' ? { how: '口頭', date: normDate(a[1]), by: whoOf(a[2]) } : null; }
+function decide(id, decided, reopen, verbal, me) {
   var r = findById('相談', id, ['問い']);
   if (!r) return { ok: false, code: 'not_found' };
-  if (reopen) { setCells('相談', r._row, { '状態': '相談中', '決まったこと': '' }); return { ok: true }; }
+  if (reopen) {
+    var wasVia = viaOf(r['決め方']);
+    setCells('相談', r._row, { '状態': '相談中', '決まったこと': '', '決め方': '' });
+    if (wasVia && me) notify(otherOf(me.who), me.who + 'が口頭の決まりを相談に戻しました', '「' + text(r['問い']) + '」', 'decide');   /* 口頭で決めた物を戻した時だけ知らせる */
+    return { ok: true };
+  }
+  if (verbal) {   /* API 33：口頭で合意した。相手の答えが無くても、決まったことを一言書けば決まりにできる（印を残し、相手に知らせる。決め直しで戻せる） */
+    var vt = String(decided || '').replace(/\s+/g, ' ').slice(0, 200).trim();
+    if (!vt) return { ok: false, code: 'bad_request' };
+    if (text(r['状態']) === '決まった' || truthy(r['アーカイブ'])) return { ok: false, code: 'bad_request' };
+    setCells('相談', r._row, { '状態': '決まった', '決まったこと': vt, '決め方': '口頭|' + ymd(new Date()) + '|' + me.who });
+    var theirs = text(r[(personCol(me) === '人1' ? '人2' : '人1') + 'の答え']);   /* 相手が別の答えを出していたら、通知に添える（書く相談は本文を通知に出さない決まり） */
+    var isW = text(r['タイプ']) === '書く';
+    notify(otherOf(me.who), me.who + 'が口頭で決まったことにしました', '「' + text(r['問い']) + '」' + (isW ? '' : '→ ' + vt.slice(0, 60)) + (!isW && theirs && theirs !== vt ? '\n（あなたの答え：' + theirs.slice(0, 30) + '）' : '') + '\n違っていたら「相談に戻す」で戻せます', 'decide');
+    return { ok: true };
+  }
   var a1 = text(r['人1の答え']), a2 = text(r['人2の答え']), sender = text(r['送った人']);   /* '人1' | '人2' | '' */
   var other = sender === '人1' ? a2 : sender === '人2' ? a1 : '', mine = sender === '人1' ? a1 : sender === '人2' ? a2 : '';
   if (text(r['タイプ']) === '書く') {   /* 書いて答える：相手が書いた後、決まったこと（ひとこと）を書いて決まりにする */
     var dt = String(decided || '').replace(/\s+/g, ' ').slice(0, 200).trim();
     if (sender ? !other : (!a1 || !a2)) return { ok: false, code: 'not_agreed' };
     if (!dt) return { ok: false, code: 'bad_request' };
-    setCells('相談', r._row, { '状態': '決まった', '決まったこと': dt });
+    setCells('相談', r._row, { '状態': '決まった', '決まったこと': dt, '決め方': '' });
     return { ok: true };
   }
   if (!sender) {
     if (!a1 || a1 !== a2 || a1 === '話したい') return { ok: false, code: 'not_agreed' };
-    setCells('相談', r._row, { '状態': '決まった', '決まったこと': a1 });
+    setCells('相談', r._row, { '状態': '決まった', '決まったこと': a1, '決め方': '' });
     return { ok: true };
   }
   if (!other || other === '話したい' || (mine && mine !== other)) return { ok: false, code: 'not_agreed' };
-  setCells('相談', r._row, { '状態': '決まった', '決まったこと': other });
+  setCells('相談', r._row, { '状態': '決まった', '決まったこと': other, '決め方': '' });
   return { ok: true };
 }
 
