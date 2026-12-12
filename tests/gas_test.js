@@ -476,7 +476,7 @@ env.ss.getSheetByName('ニュース').data.push(['nx', '', 'Web', 'x', '', '危�
 env.onEdit();
 b3 = post(env, { action: 'boot', session: S, today }).data;
 ok(b3.news.find(n => n.title === '危ないリンク').url === '', 'ニュース：https 以外のリンクは空に');
-ok(b3.api === 32 && b3.v, 'boot に api の版と、変わったかを見る版');
+ok(b3.api === 33 && b3.v, 'boot に api の版と、変わったかを見る版');
 // 日本語の長いデータでもキャッシュの1件100KBを超えない
 {
   const big = 'あ'.repeat(200000);
@@ -525,6 +525,24 @@ ok(b3.api === 32 && b3.v, 'boot に api の版と、変わったかを見る版'
   post(env, { action: 'saveDecision', session: S, item: { id: 'sd1', q: '送った側は答えない', options: ['甲', '乙'] } });
   let bd = post(env, { action: 'boot', session: S, today }).data;
   ok(bd.decisions.find(x => x.id === 'sd1').c === '1', '送った人：作った人が分かる（c）');
+  // 口頭で決まった（API 33）：相手の答えが無くても、一言あれば決まりにでき、印が付く。空と二重は断る。決め直しで印が消える
+  let rv = post(env, { action: 'decide', session: S, id: 'sd1', verbal: true, decided: '  ' });
+  ok(!rv.ok && rv.code === 'bad_request', '口頭：一言が空だと断る');
+  rv = post(env, { action: 'decide', session: S8, id: 'sd1', verbal: true, decided: '甲で行く（口頭）' });
+  let bv = post(env, { action: 'boot', session: S, today }).data.decisions.find(x => x.id === 'sd1');
+  ok(rv.ok && bv.state === '決まった' && bv.decided === '甲で行く（口頭）' && bv.via && bv.via.how === '口頭' && bv.via.by === 'まま' && bv.via.date === today, '口頭：相手の答えが無くても決まり、印（口頭・日付・決めた人）が付く');
+  ok(!post(env, { action: 'decide', session: S, id: 'sd1', verbal: true, decided: 'もう一度' }).ok, '口頭：もう決まっている物には使えない');
+  post(env, { action: 'decide', session: S, id: 'sd1', reopen: true });
+  bv = post(env, { action: 'boot', session: S, today }).data.decisions.find(x => x.id === 'sd1');
+  ok(bv.state === '相談中' && !bv.via && !bv.decided, '口頭：相談に戻すと印も消える');
+  post(env, { action: 'saveDecision', session: S, item: { id: 'sd2', q: '書く相談の口頭', type: 'write' } });
+  rv = post(env, { action: 'decide', session: S, id: 'sd2', verbal: true, decided: 'x'.repeat(300) });
+  bv = post(env, { action: 'boot', session: S, today }).data.decisions.find(x => x.id === 'sd2');
+  ok(rv.ok && bv.state === '決まった' && bv.decided.length === 200 && bv.via, '口頭：書く相談でも決まり、一言は200字で切る');
+  post(env, { action: 'decide', session: S, id: 'sd2', reopen: true });
+  post(env, { action: 'archiveItem', session: S, kind: 'decision', id: 'sd2', on: true });
+  ok(!post(env, { action: 'decide', session: S, id: 'sd2', verbal: true, decided: 'a' }).ok, '口頭：アーカイブ済みには使えない');
+  post(env, { action: 'archiveItem', session: S, kind: 'decision', id: 'sd2', on: false });
   let r = post(env, { action: 'decide', session: S, id: 'sd1' });
   ok(!r.ok && r.code === 'not_agreed', '送った人：相手の答えが無いうちは決まらない');
   post(env, { action: 'answerDecision', session: S8, id: 'sd1', answer: '話したい' });
@@ -919,7 +937,7 @@ ok(b3.api === 32 && b3.v, 'boot に api の版と、変わったかを見る版'
   const log = (email, nonce) => { e.token = { iss: 'accounts.google.com', aud: 'cid', email, email_verified: 'true', exp: Date.now() / 1000 + 600, nonce }; return post(e, { action: 'login', idToken: 'x', nonce }).session; };
   const T = log('p1@example.com', 'a1'), M = log('p2@example.com', 'a2');
   const bt = post(e, { action: 'boot', session: T, today }).data;
-  ok(bt.api === 32 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
+  ok(bt.api === 33 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
   ok(!JSON.stringify(bt).includes(e.props.vapidPrivate), '通知: 秘密の鍵はbootに出さない');
   ok(post(e, { action: 'pushSub', session: M, sub: { endpoint: 'https://evil.example.com/x/12345678' } }).code === 'bad_request', '通知: 知らない届け先は断る');
   const epM = 'https://web.push.apple.com/QAbc-123_xyz456', epT = 'https://web.push.apple.com/QTto-999_abc000';
@@ -1056,6 +1074,14 @@ ok(b3.api === 32 && b3.v, 'boot に api の版と、変わったかを見る版'
   const tt = post(e, { action: 'pushTest', session: T });
   ok(tt.ok && e.pushReqs.length === 1 && e.pushReqs[0].url === epT && tt.last.codes[0] === 201, '通知: テスト通知は自分の端末へ');
   ok(post(e, { action: 'pushUnsub', session: T, endpoint: epT }).removed === 1, '通知: 止める');
+  setQ('');
+  post(e, { action: 'pushSub', session: M, sub: { endpoint: epM, keys: {} } });
+  e.pushReqs = [];
+  post(e, { action: 'saveDecision', session: T, item: { id: 'pv1', q: '口頭の通知', options: ['甲', '乙'] } });
+  post(e, { action: 'pushPeek', session: M, endpoint: epM });
+  e.pushReqs = [];
+  post(e, { action: 'decide', session: T, id: 'pv1', verbal: true, decided: '甲' });
+  ok(e.pushReqs.length === 1 && e.pushReqs[0].url === epM, '通知: 口頭で決まったことは相手（まま）だけに送る');
 }
 
 // ログアウト
