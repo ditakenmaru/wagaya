@@ -265,7 +265,11 @@
     return fetch(CFG.gasUrl, { method: 'POST', body: JSON.stringify(payload), redirect: 'follow', keepalive: !!keepalive })
       .then(function (r) { return r.json(); })
       .then(function (res) { if (!res || !res.ok) throw res || { code: 'bad_response' }; return res; })
-      .catch(function (err) { if (action !== 'logUsage') USAGE.add('err:' + String((err && err.code) || 'network').replace(/[^\w]/g, '').slice(0, 30)); throw err; });
+      .catch(function (err) {
+        /* どの操作で失敗したかも回数だけ残す（err:コード_操作。GASの項目名は40字まで） */
+        if (action !== 'logUsage') USAGE.add('err:' + String((err && err.code) || 'network').replace(/[^\w]/g, '').slice(0, 20) + '_' + String(action).replace(/[^\w]/g, '').slice(0, 19));
+        throw err;
+      });
   }
 
   /* ログインの控え：localStorage だけが消える時に備え、同じ端末の Cache Storage にも置く（ほかの場所には出さない）。
