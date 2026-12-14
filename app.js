@@ -119,6 +119,7 @@
     if (n.nodeType !== 1) return null;
     var tag = n.localName;
     if (tag === 'sc-for') return { t: 'for', list: exprOf(n.getAttribute('list')), as: n.getAttribute('as'), kids: compileKids(n) };
+    if (tag === 'sc-rich') return { t: 'rich', value: exprOf(n.getAttribute('value')) };   /* 文の中の https:// を、タップで開けるリンクにして出す（v110） */
     if (tag === 'sc-if') return { t: 'if', value: exprOf(n.getAttribute('value')), kids: compileKids(n) };
     var attrs = [];
     for (var i = 0; i < n.attributes.length; i++) {
@@ -128,7 +129,28 @@
     }
     return { t: 'el', tag: tag, ns: n.namespaceURI, attrs: attrs, kids: compileKids(n) };
   }
+  /* 文の中の URL をリンクにする。http(s):// だけ（javascript: などは作らない）。文字は文字のまま出す（HTMLとして解釈しない） */
+  var URL_RE = /https?:\/\/[^\s<>"'`]+/g;
+  function richVNodes(str) {
+    var out = [], last = 0, m;
+    URL_RE.lastIndex = 0;
+    while ((m = URL_RE.exec(str))) {
+      var u = m[0], tail = '';
+      var t = u.match(/[.,;:!?、。，．）)\]」』】>]+$/);   /* 文末の句読点・閉じ括弧はリンクに含めない */
+      if (t) { tail = t[0]; u = u.slice(0, u.length - tail.length); }
+      if (u.length < 9) continue;
+      if (m.index > last) out.push({ text: str.slice(last, m.index) });
+      var disp = u.replace(/^https?:\/\//, '').replace(/^www\./, '');
+      if (disp.length > 44) disp = disp.slice(0, 43) + '…';
+      out.push({ tag: 'a', ns: 'http://www.w3.org/1999/xhtml', attrs: [['href', u], ['target', '_blank'], ['rel', 'noopener noreferrer'], ['class', 'autolink']], slots: [[{ text: disp }]] });
+      if (tail) out.push({ text: tail });
+      last = m.index + m[0].length;
+    }
+    if (last < str.length) out.push({ text: str.slice(last) });
+    return out.length ? out : [{ text: '' }];
+  }
   function renderNode(k, scope) {
+    if (k.t === 'rich') { var rv = lookup(k.value, scope); return richVNodes(rv == null ? '' : String(rv)); }
     if (k.t === 'text') { var tv = evalParts(k.parts, scope); return [{ text: tv == null ? '' : String(tv) }]; }
     if (k.t === 'el') {
       return [{ tag: k.tag, ns: k.ns, attrs: k.attrs.map(function (a) { return [a.name, evalParts(a.parts, scope)]; }), slots: k.kids.map(function (c) { return renderNode(c, scope); }) }];
