@@ -476,7 +476,7 @@ env.ss.getSheetByName('ニュース').data.push(['nx', '', 'Web', 'x', '', '危�
 env.onEdit();
 b3 = post(env, { action: 'boot', session: S, today }).data;
 ok(b3.news.find(n => n.title === '危ないリンク').url === '', 'ニュース：https 以外のリンクは空に');
-ok(b3.api === 34 && b3.v, 'boot に api の版と、変わったかを見る版');
+ok(b3.api === 35 && b3.v, 'boot に api の版と、変わったかを見る版');
 // 日本語の長いデータでもキャッシュの1件100KBを超えない
 {
   const big = 'あ'.repeat(200000);
@@ -937,7 +937,7 @@ ok(b3.api === 34 && b3.v, 'boot に api の版と、変わったかを見る版'
   const log = (email, nonce) => { e.token = { iss: 'accounts.google.com', aud: 'cid', email, email_verified: 'true', exp: Date.now() / 1000 + 600, nonce }; return post(e, { action: 'login', idToken: 'x', nonce }).session; };
   const T = log('p1@example.com', 'a1'), M = log('p2@example.com', 'a2');
   const bt = post(e, { action: 'boot', session: T, today }).data;
-  ok(bt.api === 34 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
+  ok(bt.api === 35 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
   ok(!JSON.stringify(bt).includes(e.props.vapidPrivate), '通知: 秘密の鍵はbootに出さない');
   ok(post(e, { action: 'pushSub', session: M, sub: { endpoint: 'https://evil.example.com/x/12345678' } }).code === 'bad_request', '通知: 知らない届け先は断る');
   const epM = 'https://web.push.apple.com/QAbc-123_xyz456', epT = 'https://web.push.apple.com/QTto-999_abc000';
@@ -1173,6 +1173,16 @@ ok(b2.code === 'no_session', 'logout');
   const bt = post(e, { action: 'boot', session: T, fresh: true }).data, bm = post(e, { action: 'boot', session: M, fresh: true }).data;
   ok(bt.canHealth === true && !('canHealth' in bm) && !/SSID_TEST|9200/.test(JSON.stringify(bm)) && !/SSID_TEST|9200/.test(JSON.stringify(bt)), '健康: boot の旗は人1だけ。ID・歩数は boot に入らない');
   { post(e, { action: 'boot', session: T, today: '2026-12-15' }); const bm2 = post(e, { action: 'boot', session: M, today: '2026-12-15' }).data; ok(!('canHealth' in bm2), '健康: 人1のあとに人2が（まとめを使う通常の）boot しても旗は付かない'); }
+  // 散歩の自動判定：歩数シートの「10時まで」が設定の数（初期3000）以上の日。チェックした日と合わせて数える
+  e.healthCsv = '"日付","歩数","更新","10時まで"\n"' + D(6) + '","9000","a","3500"\n"' + D(1) + '","7000","b","2999"\n"' + D(2) + '","8000","c",""\n"' + D(3) + '","6000","d","3000"\n"' + D(4) + '","5000","e","1000"\n"' + D(5) + '","4000","f",""\n';
+  { const h = H(T).health, by = {}; h.days.forEach(x => by[x.date] = x);
+    ok(by[D(6)].walk && by[D(6)].auto && by[D(6)].by10 === 3500, '健康: 10時までが3000以上なら散歩（自動）');
+    ok(!by[D(1)].walk && by[D(1)].by10 === 2999 && !by[D(5)].walk && by[D(5)].by10 === null, '健康: 2999・空は散歩にしない（人2のチェックも数えない）');
+    ok(by[D(3)].walk && by[D(3)].auto, '健康: ちょうど3000は散歩');
+    ok(by[D(4)].walk && !by[D(4)].auto && by[D(2)].walk && !by[D(2)].auto, '健康: 自動で足りなくても、アプリでチェックした日は散歩（自動の印は付かない）');
+    ok(h.walks === 5 && h.walkAuto === 2 && h.walkTh === 3000, '健康: 回数（チェック＋自動）、自動の分、しきい値'); }
+  { const r0 = e.ss.getSheetByName('設定').data.find(r => r[0] === '散歩とみなす10時までの歩数'); ok(!!r0, '健康: setup で「散歩とみなす10時までの歩数」の行ができる'); r0[1] = '0'; e.onEdit(); e._cfg = null; [...e.store.keys()].forEach(k => { if (k.indexOf('cfg_') === 0) e.store.delete(k); });
+    const h0 = H(T).health; ok(h0.walkAuto === 0 && h0.walks === 3, '健康: しきい値0なら自動では数えない（チェックの分だけ）'); r0[1] = '3000'; e.onEdit(); e._cfg = null; [...e.store.keys()].forEach(k => { if (k.indexOf('cfg_') === 0) e.store.delete(k); }); }
   // 取れない時
   e.gvizCode = 403; ok(H(T).code === 'unavailable', '健康: 読めない時は unavailable（中身の説明は返さない）'); e.gvizCode = 200;
   // 見出しが無い・HTML・空は「読めない」。空白だけ・短い行・巨大値は歩数にしない

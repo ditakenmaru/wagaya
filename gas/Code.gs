@@ -18,7 +18,7 @@ var TZ = 'Asia/Tokyo';
 var DOWS = ['日', '月', '火', '水', '木', '金', '土'];
 var SESSION_DAYS = 180;
 var SNAP_SECONDS = 600;   // まとめたデータを覚えておく時間（予定・写真の更新の目安）
-var API_VERSION = 34;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
+var API_VERSION = 35;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
 var BACKUP_KEEP = 8;      // バックアップを何週分残すか
 
 /* 各シートの見出し（setupで足りない列を足すのに使う。並べ替えは自由） */
@@ -58,6 +58,7 @@ var SETTING_ROWS = [
   ['人2のメール', '', 'この人がログインに使うGoogleアカウント'],
   ['人2の色', '#A3355D', '色コード'],
   ['健康シートのID', '', '「健康」タブ（人1だけ）が歩数を読む、別のスプレッドシートのID。空なら健康タブは「まだつながっていません」と出す。ここ以外（コード・公開の場所）には書かない'],
+  ['散歩とみなす10時までの歩数', '3000', '健康タブ（人1だけ）：歩数シートの「10時まで」がこの数以上の日を、散歩した日として数える（アプリでチェックした日と合わせて数える）。0なら自動では数えない'],
   ['人1の別名', '', 'カレンダーの予定名の頭（例「XX: 病院」）や誰の欄で、この人として扱う別の書き方。読点・カンマ区切りで複数'],
   ['人2の別名', '', '人2の別の書き方（人1の別名と同じ）'],
   ['家族の色', '#2C6B52', '「家族」の担当・予定の色'],
@@ -1743,7 +1744,8 @@ function healthSteps(id) {
   var map = {};
   rows.forEach(function (r) {
     var d = healthDate(r[0]), raw = String(r[1] == null ? '' : r[1]).replace(/[,\s]/g, ''), n = Number(raw);
-    if (d && raw !== '' && /^\d+(\.\d+)?$/.test(raw) && n <= 200000) map[d] = { n: Math.round(n), at: String(r[2] || '') };
+    var r10 = String(r[3] == null ? '' : r[3]).replace(/[,\s]/g, '');
+    if (d && raw !== '' && /^\d+(\.\d+)?$/.test(raw) && n <= 200000) map[d] = { n: Math.round(n), at: String(r[2] || ''), n10: /^\d+(\.\d+)?$/.test(r10) ? Math.round(Number(r10)) : null };
   });
   return map;
 }
@@ -1766,12 +1768,17 @@ function healthFor(req, me) {
     var d = normDate(r['日付']);
     if (r['種類'] === '担当' && truthy(r['済']) && walkIds[String(r['対象ID'])] && r['誰'] === me.who && d) walked[d] = true;
   });
-  var days = dates.map(function (d) { return { date: d, steps: steps[d] ? steps[d].n : null, walk: !!walked[d] }; });
+  /* 散歩の自動判定：10時までの歩数（歩数シートの「10時まで」）が設定の数以上の日。アプリでチェックした日と合わせて数える */
+  var th = Number(settings()['散歩とみなす10時までの歩数']); if (!isFinite(th) || th < 0) th = 3000;
+  var days = dates.map(function (d) {
+    var n10 = steps[d] ? steps[d].n10 : null, auto = th > 0 && n10 != null && n10 >= th;
+    return { date: d, steps: steps[d] ? steps[d].n : null, by10: n10, walk: !!walked[d] || auto, auto: auto && !walked[d] };
+  });
   var latest = ''; dates.forEach(function (d) { if (steps[d] && steps[d].at) latest = steps[d].at; });
   return { ok: true, health: {
     days: days, stepGoal: HEALTH_STEP_GOAL, walkGoal: HEALTH_WALK_GOAL,
     stepDays: days.filter(function (x) { return x.steps != null && x.steps >= HEALTH_STEP_GOAL; }).length,
-    walks: days.filter(function (x) { return x.walk; }).length, updated: latest } };
+    walks: days.filter(function (x) { return x.walk; }).length, walkAuto: days.filter(function (x) { return x.auto; }).length, walkTh: th, updated: latest } };
 }
 
 /* 今の一覧（Museが重ならないように足したり、相談に使ったりする）。日記・写真・申し送りの他人宛ては出さない */
