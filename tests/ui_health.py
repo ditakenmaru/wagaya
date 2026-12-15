@@ -1,4 +1,4 @@
-"""健康タブ（v116。見本モード＝架空の数字）。人1にだけ出る・ホームには出ない・人2には出ない。python3 -m http.server 8765 を立ててから実行"""
+"""健康タブ（v117。見本モード＝架空の数字）。人1にだけ出る・ホームには出ない・人2には出ない。python3 -m http.server 8765 を立ててから実行"""
 import os
 from playwright.sync_api import sync_playwright
 PORT = os.environ.get('WAGAYA_PORT', '8765')
@@ -19,7 +19,8 @@ with sync_playwright() as p:
     ok(pg.locator('#sec-health').is_visible(), '人1: タブを開くと健康が出る')
     t = pg.inner_text('[data-sec="health"]')
     ok('5/5' in t and '4/7' in t, '人1: 歩数の日数と散歩の回数のカード（%s）' % t.replace('\n', ' ')[:80])
-    ok('まだありません' in t and '7日' in t, '人1: 7日分の歩数と、今日はまだの表示')
+    ok('6,240' in t and '78%' in t and 'あと 1,760歩' in t, '人1: 今日の輪（歩数・％・あと何歩）')
+    ok(pg.locator('[data-sec="health"] circle[stroke-dasharray]').count() >= 3, '人1: 輪は SVG（今日と週の目標2つ）')
     img = pg.locator('[data-sec="health"] img')
     ok(img.count() == 1 and (img.get_attribute('src') or '').startswith('data:image/svg+xml'), '人1: 期間の図（SVG）が出る')
     for name in ['月', '6か月', '年', '週']:

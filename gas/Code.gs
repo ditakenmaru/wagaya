@@ -18,7 +18,7 @@ var TZ = 'Asia/Tokyo';
 var DOWS = ['日', '月', '火', '水', '木', '金', '土'];
 var SESSION_DAYS = 180;
 var SNAP_SECONDS = 600;   // まとめたデータを覚えておく時間（予定・写真の更新の目安）
-var API_VERSION = 36;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
+var API_VERSION = 37;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
 var BACKUP_KEEP = 8;      // バックアップを何週分残すか
 
 /* 各シートの見出し（setupで足りない列を足すのに使う。並べ替えは自由） */
@@ -1710,7 +1710,7 @@ function museHistory(req, me, owner) {
    歩数は、家族用とは別のスプレッドシート（設定「健康シートのID」）の「歩数」シートにある（A=日付 B=歩数 C=更新時刻。1日1行）。
    読むのは health の時だけ。人1のログインでなければ何も返さない（bootには旗だけ）。ID・歩数・URLはこのリポジトリに置かない */
 var HEALTH_STEP_GOAL = 8000;   /* 厚労省「健康づくりのための身体活動・運動ガイド2023」の歩行 約8,000歩/日 */
-var HEALTH_HIST_DAYS = 730;   // 健康タブの長い図に返す日数（2年。歩数か散歩のある最初の日から）
+var HEALTH_HIST_DAYS = 1830;   // 健康タブの長い図に返す日数（5年。歩数か散歩のある最初の日から）
 var HEALTH_WALK_GOAL = 5;      /* 直近7日で、犬の散歩を5回 */
 function healthOwner(me) { return !!me && me.who === people().list[0].name; }
 
@@ -1759,7 +1759,15 @@ function healthFor(req, me) {
   var t = parseYmd(today), dates = [];
   for (var i = 6; i >= 0; i--) dates.push(ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate() - i)));
   var steps;
-  try { steps = healthSteps(id); } catch (e) { steps = null; }
+  /* 歩数のシートは読むのに1〜3秒かかるので、5分まとめて置く（「更新」ボタンは fresh で読み直す）。鍵にIDを入れて、IDを変えたら別物にする */
+  var hc = CacheService.getScriptCache(), hk = 'hsteps_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, id)).slice(0, 16);
+  if (!req.fresh) { try { var hit = hc.get(hk); if (hit) { steps = {}; JSON.parse(hit).forEach(function (x) { steps[x[0]] = { n: x[1], n10: x[2], at: x[3] || '' }; }); } } catch (e) { steps = null; } }
+  if (!steps) {
+    try { steps = healthSteps(id); } catch (e) { steps = null; }
+    if (steps) { try {   /* 置くのは短い形（更新時刻は直近7日だけ）。大きすぎる時は置かない（毎回読むだけ） */
+      var js = JSON.stringify(Object.keys(steps).map(function (d) { var x = steps[d]; return dates.indexOf(d) >= 0 && x.at ? [d, x.n, x.n10, x.at] : [d, x.n, x.n10]; }));
+      if (js.length < 95000) hc.put(hk, js, 300); } catch (e) {} }
+  }
   if (!steps) return { ok: false, code: 'unavailable' };
   /* 犬の散歩：「担当」の中で名前に「散歩」を含むやることを、自分（人1）がチェックした日 */
   var walkIds = {};

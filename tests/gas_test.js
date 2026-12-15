@@ -476,7 +476,7 @@ env.ss.getSheetByName('ニュース').data.push(['nx', '', 'Web', 'x', '', '危�
 env.onEdit();
 b3 = post(env, { action: 'boot', session: S, today }).data;
 ok(b3.news.find(n => n.title === '危ないリンク').url === '', 'ニュース：https 以外のリンクは空に');
-ok(b3.api === 36 && b3.v, 'boot に api の版と、変わったかを見る版');
+ok(b3.api === 37 && b3.v, 'boot に api の版と、変わったかを見る版');
 // 日本語の長いデータでもキャッシュの1件100KBを超えない
 {
   const big = 'あ'.repeat(200000);
@@ -937,7 +937,7 @@ ok(b3.api === 36 && b3.v, 'boot に api の版と、変わったかを見る版'
   const log = (email, nonce) => { e.token = { iss: 'accounts.google.com', aud: 'cid', email, email_verified: 'true', exp: Date.now() / 1000 + 600, nonce }; return post(e, { action: 'login', idToken: 'x', nonce }).session; };
   const T = log('p1@example.com', 'a1'), M = log('p2@example.com', 'a2');
   const bt = post(e, { action: 'boot', session: T, today }).data;
-  ok(bt.api === 36 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
+  ok(bt.api === 37 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
   ok(!JSON.stringify(bt).includes(e.props.vapidPrivate), '通知: 秘密の鍵はbootに出さない');
   ok(post(e, { action: 'pushSub', session: M, sub: { endpoint: 'https://evil.example.com/x/12345678' } }).code === 'bad_request', '通知: 知らない届け先は断る');
   const epM = 'https://web.push.apple.com/QAbc-123_xyz456', epT = 'https://web.push.apple.com/QTto-999_abc000';
@@ -1140,7 +1140,7 @@ ok(b2.code === 'no_session', 'logout');
   const setSh = e.ss.getSheetByName('設定');
   const D = (n) => { const t = new Date(2026, 11, 15 - n); return t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2); };
   e.healthCsv = '"日付","歩数","更新"\n"' + D(0) + '","9200","2026-12-15 22:10"\n"' + D(1) + '","7000","x"\n"' + D(2) + '","8000","x"\n"2026-01-01","99999","old"\n"' + D(3) + '","abc","x"\n';
-  const H = (sess) => post(e, { action: 'health', session: sess, today: '2026-12-15' });
+  const H = (sess, cached) => post(e, cached ? { action: 'health', session: sess, today: '2026-12-15' } : { action: 'health', session: sess, today: '2026-12-15', fresh: true });
   // 設定がまだ空
   ok(H(T).code === 'not_configured', '健康: 設定のIDが空なら not_configured（人1）');
   ok(JSON.stringify(H(M)) === JSON.stringify({ ok: false, code: 'not_allowed' }), '健康: 設定が空でも、人2には not_allowed だけ（設定の有無を漏らさない）');
@@ -1178,6 +1178,13 @@ ok(b2.code === 'no_session', 'logout');
   const bt = post(e, { action: 'boot', session: T, fresh: true }).data, bm = post(e, { action: 'boot', session: M, fresh: true }).data;
   ok(bt.canHealth === true && !('canHealth' in bm) && !/SSID_TEST|9200/.test(JSON.stringify(bm)) && !/SSID_TEST|9200/.test(JSON.stringify(bt)), '健康: boot の旗は人1だけ。ID・歩数は boot に入らない');
   { post(e, { action: 'boot', session: T, today: '2026-12-15' }); const bm2 = post(e, { action: 'boot', session: M, today: '2026-12-15' }).data; ok(!('canHealth' in bm2), '健康: 人1のあとに人2が（まとめを使う通常の）boot しても旗は付かない'); }
+  // 5分まとめて置く：fresh でない時は置いた物を返し、シートを読まない。fresh で読み直す
+  { e.gviz = null; const c1 = H(T, true); ok(c1.ok && c1.health.days[6].steps === 9200 && e.gviz === null, '健康: 置いた物を使う時はシートを読まない');
+    const keep = e.healthCsv; e.healthCsv = keep.replace('"9200"', '"9300"');
+    ok(H(T, true).health.days[6].steps === 9200, '健康: fresh なしは置いた物（5分）');
+    ok(H(T).health.days[6].steps === 9300 && H(T, true).health.days[6].steps === 9300, '健康: fresh で読み直し、置き直す');
+    ok(H(T, true).health.updated === '2026-12-15 22:10', '健康: 置いた物からも更新時刻が出る');
+    e.healthCsv = keep; H(T); }
   // 散歩の自動判定：歩数シートの「10時まで」が設定の数（初期3000）以上の日。チェックした日と合わせて数える
   e.healthCsv = '"日付","歩数","更新","10時まで"\n"' + D(6) + '","9000","a","3500"\n"' + D(1) + '","7000","b","2999"\n"' + D(2) + '","8000","c",""\n"' + D(3) + '","6000","d","3000"\n"' + D(4) + '","5000","e","1000"\n"' + D(5) + '","4000","f",""\n';
   { const h = H(T).health, by = {}; h.days.forEach(x => by[x.date] = x);
