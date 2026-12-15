@@ -3062,10 +3062,10 @@
     }
     /* ホームの入口（v123）：人1は「じぶん」へ、2人とも「これから」の次の準備へ。1行ずつ */
     var homeLinks = [];
-    if (D.canGoals) homeLinks.push({ key: 'goals', title: gl.hasBig ? gl.big.what : '今年の目標', text: gl.ok ? gl.homeText : (rs.waiting ? '判断待ち ' + rs.waiting + '件' : '今年の目標を見る'), go: function () { self.jumpSec('goals'); USAGE.add('nav:home_goals'); } });
+    if (D.canGoals) homeLinks.push({ key: 'goals', ic_goal: true, title: 'じぶん', text: gl.ok ? gl.homeText : (rs.waiting ? '判断待ち ' + rs.waiting + '件' : '今年の目標を見る'), go: function () { self.jumpSec('goals'); USAGE.add('nav:home_goals'); } });
     if (life.has) {
       var lNext = (D.lifeEvents || []).filter(function (x) { return x.kind === '準備' && !x.done && x.ym; }).sort(function (a, b) { return a.ym < b.ym ? -1 : a.ym > b.ym ? 1 : 0; })[0];
-      if (lNext) homeLinks.push({ key: 'life', title: 'これから', text: Number(lNext.ym.slice(5, 7)) + '月：' + lNext.what, go: function () { self.jumpSec('life'); USAGE.add('nav:home_life'); } });
+      if (lNext) homeLinks.push({ key: 'life', ic_life: true, title: 'これから', text: Number(lNext.ym.slice(5, 7)) + '月：' + lNext.what, go: function () { self.jumpSec('life'); USAGE.add('nav:home_life'); } });
     }
     var newsRaw = D.news || [];
     var goalId = st.goal || 'all';
@@ -3425,7 +3425,7 @@
     /* 上のバーの右：ニュース（2人）・じぶん（人1だけ）。数字は出さず、知らせがある時だけ小さな点。左上のロゴはホームへの近道 */
     var topBtns = TOP_TABS.filter(function (t) { return tabNames.indexOf(t) >= 0; }).map(function (t) {
       var on = t === curTab, n = (t === rsTab ? rs.unread : 0) + (t === '健康' && D.canHealth ? rs.waiting : 0);
-      return { label: TAB_LABEL[t] || t, ic_news: TAB_ID[t] === 'news', ic_health: TAB_ID[t] === 'health', dot: n > 0, current: on ? 'page' : 'false',
+      return { label: TAB_LABEL[t] || t, ic_news: TAB_ID[t] === 'news', ic_health: TAB_ID[t] === 'health', dot: false,   /* v126：赤は相談・連絡の数字だけに（判断待ちはホームのまとめの「じぶん」の行に） */ current: on ? 'page' : 'false',
         aria: (TAB_LABEL[t] || t) + (t === '健康' && rs.waiting ? '（判断待ち ' + rs.waiting + '件）' : '') + (t === rsTab && rs.unread ? '（未読のアクション ' + rs.unread + '件）' : ''),
         style: 'color: ' + (on ? 'var(--accent)' : 'var(--label2)'),
         go: function () {
@@ -3857,7 +3857,8 @@
     R.planNav.show = R.planNav.can;
     /* 並びの帯：写真が見出しの時は写真の下に、それ以外は上に */
     R.orderBanner = Object.assign({}, R.orderBanner, { top: !!R.orderBanner.show && !R.hdr.inPhoto, inHero: !!R.orderBanner.show && !!R.hdr.inPhoto });
-    R.homeLinks = isHome ? (R.homeLinksAll || []) : []; R.hasHomeLinks = R.homeLinks.length > 0;   /* ホームの入口（じぶん・これから）はホームだけ */
+    R.homeLinks = isHome ? (R.homeLinksAll || []) : []; R.hasHomeLinks = R.homeLinks.length > 0 && !R.hdr.inPhoto;   /* ホームの入口（じぶん・これから）はホームだけ。写真がある時は、写真の下の「今日のまとめ」の1枚に入れる（v126） */
+    R.sumInHero = !!R.hdr.inPhoto && (R.notesHere || R.homeLinks.length > 0); R.sumNotes = !!R.notesHere;
     R.notesTop = R.notesHere && !R.hdr.inPhoto; R.notesInHero = R.notesHere && !!R.hdr.inPhoto;   /* 申し送りの入口も写真の下へ */
     /* 見出しの「新着」は、いま画面に出ているものだけ数える（今日でない担当や、しぼって隠れた分は数えない） */
     var visSec = {}; sections.forEach(function (x) { if (x.vis) visSec[x.key] = true; });
