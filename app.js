@@ -872,7 +872,7 @@
 
   /* 下のタブ（画面を切り替える）。どのセクションをどのタブに出すかは「画面」シートの「下のタブ」で変えられる */
   var TAB_ORDER = ['今日', 'ふたりで', 'ごはん', '予定', 'ニュース'];
-  var TAB_LABEL = { '今日': 'ホーム', 'ふたりで': '相談・連絡' };   /* 最初のタブはホーム（全部を少しずつ）。「ふたりで」は中身（相談・申し送り・期限）が分かる名前で出す。シート上の名前はそのまま */
+  var TAB_LABEL = { '今日': 'ホーム', 'ふたりで': '相談・連絡', '健康': 'じぶん' };   /* 人1だけのタブ。シート上の名前は「健康」のまま（v123で今年の目標と判断待ちも置く） */   /* 最初のタブはホーム（全部を少しずつ）。「ふたりで」は中身（相談・申し送り・期限）が分かる名前で出す。シート上の名前はそのまま */
   var TAB_ID = { '今日': 'today', 'ふたりで': 'two', 'ごはん': 'food', '予定': 'plan', 'ニュース': 'news', '健康': 'health' };
   /* ホーム以外のタブでは、そのタブの主役から決まった順で並べる（時刻の並びはホームだけ） */
   var TAB_SEQ = { two: ['decide', 'deadline'], food: ['week', 'shop'], plan: ['plan', 'weekend', 'topics'], news: ['research', 'news'] };   /* 調べもの（人1だけ）はニュースの上 */
@@ -2599,11 +2599,11 @@
 
     /* 編集シート（担当・買い物・話題） */
     var E = st.editor;
-    var ed = { open: !!E, showSave: !(E && E.kind === 'who'), whoSheet: !!E && E.kind === 'who', duty: !!E && E.kind === 'duty', depart: !!E && E.kind === 'depart', shop: !!E && E.kind === 'shop', topic: !!E && E.kind === 'topic', decide: !!E && E.kind === 'decide', deadline: !!E && E.kind === 'deadline', life: !!E && E.kind === 'life', outing: !!E && E.kind === 'outing', menu: !!E && E.kind === 'menu', toshop: !!E && E.kind === 'toShop', textEdit: !!E && (E.kind === 'reply' || E.kind === 'diary' || E.kind === 'verbal'), isNew: !!(E && E.isNew), canDelete: !!(E && !E.isNew && E.kind !== 'depart' && E.kind !== 'who' && E.kind !== 'reply' && E.kind !== 'diary' && E.kind !== 'verbal'), saveLabel: '保存する' };
+    var ed = { open: !!E, showSave: !(E && E.kind === 'who'), whoSheet: !!E && E.kind === 'who', duty: !!E && E.kind === 'duty', depart: !!E && E.kind === 'depart', shop: !!E && E.kind === 'shop', topic: !!E && E.kind === 'topic', decide: !!E && E.kind === 'decide', deadline: !!E && E.kind === 'deadline', life: !!E && E.kind === 'life', goal: !!E && E.kind === 'goal', outing: !!E && E.kind === 'outing', menu: !!E && E.kind === 'menu', toshop: !!E && E.kind === 'toShop', textEdit: !!E && (E.kind === 'reply' || E.kind === 'diary' || E.kind === 'verbal'), isNew: !!(E && E.isNew), canDelete: !!(E && !E.isNew && E.kind !== 'depart' && E.kind !== 'who' && E.kind !== 'reply' && E.kind !== 'diary' && E.kind !== 'verbal'), saveLabel: '保存する' };
     if (E) {
-      var HEAD = { who: ['担当を替える・キャンセル', '担当を替える・キャンセル'], depart: ['家を出る時刻', '家を出る時刻'], duty: ['担当を足す', '担当を直す'], shop: ['買い物を直す', '買い物を直す'], topic: ['話題を足す', '話題を直す'], decide: ['相談を足す', '相談を直す'], deadline: ['期限を足す', '期限を直す'], life: ['イベントを足す', 'イベントを直す'], outing: ['お出かけの候補を足す', 'お出かけの候補を直す'], menu: ['献立を入れる', '献立を直す'], toShop: ['材料を買い物リストへ', '材料を買い物リストへ'], verbal: ['口頭で決まったこと', '口頭で決まったこと'], reply: ['コメントを直す', 'コメントを直す'], diary: ['日記を直す', '日記を直す'] };
+      var HEAD = { who: ['担当を替える・キャンセル', '担当を替える・キャンセル'], depart: ['家を出る時刻', '家を出る時刻'], duty: ['担当を足す', '担当を直す'], shop: ['買い物を直す', '買い物を直す'], topic: ['話題を足す', '話題を直す'], decide: ['相談を足す', '相談を直す'], deadline: ['期限を足す', '期限を直す'], life: ['イベントを足す', 'イベントを直す'], goal: ['目標を足す', '目標を直す'], outing: ['お出かけの候補を足す', 'お出かけの候補を直す'], menu: ['献立を入れる', '献立を直す'], toShop: ['材料を買い物リストへ', '材料を買い物リストへ'], verbal: ['口頭で決まったこと', '口頭で決まったこと'], reply: ['コメントを直す', 'コメントを直す'], diary: ['日記を直す', '日記を直す'] };
       ed.heading = HEAD[E.kind][E.isNew ? 0 : 1];
-      var FIELDS = ['task', 'time', 'rel', 'name', 'qty', 'title', 'url', 'note', 'q', 'options', 'due', 'what', 'place', 'date', 'dish', 'ings', 'how', 'servings', 'ym', 'from'];
+      var FIELDS = ['task', 'time', 'rel', 'name', 'qty', 'title', 'url', 'note', 'q', 'options', 'due', 'what', 'place', 'date', 'dish', 'ings', 'how', 'servings', 'ym', 'from', 'next'];
       FIELDS.forEach(function (k) { ed[k] = E[k] || ''; });
       ed.set = {};
       FIELDS.forEach(function (k) { ed.set[k] = function (ev) { self.editSet(k, ev.target.value); }; });
@@ -2732,6 +2732,10 @@
         (function () { var q0 = String(E.q || ''), m = q0.match(/[\n　。]| {1,}/); ed.canSplit = q0.length > 24 && !!m && m.index > 0 && m.index < q0.length - 1 && !String(E.note || '').trim(); ed.splitQ = function () { var q1 = String(self.state.editor.q || ''), m1 = q1.match(/[\n　。]| {1,}/); if (!m1) return; var cut = m1[0] === '。' ? m1.index + 1 : m1.index; self.setState({ editor: Object.assign({}, self.state.editor, { q: q1.slice(0, cut).trim(), note: q1.slice(cut + (m1[0] === '。' ? 0 : m1[0].length)).trim() }) }); }; })();
         ed.resetHint = !E.isNew && ((self.state.data || {}).decisions || []).some(function (x) { return x.id === E.id && (x.a1 || x.a2 || x.state === '決まった'); }); ed.attachOk = self.attachOk(); ed.files = self.attachVM(E.files); ed.canAddFile = (E.files || []).length < self.attachMax() && !E.uploading; ed.attachLabel = '参考の画像・PDF（' + self.attachMax() + 'つまで）'; ed.uploading = !!E.uploading;
         ed.files.forEach(function (ef) { ef.removeLabel = (ef.name || '') + 'を外す'; }); ed.pickFile = function () { self.pickAttach(); };
+      } else if (E.kind === 'goal') {
+        ed.heading = E.gkind + (E.isNew ? 'を足す' : 'を直す'); ed.goalSmall = E.gkind === '小目標';
+        ed.gstateChips = ['進行中', '済', '遅れ'].map(function (v) { var on = (E.gstate || '進行中') === v; return { label: v, pressed: on ? 'true' : 'false', style: pill(on, 'var(--accent)'), pick: function () { self.editSet('gstate', v); } }; });
+        ed.save = function () { self.saveGoal(); }; ed.del = function () { self.deleteGoal(); };
       } else if (E.kind === 'life') {
         var lPrepEd = E.lkind === '準備';
         if (lPrepEd) ed.heading = E.isNew ? '準備を足す' : '準備を直す';
@@ -2887,7 +2891,8 @@
       else if (R0.st === 'err') rs.msg = R0.data ? '読み直せませんでした。前に読んだ物を出しています。' : R0.why === 'head' ? 'シートの1行目に「日付」と「見出し」の列が見つかりませんでした。列の名前を確かめてください。' : '読み込めませんでした。シートの共有と、設定のIDを確かめてください。右上のボタンで読み直せます。';
       else if (!rRaw.length) rs.msg = 'まだありません。夜の調べものが入ると、ここに出ます。';
       rs.hasMsg = !!rs.msg;
-      if (R0 && R0.okAt) { var rAt = new Date(R0.okAt); rs.updatedLabel = (rs.waiting ? '判断待ち ' + rs.waiting + '件・' : '') + (rs.unread ? '未読 ' + rs.unread + '件・' : '') + rAt.getHours() + ':' + ('0' + rAt.getMinutes()).slice(-2) + ' 更新'; }
+      rs.noAsks = !rs.hasAsks; rs.askEmpty = (R0 && R0.data && R0.st !== 'cfg') ? '今はありません。夜の見直しが案を出すと、ここに並びます。' : (rs.msg || '読み込み中…');   /* 読み込み中・失敗を「今はありません」に見せない */
+      if (R0 && R0.okAt) { var rAt = new Date(R0.okAt); rs.updatedLabel = (rs.unread ? '未読 ' + rs.unread + '件・' : '') + rAt.getHours() + ':' + ('0' + rAt.getMinutes()).slice(-2) + ' 更新'; }
       /* テーマの切り替え：シートにあるテーマだけ（頭の数字の順）。数は、過去の分を除いた件数 */
       var rLive = function (x) { return rRecent(x) || rUnread(x); };
       var rThemes = []; rAll.forEach(function (x) { if (x.theme && rThemes.indexOf(x.theme) < 0) rThemes.push(x.theme); });
@@ -2973,6 +2978,41 @@
       if (lKids._ && lKids._.length) life.groups.push({ what: 'そのほかの準備', ym: '', from: '', hasFrom: false, preps: lKids._.map(lPrep), hasPreps: true, prepCount: '', edit: function () {}, addPrep: function () { self.openLife(null, '準備'); }, addLabel: '準備を足す' });
       life.empty = life.groups.length === 0;
       life.more = { show: lFar.length > 0, label: st.lifeAll ? 'もっと先を閉じる ⌃' : 'もっと先（' + lFar.length + '件。18歳まで）⌄', expanded: st.lifeAll ? 'true' : 'false', go: function () { self.setState({ lifeAll: !self.state.lifeAll }); } };
+    }
+    /* 今年の目標（人1だけ。v123）：大目標1つ・小目標・週の振り返り（日曜の3つの問い） */
+    var G0 = st.goals, gl = { noBig: false, ok: !!(G0 && G0.data), loading: !G0 || (!G0.data && G0.st !== 'err'), err: !!(G0 && G0.st === 'err' && !G0.data), big: null, hasBig: false, smalls: [], hasSmalls: false, canAddSmall: true,
+      addBig: function () { self.openGoal(null, '大目標'); }, addSmall: function () { self.openGoal(null, '小目標'); }, reload: function () { if (!self._glRun) self.loadGoals(); } };
+    var gWeek = (function () { var d0 = parseYmd(todayStr0); d0.setDate(d0.getDate() - ((d0.getDay() + 6) % 7)); return ymd(d0); })();
+    var gStateStyle = function (v) { return 'flex-shrink: 0; padding: 2px 10px; border-radius: 999px; font-size: var(--t-cap); font-weight: 700; ' + (v === '遅れ' ? 'background: var(--fill); color: var(--danger)' : v === '済' ? 'background: var(--fill); color: var(--label2)' : 'background: var(--fill); color: var(--label)'); };   /* 強調色は使わない（目立たせるのは遅れだけ） */
+    if (gl.ok) {
+      var gItems = G0.data.items || [];
+      var gb = gItems.filter(function (x) { return x.kind === '大目標'; })[0];
+      if (gb) { gl.big = { what: gb.what, edit: function () { self.openGoal(gb); } }; gl.hasBig = true; }
+      gl.smalls = gItems.filter(function (x) { return x.kind !== '大目標'; }).map(function (x, i) {
+        return { no: '小目標' + (i + 1), what: x.what, due: x.due ? '期日：' + x.due : '期日なし', state: x.state || '進行中', stateStyle: gStateStyle(x.state || '進行中'), next: x.next, hasNext: !!x.next, done: x.state === '済', edit: function () { self.openGoal(x); } };
+      });
+      gl.noBig = !gl.hasBig; gl.hasSmalls = gl.smalls.length > 0; gl.canAddSmall = gl.smalls.length < 3;
+      var gChecks = G0.data.checks || [], gThis = gChecks.filter(function (c) { return c.week === gWeek; })[0] || { week: gWeek, fun: 0, push: '', rest: '', note: '' };
+      var gPick = function (v, cur, patch, label) { var on = cur === v; return { label: label || String(v), pressed: on ? 'true' : 'false', go: function () { self.saveCheck(gWeek, patch); },
+        style: 'flex: 1; min-height: 44px; border-radius: var(--r-btn); border: none; font-size: var(--t-sub); font-weight: 700; cursor: pointer; ' + (on ? 'background: var(--accent-bg); color: #FFFFFF' : 'background: var(--fill); color: var(--label)') }; };
+      gl.check = { title: '今週の振り返り（' + Number(gWeek.slice(5, 7)) + '/' + Number(gWeek.slice(8, 10)) + 'の週）',
+        funs: [1, 2, 3, 4, 5].map(function (n) { return gPick(n, gThis.fun, { fun: n }); }),
+        push: ['はい', 'いいえ'].map(function (v) { return gPick(v, gThis.push, { push: v }); }),
+        rest: ['はい', 'いいえ'].map(function (v) { return gPick(v, gThis.rest, { rest: v }); }),
+        done: !!(gThis.fun && gThis.push && gThis.rest) };
+      /* 直近8週の「楽しく働けたか」：点の高さで並べる（数字が主役。色は強調色1つ） */
+      var gPast = gChecks.slice(-8);
+      gl.trend = gPast.map(function (c) { return { label: Number(c.week.slice(5, 7)) + '/' + Number(c.week.slice(8, 10)), fun: c.fun || '–', aria: c.week + 'の週：楽しく働けたか ' + (c.fun || 'なし') + '・追い詰めていない ' + (c.push || 'なし') + '・休めた ' + (c.rest || 'なし'),
+        barStyle: 'width: 100%; border-radius: 4px 4px 0 0; background: ' + (c.week === gWeek ? 'var(--accent)' : 'var(--label3)') + '; height: ' + Math.max(4, (c.fun || 0) * 12) + 'px' }; });
+      gl.hasTrend = gl.trend.length >= 2;
+      gl.homeText = [gl.hasSmalls ? '小目標 済' + gl.smalls.filter(function (x) { return x.done; }).length + '/' + gl.smalls.length : '', rs.waiting ? '判断待ち ' + rs.waiting + '件' : '', (!gl.check.done && [0, 6].indexOf(parseYmd(todayStr0).getDay()) >= 0) ? '今週の振り返りがまだ' : ''   /* 土日だけ促す */].filter(String).join('・') || '今年の目標を見る';
+    }
+    /* ホームの入口（v123）：人1は「じぶん」へ、2人とも「これから」の次の準備へ。1行ずつ */
+    var homeLinks = [];
+    if (D.canGoals) homeLinks.push({ key: 'goals', title: gl.hasBig ? gl.big.what : '今年の目標', text: gl.ok ? gl.homeText : (rs.waiting ? '判断待ち ' + rs.waiting + '件' : '今年の目標を見る'), go: function () { self.jumpSec('goals'); USAGE.add('nav:home_goals'); } });
+    if (life.has) {
+      var lNext = (D.lifeEvents || []).filter(function (x) { return x.kind === '準備' && !x.done && x.ym; }).sort(function (a, b) { return a.ym < b.ym ? -1 : a.ym > b.ym ? 1 : 0; })[0];
+      if (lNext) homeLinks.push({ key: 'life', title: 'これから', text: Number(lNext.ym.slice(5, 7)) + '月：' + lNext.what, go: function () { self.jumpSec('life'); USAGE.add('nav:home_life'); } });
     }
     var newsRaw = D.news || [];
     var goalId = st.goal || 'all';
@@ -3184,6 +3224,10 @@
     /* 健康：boot の旗 canHealth（GASが人1の鍵にだけ付ける）がある時だけ、下のタブ「健康」を足す。画面シートの設定行は使わない（人2の画面には、タブも入口も無い） */
     title.health = '健康';
     if (D.canHealth) secAll.push({ key: 'health', title: '健康', all: true, person: true, order: 99, evening: 99, morning: 99, travel: true, tab: '健康', viewer: meWho });
+    /* じぶん（人1だけ。v123）：今年の目標と、判断待ち（調べものから移した）。妻の画面には何も無い */
+    title.goals = '今年の目標'; title.asks = '判断待ち';
+    if (D.canGoals) secAll.push({ key: 'goals', title: '今年の目標', all: true, person: true, order: 97, evening: 97, morning: 97, travel: true, tab: '健康', viewer: meWho });
+    if (D.canResearch && D.canHealth) secAll.push({ key: 'asks', title: '判断待ち', all: true, person: true, order: 98, evening: 98, morning: 98, travel: true, tab: '健康', viewer: meWho });
     /* 調べもの：boot の旗 canResearch（人1の鍵にだけ付く）がある時だけ、ニュースと同じ下のタブに、ニュースのすぐ上へ足す（人2の画面には、見出しも入口も無い） */
     title.research = '調べもの';
     var rsCfg = null;
@@ -3218,7 +3262,9 @@
     else if (D.canHealth && !st.health && !this._healthRun && !this._healthPre) { this._healthPre = true; setTimeout(function () { if (!self.state.health && !self._healthRun) self.loadHealth(); }, 2500); }   /* 人1だけ：起動して少し後に先に読んでおく（健康タブを開いた時に待たない）。中身は画面の中だけ */   /* ホーム（最初のタブ）は全部のセクションを出し、長い一覧は少しだけ */
     /* 調べもの：そのタブを開いた時（最初と、5分たった後）に読む。人1の端末だけ、起動して少し後に先に読んでおく（下のタブの未読の数字を出すため）。中身は画面の中だけ */
     var rsTab = rsCfg ? tabOf(rsCfg) : '';
-    if (rsCfg && curTab === rsTab && !isHome && !this._rsRun && (!st.research || (st.research.st === 'ok' && Date.now() - st.research.at > 300000) || (st.research.st === 'err' && Date.now() - st.research.at > 60000))) { this._rsRun = true; setTimeout(function () { self.loadResearch(); }, 0); }   /* 失敗の後は、1分たってから画面が動いた時に読み直す（続けては読まない） */
+    if (D.canGoals && curTab === '健康' && !this._glRun && (!st.goals || Date.now() - st.goals.at > 300000)) { this._glRun = true; setTimeout(function () { self.loadGoals(); }, 0); }
+    else if (D.canGoals && !st.goals && !this._glRun && !this._glPre) { this._glPre = true; setTimeout(function () { if (!self.state.goals && !self._glRun) self.loadGoals(); }, 3400); }   /* ホームの入口に状態を出すため、少し後に先に読む */
+    if (rsCfg && (curTab === rsTab || curTab === '健康') && !isHome && !this._rsRun && (!st.research || (st.research.st === 'ok' && Date.now() - st.research.at > 300000) || (st.research.st === 'err' && Date.now() - st.research.at > 60000))) { this._rsRun = true; setTimeout(function () { self.loadResearch(); }, 0); }   /* 失敗の後は、1分たってから画面が動いた時に読み直す（続けては読まない） */
     else if (rsCfg && !st.research && !this._rsRun && !this._rsPre) { this._rsPre = true; setTimeout(function () { if (!self.state.research && !self._rsRun) self.loadResearch(); }, 3200); }
     /* 予定：ホームは2週間ずつ、予定のタブ（とホームで広げた時）は4週間ずつ */
     this.planUnit = isHome && !(st.expanded && st.expanded.plan) ? 14 : 28;
@@ -3255,7 +3301,8 @@
       if (key === 'topics') { var nt = (D.topics || []).length; return nt ? nt + '件' : ''; }
       if (key === 'health') { var ht = st.health && st.health.data && st.health.data.days && st.health.data.days[6]; return ht && ht.steps != null ? '今日 ' + ht.steps.toLocaleString('ja-JP') + '歩' : ''; }
       if (key === 'news') { var nn = (D.news || []).length; return nn ? nn + '本' : ''; }
-      if (key === 'research') return [rs.waiting ? '判断待ち ' + rs.waiting + '件' : '', rs.unread ? '未読のアクション ' + rs.unread + '件' : ''].filter(String).join('・');
+      if (key === 'research') return rs.unread ? '未読のアクション ' + rs.unread + '件' : '';
+      if (key === 'asks') return rs.waiting ? '判断待ち ' + rs.waiting + '件' : '';
       return '';
     };
     /* 落ち着いた見た目（UIデザイナーの見直し）：色は青1色。アイコンは小さな角丸の枠に。料理だけ同じ大きさの写真 */
@@ -3291,12 +3338,12 @@
       var ra = seq0 ? (seq0.indexOf(a[0]) < 0 ? 50 : seq0.indexOf(a[0])) : 0, rb = seq0 ? (seq0.indexOf(b[0]) < 0 ? 50 : seq0.indexOf(b[0])) : 0;
       return (ra - rb) || (a[1] - b[1]);
     }).forEach(function (a, i) { rankOf[a[0]] = i; });
-    var visOf = {}; shown.forEach(function (x) { visOf[x.c.key] = x.vis && !(x.c.key === 'life' && !life.has) && ((isHome && x.c.key !== 'health' && x.c.key !== 'research' && x.c.key !== 'life') || (tabOf(x.c) === curTab && !(isHome && x.c.key === 'research'))); });   /* 健康はホームには出さず、自分のタブだけ */
+    var visOf = {}; shown.forEach(function (x) { visOf[x.c.key] = x.vis && !(x.c.key === 'life' && !life.has) && ((isHome && x.c.key !== 'health' && x.c.key !== 'research' && x.c.key !== 'life' && x.c.key !== 'goals' && x.c.key !== 'asks') || (tabOf(x.c) === curTab && !(isHome && x.c.key === 'research'))); });   /* 健康はホームには出さず、自分のタブだけ */
     SEC_DEF.map(function (d) { return d[0]; }).concat(shown.map(function (x) { return x.c.key; }).filter(function (k) { return !SEC_DEF.some(function (d) { return d[0] === k; }); })).forEach(function (k) {
       if (!(k in visOf)) return;
       var o2 = { key: k, vis: !!visOf[k], wrapStyle: visOf[k] ? 'order: ' + rankOf[k] : 'display: none' };
       SEC_DEF.forEach(function (d) { o2['is_' + d[0]] = d[0] === k; });
-      o2.is_health = k === 'health'; o2.is_research = k === 'research';
+      o2.is_health = k === 'health'; o2.is_research = k === 'research'; o2.is_goals = k === 'goals'; o2.is_asks = k === 'asks';
       sections.push(o2);
     });
     /* ホーム以外のタブは短いので、遅れて出す仕組みを使わずにすぐ出す（並べ替えで見張りが外れても空白にならない） */
@@ -3308,12 +3355,12 @@
     var appBadge = myUnread.length + newReplies.length + myTurnDecide;
     if (!DEMO && appBadge !== this.appBadge) { this.appBadge = appBadge; setTimeout(function () { try { if (appBadge && navigator.setAppBadge) navigator.setAppBadge(appBadge).catch(function () {}); else if (!appBadge && navigator.clearAppBadge) navigator.clearAppBadge().catch(function () {}); } catch (e) {} }, 0); }
     var navTabs = tabNames.map(function (t) {
-      var rsN = t === rsTab ? rs.unread + rs.waiting : 0, turnN = t === twoTab ? myUnread.length + newReplies.length + myTurnDecide : 0;   /* 調べもの：未読のアクションの数（人1だけ） */
+      var rsN = (t === rsTab ? rs.unread : 0) + (t === '健康' && D.canHealth ? rs.waiting : 0), turnN = t === twoTab ? myUnread.length + newReplies.length + myTurnDecide : 0;   /* 調べもの：未読のアクションの数（人1だけ） */
       var badge = turnN + rsN;
       var on = t === curTab;
       return {
         label: TAB_LABEL[t] || t, ic_today: TAB_ID[t] === 'today' || !TAB_ID[t], ic_two: TAB_ID[t] === 'two', ic_food: TAB_ID[t] === 'food', ic_plan: TAB_ID[t] === 'plan', ic_news: TAB_ID[t] === 'news', ic_health: TAB_ID[t] === 'health', current: on ? 'page' : 'false', badge: badge, hasBadge: badge > 0,
-        aria: (TAB_LABEL[t] || t) + (turnN ? '（あなたの番 ' + turnN + '件）' : '') + (t === rsTab && rs.waiting ? '（判断待ち ' + rs.waiting + '件）' : '') + (t === rsTab && rs.unread ? '（未読のアクション ' + rs.unread + '件）' : ''),
+        aria: (TAB_LABEL[t] || t) + (turnN ? '（あなたの番 ' + turnN + '件）' : '') + (t === '健康' && rs.waiting ? '（判断待ち ' + rs.waiting + '件）' : '') + (t === rsTab && rs.unread ? '（未読のアクション ' + rs.unread + '件）' : ''),
         go: function () {
           if (on) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
           USAGE.add('nav:' + (TAB_ID[t] || 'n' + tabNames.indexOf(t)));
@@ -3394,7 +3441,7 @@
       travelText: travel ? '旅行中なので、旅行に関係するところだけ出しています（' + (function (t) { var x = parseYmd(t); return (x.getMonth() + 1) + '/' + x.getDate(); })(ui.tripTo) + 'まで）' : '',
       decisions: decisions, decisionsEmpty: decisions.length === 0, decArchive: decArchive, addDecision: function () { self.openDecision(null); },
       deadlines: deadlines, deadlinesEmpty: deadlines.length === 0, addDeadline: function () { self.openDeadline(null); },
-      life: life,
+      life: life, gl: gl, homeLinksAll: homeLinks,
       outings: outings, outingsPast: outingsPastVM, outingsEmpty: outings.length === 0, addOuting: function () { self.openOuting(null); },
       menuToShop: function () { self.menuToShop({ dish: dayMenu.dish, date: dmDate, ingredients: dayMenu.ingredients }); },
       editMenu: function () { self.openMenu(dmDate, dmReal); }, editMenuLabel: dmReal ? '献立を直す' : '献立を入れる', hasMenu: !!dmReal, hasIngredients: dayMenu.ingredients.length > 0 && dmDate >= todayStrM,   /* 過ぎた日の材料は送らない */
@@ -3739,6 +3786,7 @@
     R.planNav.show = R.planNav.can;
     /* 並びの帯：写真が見出しの時は写真の下に、それ以外は上に */
     R.orderBanner = Object.assign({}, R.orderBanner, { top: !!R.orderBanner.show && !R.hdr.inPhoto, inHero: !!R.orderBanner.show && !!R.hdr.inPhoto });
+    R.homeLinks = isHome ? (R.homeLinksAll || []) : []; R.hasHomeLinks = R.homeLinks.length > 0;   /* ホームの入口（じぶん・これから）はホームだけ */
     R.notesTop = R.notesHere && !R.hdr.inPhoto; R.notesInHero = R.notesHere && !!R.hdr.inPhoto;   /* 申し送りの入口も写真の下へ */
     /* 見出しの「新着」は、いま画面に出ているものだけ数える（今日でない担当や、しぼって隠れた分は数えない） */
     var visSec = {}; sections.forEach(function (x) { if (x.vis) visSec[x.key] = true; });
@@ -4042,6 +4090,56 @@
       self.setState({ health: { st: code === 'not_configured' ? 'cfg' : 'err', at: Date.now(), data: prev.data } });
     }).then(function () { self._healthRun = false; });
   };
+  /* 今年の目標と週の振り返り：goals API（人1の鍵だけ）。結果は画面の中だけに持つ */
+  App.prototype.loadGoals = function () {
+    var self = this;
+    this._glRun = true;
+    var seq = this._glSeq = (this._glSeq || 0) + 1;
+    /* 読み込みの間に書き込みがあった・後から別の読み込みが始まった時は、この結果を捨てる（書き込み後の読み直しにまかせる） */
+    var stale = function () { return seq !== self._glSeq || (self._glPend || 0) > 0 || (self._glW || 0) !== w0; }, w0 = this._glW || 0;
+    api('goals', {}).then(function (r) { if (!stale()) self.setState({ goals: { st: 'ok', at: Date.now(), data: r.goals } }); })
+      .catch(function () { if (stale()) return; var prev = self.state.goals || {}; self.setState({ goals: { st: 'err', at: Date.now(), data: prev.data } }); })
+      .then(function () { if (seq === self._glSeq) self._glRun = false; });
+  };
+  /* 目標の書き込み：数を数え、全部済んでから1回だけ読み直す */
+  App.prototype.goalsSend = function (action, payload) {
+    var self = this;
+    this._glPend = (this._glPend || 0) + 1; this._glW = (this._glW || 0) + 1;
+    var done = function () { self._glPend = Math.max(0, (self._glPend || 1) - 1); if (!self._glPend && !DEMO) self.loadGoals(); };   /* 見本モードは決まった中身を返すので読み直さない */
+    var p = this.send(action, payload, function () {});
+    if (p && p.then) p.then(done, done); else done();
+  };
+  App.prototype.goalsMutate = function (fn) {
+    var g = this.state.goals || {}, d = JSON.parse(JSON.stringify(g.data || { items: [], checks: [] }));
+    fn(d); this.setState({ goals: Object.assign({}, g, { data: d }) });
+  };
+  App.prototype.openGoal = function (x, kind) {
+    var items = (((this.state.goals || {}).data || {}).items) || [];
+    this.setState({ editor: { kind: 'goal', gkind: x ? x.kind : (kind || '小目標'), isNew: !x, id: x ? x.id : uid('gl'), what: x ? x.what : '', due: x ? x.due : '', gstate: x ? x.state : '進行中', next: x ? x.next : '', order: x ? x.order : items.reduce(function (m, y) { return Math.max(m, y.order || 0); }, 0) + 1 } });
+  };
+  App.prototype.saveGoal = function () {
+    var self = this, e = this.state.editor, what = (e.what || '').trim();
+    if (!what) { this.showToast('内容を入力してください', null); return; }
+    var item = { id: e.id, kind: e.gkind, what: what, due: (e.due || '').trim().slice(0, 20), state: e.gstate || '', next: (e.next || '').trim(), order: e.order || 0 };
+    this.goalsMutate(function (d) { var o = d.items.filter(function (x) { return x.id === item.id; })[0]; if (o) Object.assign(o, item); else d.items.push(item); });
+    this.setState({ editor: null });
+    this.goalsSend('saveGoal', { item: item });
+    this.showToast(e.isNew ? '足しました' : '直しました', null);
+  };
+  App.prototype.deleteGoal = function () {
+    var self = this, e = this.state.editor;
+    this.goalsMutate(function (d) { d.items = d.items.filter(function (x) { return x.id !== e.id; }); });
+    this.setState({ editor: null });
+    this.goalsSend('deleteGoal', { id: e.id });
+    this.showToast('消しました', null);
+  };
+  App.prototype.saveCheck = function (week, patch) {
+    var self = this, cur = ((((this.state.goals || {}).data || {}).checks) || []).filter(function (c) { return c.week === week; })[0] || { week: week, fun: 0, push: '', rest: '', note: '' };
+    var item = Object.assign({}, cur, patch);
+    this.goalsMutate(function (d) { d.checks = (d.checks || []).filter(function (c) { return c.week !== week; }).concat([item]).sort(function (a, b) { return a.week < b.week ? -1 : 1; }); });
+    this.goalsSend('saveCheck', { item: item });
+    USAGE.add('act:check');
+  };
   /* 調べもの：research API（人1の鍵だけ）を読む。結果は画面の中だけに持つ（端末には保存しない） */
   App.prototype.loadResearch = function (fresh) {
     var self = this;
@@ -4149,7 +4247,7 @@
         [12, '見本：焼きそば', false, '見本の献立です。', [['焼きそば麺', '3玉'], ['キャベツ', '1/4個']], '見本の作り方。']
       ];
       demoDB = {
-        me: { email: 'demo@example.com', who: /[?&]wife=1/.test(location.search) ? 'まま' : 'とと' }, canHealth: !/[?&]wife=1/.test(location.search) || undefined, canResearch: !/[?&]wife=1/.test(location.search) || undefined, api: 31, today: ymd(t), swapsAhead: [{ date: ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1)), id: 'd1', who: 'まま', orig: 'とと' }],
+        me: { email: 'demo@example.com', who: /[?&]wife=1/.test(location.search) ? 'まま' : 'とと' }, canHealth: !/[?&]wife=1/.test(location.search) || undefined, canResearch: !/[?&]wife=1/.test(location.search) || undefined, canGoals: !/[?&]wife=1/.test(location.search) || undefined, api: 31, today: ymd(t), swapsAhead: [{ date: ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1)), id: 'd1', who: 'まま', orig: 'とと' }],
         duties: [[390, '起こして朝ごはん', 'とと'], [435, '犬の散歩', 'とと'], [480, '保育園の送り', 'まま'], [1020, '保育園のお迎え', 'まま'], [1080, '夕ごはん（ホットクック）', 'とと'], [1140, 'お風呂', 'とと'], [1200, '寝かしつけ', 'まま'], [1230, '保育園の持ち物（着替え2組・タオル・連絡帳）をそろえて玄関に置く', 'まま']].map(function (x, i) { return { id: 'd' + (i + 1), t: x[0], task: x[1], who: x[2], rel: i === 0 ? 90 : (i === 2 ? 0 : null) }; }),
         done: {}, checked: {},
         dutiesAll: [[390, '起こして朝ごはん', 'とと', '毎日', 90], [435, '犬の散歩', 'とと', '毎日'], [480, '保育園の送り', 'まま', '平日', 0], [1020, '保育園のお迎え', 'まま', '平日'], [1080, '夕ごはん（ホットクック）', 'とと', '毎日'], [1140, 'お風呂', 'とと', '毎日'], [1200, '寝かしつけ', 'まま', '毎日'], [1230, '保育園の持ち物（着替え2組・タオル・連絡帳）をそろえて玄関に置く', 'まま', '毎日'], [600, 'ゴミ出し', '家族', '火金']].map(function (x, i) { var o = { id: 'd' + (i + 1), t: x[0], task: x[1], who: x[2], rule: x[3], date: '', rel: x[4] == null ? null : x[4] }; if (o.id === 'd6') { o.priv = true; o.privAny = true; } return o; }),   /* d6 は「Museに出さない」の見本 */
@@ -4225,6 +4323,12 @@
             { id: 'rdemoask2bbb', date: rd(0), kind: '判断', theme: '7 自由時間', title: '見本：広げる——近場の公園を1つ試す', body: '', act: '見本：週末の候補を1つ選ぶ（AI案）', url: '', from: '統括レビュー' },
             { id: 'rdemoask3ccc', date: rd(1), kind: '判断', theme: '2 お金', title: '見本：返事済みの判断', body: '', act: '', url: '', from: '統括レビュー' }
           ], answers: { rdemoask3ccc: { a: '保留', note: '見本：来週もう一度', at: rd(0) + ' 08:10' } } } }); }
+        if (a === 'goals') { if (db.me.who !== 'とと') return res({ ok: false, code: 'not_allowed' });   /* 見本（架空）。人2には返さない */
+          var gw = function (n) { var d0 = new Date(); d0.setDate(d0.getDate() - ((d0.getDay() + 6) % 7) - 7 * n); return ymd(d0); };
+          return res({ ok: true, goals: { items: [{ id: 'gdemo0', kind: '大目標', what: '見本：毎日を気持ちよく過ごす', due: '', state: '進行中', next: '', order: 0 },
+            { id: 'gdemo1', kind: '小目標', what: '見本：本を月に2冊読む', due: '来月中', state: '進行中', next: '見本：読む本を先に決める', order: 1 },
+            { id: 'gdemo2', kind: '小目標', what: '見本：週末に1回体を動かす', due: '3月末', state: '', next: '', order: 2 }],
+            checks: [{ week: gw(3), fun: 3, push: 'はい', rest: 'いいえ', note: '' }, { week: gw(2), fun: 4, push: 'はい', rest: 'はい', note: '' }, { week: gw(1), fun: 2, push: 'いいえ', rest: 'いいえ', note: '見本の一言' }] } }); }
         if (a === 'health') { if (db.me.who !== 'とと') return res({ ok: false, code: 'not_allowed' });   /* 見本（架空の数字）。人2には返さない */
           var hdays = [9120, 7450, 8300, 10010, 5600, 8050, 6240].map(function (n, i) { var hd = new Date(); hd.setDate(hd.getDate() - (6 - i)); return { date: ymd(hd), steps: n, walk: [1, 0, 1, 1, 0, 1, 1][i] === 1 }; });
           /* 長い期間の見本（架空。決まった式で作るので毎回同じ）：400日、曜日で差をつけ、散歩した日は多め */

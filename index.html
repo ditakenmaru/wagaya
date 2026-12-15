@@ -316,6 +316,19 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
       <span aria-hidden="true" style="font-size: var(--t-title); color: var(--label2)">›</span>
     </button>
   </sc-if>
+  <sc-if value="{{hasHomeLinks}}" hint-placeholder-val="{{ false }}">
+    <div style="display: flex; flex-direction: column; gap: 8px; margin: 0 16px 16px">
+      <sc-for list="{{homeLinks}}" as="hl" hint-placeholder-count="2">
+        <button type="button" data-home-link="{{hl.key}}" onClick="{{hl.go}}" style="display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; min-height: 56px; padding: 10px 16px; border-radius: var(--r-card); border: none; background: var(--card); color: var(--label); text-align: left; cursor: pointer">
+          <span style="display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0">
+            <span style="font-size: var(--t-sub); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{hl.title}}</span>
+            <span style="font-size: var(--t-foot); color: var(--label2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{hl.text}}</span>
+          </span>
+          <span aria-hidden="true" style="font-size: var(--t-title); color: var(--label2)">›</span>
+        </button>
+      </sc-for>
+    </div>
+  </sc-if>
   <div id="secs" style="display: flex; flex-direction: column">
   <sc-for list="{{sections}}" as="sec" hint-placeholder-count="8">
   <sc-if value="{{sec.is_photos}}" hint-placeholder-val="{{ true }}"><div data-sec="{{sec.key}}" style="{{sec.wrapStyle}}">
@@ -1185,16 +1198,53 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
   </div></sc-if>
 
-  <sc-if value="{{sec.is_research}}" hint-placeholder-val="{{ false }}"><div data-sec="{{sec.key}}" style="{{sec.wrapStyle}}">
-  <section aria-labelledby="sec-research" style="padding: 16px 0 24px; display: flex; flex-direction: column; gap: 12px">
-    <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 20px">
-      <span style="display: flex; flex-direction: column; gap: 2px"><h2 id="sec-research" style="margin: 0; font-size: var(--t-title); font-weight: 700">{{title.research}}</h2><sc-if value="{{rs.ok}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: var(--label3)">{{rs.updatedLabel}}</span></sc-if></span>
-      <button type="button" onClick="{{rs.reload}}" aria-label="調べものを読み直す" style="width: 44px; height: 44px; border-radius: 50%; border: none; background: var(--fill); color: var(--accent); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"></path></svg></button>
-    </div>
-    <sc-if value="{{rs.hasMsg}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 0 20px; font-size: var(--t-sub); color: var(--label2); line-height: 1.6">{{rs.msg}}</p></sc-if>
-    <sc-if value="{{rs.ok}}" hint-placeholder-val="{{ false }}">
-      <sc-if value="{{rs.hasAsks}}" hint-placeholder-val="{{ false }}">
-        <h3 data-rs-askhead="1" style="margin: 0; padding: 0 20px; font-size: var(--t-sub); font-weight: 700">{{rs.askHead}}</h3>
+  <sc-if value="{{sec.is_goals}}" hint-placeholder-val="{{ false }}"><div data-sec="{{sec.key}}" style="{{sec.wrapStyle}}">
+  <section aria-labelledby="sec-goals" style="padding: 24px 16px 8px; display: flex; flex-direction: column; gap: 8px">
+    <h2 id="sec-goals" style="margin: 0; padding: 0 4px; font-size: var(--t-title); font-weight: 700">{{title.goals}}</h2>
+    <sc-if value="{{gl.loading}}" hint-placeholder-val="{{ false }}"><div style="height: 120px; border-radius: var(--r-card); background: var(--card)"></div></sc-if>
+    <sc-if value="{{gl.err}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{gl.reload}}" class="btn-link" style="align-self: flex-start; min-height: 44px; padding: 0 4px">読み込めませんでした。もう一度読む</button></sc-if>
+    <sc-if value="{{gl.ok}}" hint-placeholder-val="{{ false }}">
+      <sc-if value="{{gl.hasBig}}" hint-placeholder-val="{{ true }}">
+        <button type="button" data-goal-big="1" onClick="{{gl.big.edit}}" style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 16px; border: none; border-radius: var(--r-card); background: var(--card); color: var(--label); text-align: left; cursor: pointer; font: inherit">
+          <span style="font-size: var(--t-cap); font-weight: 700; color: var(--accent)">大目標</span>
+          <span style="font-size: var(--t-body); font-weight: 700; line-height: 1.5; overflow-wrap: anywhere">{{gl.big.what}}</span>
+        </button>
+      </sc-if>
+      <sc-if value="{{gl.noBig}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{gl.addBig}}" class="btn btn-tint" style="min-height: 44px">＋ 大目標を書く</button></sc-if>
+      <div style="background: var(--card); border-radius: var(--r-card); padding: 4px 16px; display: flex; flex-direction: column">
+        <sc-for list="{{gl.smalls}}" as="gs" hint-placeholder-count="3">
+          <button type="button" data-goal-small="1" onClick="{{gs.edit}}" style="display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 12px 0; border: none; border-bottom: 1px solid var(--sep); background: transparent; color: var(--label); text-align: left; cursor: pointer; font: inherit">
+            <span style="display: flex; align-items: center; gap: 8px"><span style="flex: 1; min-width: 0; font-size: var(--t-cap); font-weight: 700; color: var(--label2)">{{gs.no}}・{{gs.due}}</span><span style="{{gs.stateStyle}}">{{gs.state}}</span></span>
+            <span style="font-size: var(--t-sub); font-weight: 600; line-height: 1.5; overflow-wrap: anywhere">{{gs.what}}</span>
+            <sc-if value="{{gs.hasNext}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-foot); color: var(--label2); overflow-wrap: anywhere">次の一手：{{gs.next}}</span></sc-if>
+          </button>
+        </sc-for>
+        <sc-if value="{{gl.canAddSmall}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{gl.addSmall}}" class="btn-link" style="align-self: flex-start; min-height: 44px; padding: 0; border: none; background: transparent; color: var(--accent); font-size: var(--t-sub); font-weight: 600; cursor: pointer">＋ 小目標（3つまで）</button></sc-if>
+      </div>
+      <div data-goal-check="1" style="background: var(--card); border-radius: var(--r-card); padding: 16px; display: flex; flex-direction: column; gap: 10px">
+        <span style="font-size: var(--t-sub); font-weight: 700">{{gl.check.title}}</span>
+        <span style="font-size: var(--t-foot); color: var(--label2)">楽しく働けた（1〜5）</span>
+        <div role="group" aria-label="楽しく働けた" style="display: flex; gap: 6px"><sc-for list="{{gl.check.funs}}" as="c" hint-placeholder-count="5"><button type="button" aria-pressed="{{c.pressed}}" onClick="{{c.go}}" style="{{c.style}}">{{c.label}}</button></sc-for></div>
+        <span style="font-size: var(--t-foot); color: var(--label2)">自分を追い詰めていない</span>
+        <div role="group" aria-label="自分を追い詰めていない" style="display: flex; gap: 6px"><sc-for list="{{gl.check.push}}" as="c" hint-placeholder-count="2"><button type="button" aria-pressed="{{c.pressed}}" onClick="{{c.go}}" style="{{c.style}}">{{c.label}}</button></sc-for></div>
+        <span style="font-size: var(--t-foot); color: var(--label2)">休めた</span>
+        <div role="group" aria-label="休めた" style="display: flex; gap: 6px"><sc-for list="{{gl.check.rest}}" as="c" hint-placeholder-count="2"><button type="button" aria-pressed="{{c.pressed}}" onClick="{{c.go}}" style="{{c.style}}">{{c.label}}</button></sc-for></div>
+        <sc-if value="{{gl.hasTrend}}" hint-placeholder-val="{{ false }}">
+          <div aria-label="直近の週の楽しく働けた" style="display: flex; align-items: flex-end; gap: 8px; height: 96px; padding-top: 8px; border-top: 1px solid var(--sep)">
+            <sc-for list="{{gl.trend}}" as="t" hint-placeholder-count="4">
+              <div role="img" aria-label="{{t.aria}}" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; height: 100%"><span style="font-size: var(--t-cap); font-weight: 700">{{t.fun}}</span><div style="{{t.barStyle}}"></div><span style="font-size: 10px; color: var(--label2)">{{t.label}}</span></div>
+            </sc-for>
+          </div>
+        </sc-if>
+      </div>
+    </sc-if>
+  </section>
+  </div></sc-if>
+
+  <sc-if value="{{sec.is_asks}}" hint-placeholder-val="{{ false }}"><div data-sec="{{sec.key}}" style="{{sec.wrapStyle}}">
+  <section aria-labelledby="sec-asks" style="padding: 24px 0 8px; display: flex; flex-direction: column; gap: 8px">
+    <sc-if value="{{rs.hasAsks}}" hint-placeholder-val="{{ false }}">
+        <h2 id="sec-asks" data-rs-askhead="1" style="margin: 0; padding: 0 20px; font-size: var(--t-title); font-weight: 700">{{rs.askHead}}</h2>
         <div style="padding: 0 16px; display: flex; flex-direction: column; gap: 8px">
           <sc-for list="{{rs.asks}}" as="rk" hint-placeholder-count="2">
             <article data-rs-ask="{{rk.id}}" style="background: var(--card); border-radius: var(--r-card); padding: 16px; display: flex; flex-direction: column; gap: 8px">
@@ -1226,7 +1276,22 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
             </article>
           </sc-for>
         </div>
-      </sc-if>
+    </sc-if>
+    <sc-if value="{{rs.noAsks}}" hint-placeholder-val="{{ true }}">
+      <h2 id="sec-asks" style="margin: 0; padding: 0 20px; font-size: var(--t-title); font-weight: 700">判断待ち</h2>
+      <p style="margin: 0; padding: 0 20px; font-size: var(--t-sub); color: var(--label2)">{{rs.askEmpty}}</p>
+    </sc-if>
+  </section>
+  </div></sc-if>
+
+  <sc-if value="{{sec.is_research}}" hint-placeholder-val="{{ false }}"><div data-sec="{{sec.key}}" style="{{sec.wrapStyle}}">
+  <section aria-labelledby="sec-research" style="padding: 16px 0 24px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 20px">
+      <span style="display: flex; flex-direction: column; gap: 2px"><h2 id="sec-research" style="margin: 0; font-size: var(--t-title); font-weight: 700">{{title.research}}</h2><sc-if value="{{rs.ok}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: var(--label3)">{{rs.updatedLabel}}</span></sc-if></span>
+      <button type="button" onClick="{{rs.reload}}" aria-label="調べものを読み直す" style="width: 44px; height: 44px; border-radius: 50%; border: none; background: var(--fill); color: var(--accent); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"></path></svg></button>
+    </div>
+    <sc-if value="{{rs.hasMsg}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 0 20px; font-size: var(--t-sub); color: var(--label2); line-height: 1.6">{{rs.msg}}</p></sc-if>
+    <sc-if value="{{rs.ok}}" hint-placeholder-val="{{ false }}">
       <sc-if value="{{rs.hasChips}}" hint-placeholder-val="{{ false }}">
         <div class="strip" role="group" aria-label="テーマを選ぶ" style="display: flex; gap: 8px; overflow-x: auto; padding: 0 16px 4px; scrollbar-width: none">
           <sc-for list="{{rs.chips}}" as="rc" hint-placeholder-count="3">
@@ -1774,6 +1839,18 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
       <label for="ed-dnote" class="lbl">メモ</label>
       <input id="ed-dnote" type="text" value="{{ed.note}}" onInput="{{ed.set.note}}" class="field" style="box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 12px">
     </sc-if>
+    <sc-if value="{{ed.goal}}" hint-placeholder-val="{{ false }}">
+      <label for="ed-gwhat" class="lbl">内容</label>
+      <input id="ed-gwhat" type="text" maxlength="200" value="{{ed.what}}" onInput="{{ed.set.what}}" class="field" style="box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 12px">
+      <sc-if value="{{ed.goalSmall}}" hint-placeholder-val="{{ true }}">
+        <label for="ed-gdue" class="lbl">期日</label>
+        <input id="ed-gdue" type="text" maxlength="20" value="{{ed.due}}" onInput="{{ed.set.due}}" placeholder="例：1月中、3月末" class="field" style="box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 12px">
+        <span class="lbl">状態</span>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap"><sc-for list="{{ed.gstateChips}}" as="c" hint-placeholder-count="3"><button type="button" aria-pressed="{{c.pressed}}" onClick="{{c.pick}}" style="{{c.style}}">{{c.label}}</button></sc-for></div>
+        <label for="ed-gnext" class="lbl">次の一手</label>
+        <input id="ed-gnext" type="text" maxlength="200" value="{{ed.next}}" onInput="{{ed.set.next}}" placeholder="例：最初の一歩を書く" class="field" style="box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 12px">
+      </sc-if>
+    </sc-if>
     <sc-if value="{{ed.life}}" hint-placeholder-val="{{ false }}">
       <sc-if value="{{ed.hasLifeParent}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-foot); color: var(--label2)">{{ed.lifeParent}}</span></sc-if>
       <label for="ed-lwhat" class="lbl">内容</label>
@@ -1902,7 +1979,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=122"></script>
-<script src="app.js?v=122"></script>
+<script src="config.js?v=123"></script>
+<script src="app.js?v=123"></script>
 </body>
 </html>

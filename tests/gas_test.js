@@ -59,7 +59,7 @@ function makeEnv(sheets) {
       computeHmacSha256Signature: (v, k) => Array.from(crypto.createHmac('sha256', Buffer.from(k.map(x => x & 255))).update(Buffer.from(v.map(x => x & 255))).digest()).map(x => x > 127 ? x - 256 : x),
       base64EncodeWebSafe: (d) => (typeof d === 'string' ? Buffer.from(d, 'utf8') : Buffer.from(d.map(x => x & 255))).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'), base64Decode: s => Array.from(Buffer.from(s, 'base64')), newBlob: (b, m, n) => ({ bytes: b, mime: m, name: n })
     },
-    UrlFetchApp: { fetch: (u, o) => { if (/gviz\/tq/.test(u)) { env.gviz = { url: u, auth: o && o.headers && o.headers.Authorization }; const isRes = u.indexOf(encodeURIComponent('調べもの')) >= 0, isLife = u.indexOf(encodeURIComponent('ライフイベント')) >= 0; return { getResponseCode: () => env.gvizCode || 200, getContentText: () => (isLife ? env.lifeCsv : isRes ? env.researchCsv : env.healthCsv) || '' }; } if (/alt=media/.test(u)) return { getResponseCode: () => 200, getContent: () => [1, 2, 3] }; if (/[|\s]/.test(u.split('?')[1] || '')) throw new Error('Invalid argument: ' + u); return ({ getResponseCode: () => 200, getContentText: () => JSON.stringify(/commons\.wikimedia/.test(u) ? (env.commons || {}) : /wikipedia/.test(u) ? (env.wikiCalls = (env.wikiCalls || 0) + 1, env.wiki || {}) : /open-meteo/.test(u) ? { current: { temperature_2m: 15.4, weather_code: 2 }, daily: { weather_code: [61], temperature_2m_max: [18.2], temperature_2m_min: [9.6], precipitation_probability_max: [70] } } : env.token) }); },
+    UrlFetchApp: { fetch: (u, o) => { if (/gviz\/tq/.test(u)) { env.gviz = { url: u, auth: o && o.headers && o.headers.Authorization }; const isRes = u.indexOf(encodeURIComponent('調べもの')) >= 0, isLife = u.indexOf(encodeURIComponent('ライフイベント')) >= 0, isGoal = u.indexOf(encodeURIComponent('今年の目標')) >= 0; return { getResponseCode: () => env.gvizCode || 200, getContentText: () => (isGoal ? env.goalCsv : isLife ? env.lifeCsv : isRes ? env.researchCsv : env.healthCsv) || '' }; } if (/alt=media/.test(u)) return { getResponseCode: () => 200, getContent: () => [1, 2, 3] }; if (/[|\s]/.test(u.split('?')[1] || '')) throw new Error('Invalid argument: ' + u); return ({ getResponseCode: () => 200, getContentText: () => JSON.stringify(/commons\.wikimedia/.test(u) ? (env.commons || {}) : /wikipedia/.test(u) ? (env.wikiCalls = (env.wikiCalls || 0) + 1, env.wiki || {}) : /open-meteo/.test(u) ? { current: { temperature_2m: 15.4, weather_code: 2 }, daily: { weather_code: [61], temperature_2m_max: [18.2], temperature_2m_min: [9.6], precipitation_probability_max: [70] } } : env.token) }); },
       fetchAll: (reqs) => { if (!reqs.length || !/push/.test(reqs[0].url)) return []; env.pushReqs = (env.pushReqs || []).concat(reqs); return reqs.map(r => ({ getResponseCode: () => (env.pushCodes || {})[r.url] || 201, getContentText: () => '' })); } },
     ScriptApp: { getProjectTriggers: () => triggers, newTrigger: h => { const mk = { create: () => triggers.push({ getHandlerFunction: () => h }) }; const wk = { atHour: () => mk }; return { timeBased: () => ({ everyHours: () => mk, onWeekDay: () => wk }) }; }, WeekDay: { FRIDAY: 5, SUNDAY: 0 }, getOAuthToken: () => 't' },
     Drive: { Files: {
@@ -476,7 +476,7 @@ env.ss.getSheetByName('ニュース').data.push(['nx', '', 'Web', 'x', '', '危�
 env.onEdit();
 b3 = post(env, { action: 'boot', session: S, today }).data;
 ok(b3.news.find(n => n.title === '危ないリンク').url === '', 'ニュース：https 以外のリンクは空に');
-ok(b3.api === 40 && b3.v, 'boot に api の版と、変わったかを見る版');
+ok(b3.api === 41 && b3.v, 'boot に api の版と、変わったかを見る版');
 // 日本語の長いデータでもキャッシュの1件100KBを超えない
 {
   const big = 'あ'.repeat(200000);
@@ -937,7 +937,7 @@ ok(b3.api === 40 && b3.v, 'boot に api の版と、変わったかを見る版'
   const log = (email, nonce) => { e.token = { iss: 'accounts.google.com', aud: 'cid', email, email_verified: 'true', exp: Date.now() / 1000 + 600, nonce }; return post(e, { action: 'login', idToken: 'x', nonce }).session; };
   const T = log('p1@example.com', 'a1'), M = log('p2@example.com', 'a2');
   const bt = post(e, { action: 'boot', session: T, today }).data;
-  ok(bt.api === 40 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
+  ok(bt.api === 41 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
   ok(!JSON.stringify(bt).includes(e.props.vapidPrivate), '通知: 秘密の鍵はbootに出さない');
   ok(post(e, { action: 'pushSub', session: M, sub: { endpoint: 'https://evil.example.com/x/12345678' } }).code === 'bad_request', '通知: 知らない届け先は断る');
   const epM = 'https://web.push.apple.com/QAbc-123_xyz456', epT = 'https://web.push.apple.com/QTto-999_abc000';
@@ -1249,7 +1249,7 @@ ok(b2.code === 'no_session', 'logout');
   // boot：旗は人1だけ。中身・IDは boot に入らない
   const bt = post(e, { action: 'boot', session: T, today: '2026-12-15' }).data, bm = post(e, { action: 'boot', session: M, today: '2026-12-15' }).data;
   ok(bt.canResearch === true && !('canResearch' in bm) && !/RSID_TEST|ひみつ/.test(JSON.stringify(bm)) && !/RSID_TEST|ひみつ/.test(JSON.stringify(bt)), '調べもの: boot の旗は人1だけ。ID・中身は boot に入らない');
-  ok(bt.api === 40, '調べもの: API の版は 40');
+  ok(bt.api === 41, '調べもの: API の版は 41');
   // 置いた物（90秒）と fresh
   { e.gviz = null; const c1 = R(T, true); ok(c1.ok && c1.research.items[0].title === 'ひみつの見出し' && e.gviz === null, '調べもの: 置いた物を使う時はシートを読まない');
     e.researchCsv = HEAD + '"2026-12-15","調べもの","2 お金","新しい見出し","","","",""\n';
@@ -1347,6 +1347,42 @@ ok(b2.code === 'no_session', 'logout');
   ok(e.created && e.created.some(c => c.r.name === 'Futable_ライフイベント.csv'), 'ライフ: ファイル「Futable_ライフイベント.csv」を作る');
   const lastLife = (e.updated || []).filter(u => /laLIFEANSWER01/.test(u.blob.bytes)).length > 0;
   ok(lastLife, 'ライフ: 変えるたびにCSVを上書きする');
+}
+
+// ---- 今年の目標と週の振り返り（人1だけ。v123） ----
+{
+  const e = makeEnv({ '設定': [['項目', '値', '説明'], ['クライアントID', 'cid', ''], ['人1のメール', 'p1@example.com', ''], ['人2のメール', 'p2@example.com', ''], ['調べものシートのID', 'RSID', '']] });
+  e.goalCsv = '"種類","内容","期日","状態","次の一手"\n"大目標","見本の大目標","","",""\n"小目標","見本の小目標","来月","進行中","見本の一手"\n"メモ","種類が違う行は入れない","","",""\n"大目標","二つ目の大目標は入れない","","",""\n"小目標","見本の小目標","","",""\n';
+  e.setup();
+  const sh = e.ss.getSheetByName('今年の目標');
+  ok(sh && sh.data.length === 3 && e.ss.getSheetByName('週の振り返り'), '目標: setup でシートを作り、調べもののシートのタブから取り込む（2行。大目標は1つまで、同じ行は1つ）');
+  e.goalCsv = '"種類","内容","期日"\n"大目標","二度目","x"\n'; e.setup();
+  ok(sh.data.length === 3, '目標: 2回目の setup では取り込まない');
+  const log = (email, nonce) => { e.token = { iss: 'accounts.google.com', aud: 'cid', email, email_verified: 'true', exp: Date.now() / 1000 + 600, nonce }; return post(e, { action: 'login', idToken: 'x', nonce }).session; };
+  const T = log('p1@example.com', 'g1'), M = log('p2@example.com', 'g2');
+  const boot = (sess) => post(e, { action: 'boot', session: sess, today: '2026-12-15' }).data;
+  ok(boot(T).canGoals === true && !('canGoals' in boot(M)) && !JSON.stringify(boot(M)).includes('見本の大目標'), '目標: boot は人1に旗だけ。人2には旗も中身も出さない（boot の goals は中期の別物）');
+  const NA = JSON.stringify({ ok: false, code: 'not_allowed' });
+  ok(JSON.stringify(post(e, { action: 'goals', session: M })) === NA, '目標: 人2は読めない（not_allowed だけ）');
+  ok(JSON.stringify(post(e, { action: 'saveGoal', session: M, item: { id: 'gx', kind: '小目標', what: 'x' } })) === NA && JSON.stringify(post(e, { action: 'saveCheck', session: M, item: { week: '2026-12-14', fun: 3 } })) === NA, '目標: 人2は書けない');
+  ok(sh.data.length === 3 && e.ss.getSheetByName('週の振り返り').data.length === 1, '目標: 人2の書き込みは何も残さない');
+  let g = post(e, { action: 'goals', session: T });
+  ok(g.ok && g.goals.items.length === 2 && g.goals.items[0].kind === '大目標' && g.goals.items[1].state === '進行中' && g.goals.items[1].next === '見本の一手', '目標: 人1は読める（大目標が先）');
+  ok(post(e, { action: 'saveGoal', session: T, item: { id: 'gnew', kind: '小目標', what: '見本の足した目標', due: '3月末', state: '', order: 3 } }).ok, '目標: 小目標を足せる');
+  ok(post(e, { action: 'saveGoal', session: T, item: { id: 'gnew', kind: '小目標', what: '見本の足した目標', state: '済' } }).ok && post(e, { action: 'goals', session: T }).goals.items.filter(x => x.id === 'gnew').length === 1 && post(e, { action: 'goals', session: T }).goals.items.find(x => x.id === 'gnew').state === '済', '目標: 同じidは上書き（増えない）');
+  ok(post(e, { action: 'saveGoal', session: T, item: { id: 'gbad', kind: '中目標', what: 'x' } }).code === 'bad_request' && post(e, { action: 'saveGoal', session: T, item: { id: 'gbad', kind: '小目標', what: 'x', state: '完了' } }).code === 'bad_request' && post(e, { action: 'saveGoal', session: T, item: { id: 'gbad', kind: '小目標', what: '' } }).code === 'bad_request', '目標: 種類・状態・内容が変なら bad_request');
+  const imp = post(e, { action: 'goals', session: T }).goals.items.find(x => x.what === '見本の小目標');
+  ok(/^gl[0-9a-f]{10}$/.test(imp.id) && post(e, { action: 'saveGoal', session: T, item: { id: imp.id, kind: '小目標', what: imp.what, state: '遅れ' } }).ok, '目標: 取り込んだ目標も直せる（idは英数字）');
+  ok(post(e, { action: 'saveGoal', session: T, item: { id: 'gbig2', kind: '大目標', what: '見本の二つ目' } }).code === 'too_many', '目標: 大目標は1つまで');
+  ok(post(e, { action: 'saveGoal', session: T, item: { id: 'gs3', kind: '小目標', what: '見本3' } }).ok && post(e, { action: 'saveGoal', session: T, item: { id: 'gs4', kind: '小目標', what: '見本4' } }).code === 'too_many', '目標: 小目標は3つまで');
+  post(e, { action: 'deleteGoal', session: T, id: 'gs3' });
+  ok(post(e, { action: 'deleteGoal', session: T, id: 'gnew' }).ok && !post(e, { action: 'goals', session: T }).goals.items.some(x => x.id === 'gnew'), '目標: 消せる');
+  ok(post(e, { action: 'saveCheck', session: T, item: { week: '2026-12-14', fun: 4, push: 'はい', rest: 'いいえ', note: '=見本' } }).ok, '振り返り: 書ける');
+  ok(post(e, { action: 'saveCheck', session: T, item: { week: '2026-12-14', fun: 5, push: 'はい', rest: 'はい' } }).ok && e.ss.getSheetByName('週の振り返り').data.length === 2, '振り返り: 同じ週は上書き');
+  g = post(e, { action: 'goals', session: T });
+  ok(g.goals.checks.length === 1 && g.goals.checks[0].fun === 5 && g.goals.checks[0].rest === 'はい', '振り返り: 読める');
+  ok(post(e, { action: 'saveCheck', session: T, item: { week: '12/14', fun: 3 } }).code === 'bad_request' && post(e, { action: 'saveCheck', session: T, item: { week: '2026-12-13', fun: 3 } }).code === 'bad_request' && post(e, { action: 'saveCheck', session: T, item: { week: '2026-12-14', fun: 6 } }).code === 'bad_request' && post(e, { action: 'saveCheck', session: T, item: { week: '2026-12-14', fun: 3, push: 'たぶん' } }).code === 'bad_request', '振り返り: 週（月曜でない）・数・答えが変なら bad_request');
+  ok(post(e, { action: 'goals', session: 'deadbeef' }).code === 'no_session', '目標: 鍵なしは no_session');
 }
 console.log(fails ? fails + ' NG' : 'ALL OK');
 process.exit(fails ? 1 : 0);
