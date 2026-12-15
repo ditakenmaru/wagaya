@@ -512,7 +512,7 @@
     LS.del('session'); LS.del('boot'); LS.del('seen'); LS.del('seenPending'); LS.del('usage'); LS.del('usagePending'); LS.del('orderPlain');
     try { if (window.caches) caches.delete('wagaya-photos'); } catch (e) {}
     this.photoKey = null;
-    self.setState({ needLogin: true, accountOpen: false, data: null, loading: true, photos: [] });
+    self.setState({ needLogin: true, accountOpen: false, data: null, loading: true, photos: [], health: null });
   };
 
   /* データの読み込み（キャッシュをすぐ出して、裏で新しくする） */
@@ -873,7 +873,7 @@
   /* 下のタブ（画面を切り替える）。どのセクションをどのタブに出すかは「画面」シートの「下のタブ」で変えられる */
   var TAB_ORDER = ['今日', 'ふたりで', 'ごはん', '予定', 'ニュース'];
   var TAB_LABEL = { '今日': 'ホーム', 'ふたりで': '相談・連絡' };   /* 最初のタブはホーム（全部を少しずつ）。「ふたりで」は中身（相談・申し送り・期限）が分かる名前で出す。シート上の名前はそのまま */
-  var TAB_ID = { '今日': 'today', 'ふたりで': 'two', 'ごはん': 'food', '予定': 'plan', 'ニュース': 'news' };
+  var TAB_ID = { '今日': 'today', 'ふたりで': 'two', 'ごはん': 'food', '予定': 'plan', 'ニュース': 'news', '健康': 'health' };
   /* ホーム以外のタブでは、そのタブの主役から決まった順で並べる（時刻の並びはホームだけ） */
   var TAB_SEQ = { two: ['decide', 'deadline'], food: ['week', 'shop'], plan: ['plan', 'weekend', 'topics'], news: ['news'] };
   var DEF_TAB = { photos: '今日', hero: '今日', flow: '今日', diary: '今日', decide: 'ふたりで', deadline: 'ふたりで', week: 'ごはん', shop: 'ごはん', topics: '予定', weekend: '予定', plan: '予定', news: 'ニュース' };
@@ -2756,6 +2756,37 @@
       };
     });
 
+    /* 健康（見るだけ）：直近7日の歩数と、犬の散歩。中身は health API（人1の鍵だけ）から、タブを開いた時に読む */
+    var H0 = st.health, hl = { ok: false, hasMsg: false, msg: '', cards: [], rows: [], note: '', reload: function () { self.loadHealth(); } };
+    if (D.canHealth) {
+      var HD = H0 && H0.data;
+      hl.msg = !H0 ? '読み込み中…' : H0.st === 'cfg' ? 'まだ歩数のシートにつながっていません。' : H0.st === 'err' ? '読み込めませんでした。右上の「更新」でもう一度。' : '';
+      hl.hasMsg = !!hl.msg;
+      if (HD && HD.days && H0.st !== 'cfg') {
+        var okW = HD.walks >= HD.walkGoal;
+        hl.ok = true;
+        var card = function (label, big, sub, hit) { return { label: label, big: big, sub: sub, hit: hit, style: 'display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-card)', bigStyle: 'font-size: var(--t-title); font-weight: 700; color: ' + (hit ? 'var(--accent)' : 'var(--label)') }; };
+        hl.cards = [
+          card('8,000歩に届いた日', HD.stepDays + ' / 7日', '厚労省ガイド2023の歩行の目安', HD.stepDays >= 7),
+          card('犬の散歩', HD.walks + ' / ' + HD.walkGoal + '回', '直近7日（あなたがチェックした日）', okW)
+        ];
+        var wd = ['日', '月', '火', '水', '木', '金', '土'];
+        hl.rows = HD.days.map(function (x, i) {
+          var d = parseYmd(x.date), last = i === HD.days.length - 1, hit = x.steps != null && x.steps >= HD.stepGoal;
+          var pct = x.steps == null ? 0 : Math.min(100, Math.round(x.steps / HD.stepGoal * 100));
+          return {
+            label: last ? '今日' : i === HD.days.length - 2 ? '昨日' : (d.getMonth() + 1) + '/' + d.getDate() + '（' + wd[d.getDay()] + '）',
+            steps: x.steps == null ? (last ? '夜に入ります' : '—') : x.steps.toLocaleString('ja-JP') + '歩',
+            walk: x.walk ? '散歩 ✓' : '', walkAria: x.walk ? '散歩した' : '散歩の記録なし',
+            aria: (last ? '今日' : x.date) + '、' + (x.steps == null ? '歩数なし' : x.steps + '歩' + (hit ? '、8000歩に届いた' : '')) + '、' + (x.walk ? '散歩した' : '散歩の記録なし'),
+            barStyle: 'display: block; height: 100%; width: ' + pct + '%; border-radius: 4px; background: ' + (hit ? 'var(--accent)' : 'rgba(118,118,128,.45)')
+          };
+        });
+        var um = String(HD.updated || '').match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})/);
+        hl.note = '歩数は寝る前に送った値です。' + (um ? '最後の更新：' + Number(um[2]) + '/' + Number(um[3]) + ' ' + um[4] + ':' + um[5] : '');
+      }
+    }
+
     /* ピックアップニュース */
     var goals = [{ id: 'all', label: 'すべて' }].concat(D.goals || []);
     var newsRaw = D.news || [];
@@ -2965,6 +2996,9 @@
     SEC_DEF.forEach(function (x) { title[x[0]] = (secByKey[x[0]] && secByKey[x[0]].title) || x[1]; });
     if (wkOff && /今週/.test(title.week)) title.week = title.week.replace('今週', 'その先');   /* 「その先」を見ている時は見出しも変える */
     var secAll = secCfg.concat(SEC_DEF.filter(function (x) { return !secByKey[x[0]]; }).map(function (x, k) { return { key: x[0], title: x[1], all: true, person: true, order: 50 + k, evening: 50 + k, travel: true }; }));
+    /* 健康：boot の旗 canHealth（GASが人1の鍵にだけ付ける）がある時だけ、下のタブ「健康」を足す。画面シートの設定行は使わない（人2の画面には、タブも入口も無い） */
+    title.health = '健康';
+    if (D.canHealth) secAll.push({ key: 'health', title: '健康', all: true, person: true, order: 99, evening: 99, morning: 99, travel: true, tab: '健康', viewer: meWho });
     /* 夜（設定の時刻から）は「夜の順番」、旅行中は話題を一番上に */
     var ordOf = function (c) {
       if (c.key === 'photos') return -2;   /* 写真は見出しなので、いつも一番上 */
@@ -2987,6 +3021,8 @@
     secAll.forEach(function (c) { var t = tabOf(c); if (tabHas[t] && tabNames.indexOf(t) < 0) tabNames.push(t); });
     var curTab = tabNames.indexOf(st.nav) >= 0 ? st.nav : tabNames[0];
     var isHome = curTab === tabNames[0];   /* ホーム（最初のタブ）は全部のセクションを出し、長い一覧は少しだけ */
+    /* 健康のタブを開いている時だけ health を読む（最初と、5分たった後。失敗した時は「更新」ボタンで） */
+    if (D.canHealth && curTab === '健康' && !this._healthRun && (!st.health || (st.health.st === 'ok' && Date.now() - st.health.at > 300000))) { this._healthRun = true; setTimeout(function () { self.loadHealth(); }, 0); }   /* ホーム（最初のタブ）は全部のセクションを出し、長い一覧は少しだけ */
     /* 予定：ホームは2週間ずつ、予定のタブ（とホームで広げた時）は4週間ずつ */
     this.planUnit = isHome && !(st.expanded && st.expanded.plan) ? 14 : 28;
     var PL = planBuild(this.planUnit);
@@ -3000,7 +3036,7 @@
       decide: 'M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.4M12 16.8v.2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', deadline: 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
       week: 'M4 11h16a8 8 0 0 1-16 0zM9 7c0-1 1-1.5 1-2.5M14 7c0-1 1-1.5 1-2.5', shop: 'M3 4h2l2.5 11h10L20 7H6.5M9 20h.01M17 20h.01',
       plan: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', weekend: 'M12 4v2M12 18v2M4 12h2M18 12h2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
-      topics: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1', news: 'M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 13h7M7 16h4'
+      topics: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1', news: 'M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 13h7M7 16h4', health: 'M3 12h4l2-5 4 10 2-5h6'
     };
     /* タイルの上の絵：料理は今日の献立の写真、ほかはセクションごとの色のアイコン画像（アプリのアイコン風） */
     var NAV_GRAD = { flow: '#34C759,#30B0C7', diary: '#FF9F0A,#FF6B3D', notes: '#5E5CE6,#BF5AF2', decide: '#FF375F,#FF9F0A', deadline: '#FF3B30,#FF7A6E',
@@ -3020,6 +3056,7 @@
       if (key === 'shop') { var nb = 0; ((D.shop && D.shop.groups) || []).forEach(function (g) { g.items.forEach(function (it) { if (!chk0[it[0]]) nb++; }); }); return nb ? 'まだ買っていない ' + nb + '品' : 'ぜんぶ買った'; }
       if (key === 'plan') { var tp = (D.plans || []).filter(function (p) { return p.date === todayYmd; }).length; return tp ? '今日 ' + tp + '件' : '今日の予定なし'; }
       if (key === 'topics') { var nt = (D.topics || []).length; return nt ? nt + '件' : ''; }
+      if (key === 'health') { var ht = st.health && st.health.data && st.health.data.days && st.health.data.days[6]; return ht && ht.steps != null ? '今日 ' + ht.steps.toLocaleString('ja-JP') + '歩' : ''; }
       if (key === 'news') { var nn = (D.news || []).length; return nn ? nn + '本' : ''; }
       return '';
     };
@@ -3056,11 +3093,12 @@
       var ra = seq0 ? (seq0.indexOf(a[0]) < 0 ? 50 : seq0.indexOf(a[0])) : 0, rb = seq0 ? (seq0.indexOf(b[0]) < 0 ? 50 : seq0.indexOf(b[0])) : 0;
       return (ra - rb) || (a[1] - b[1]);
     }).forEach(function (a, i) { rankOf[a[0]] = i; });
-    var visOf = {}; shown.forEach(function (x) { visOf[x.c.key] = x.vis && (isHome || tabOf(x.c) === curTab); });
+    var visOf = {}; shown.forEach(function (x) { visOf[x.c.key] = x.vis && ((isHome && x.c.key !== 'health') || tabOf(x.c) === curTab); });   /* 健康はホームには出さず、自分のタブだけ */
     SEC_DEF.map(function (d) { return d[0]; }).concat(shown.map(function (x) { return x.c.key; }).filter(function (k) { return !SEC_DEF.some(function (d) { return d[0] === k; }); })).forEach(function (k) {
       if (!(k in visOf)) return;
       var o2 = { key: k, vis: !!visOf[k], wrapStyle: visOf[k] ? 'order: ' + rankOf[k] : 'display: none' };
       SEC_DEF.forEach(function (d) { o2['is_' + d[0]] = d[0] === k; });
+      o2.is_health = k === 'health';
       sections.push(o2);
     });
     /* ホーム以外のタブは短いので、遅れて出す仕組みを使わずにすぐ出す（並べ替えで見張りが外れても空白にならない） */
@@ -3075,7 +3113,7 @@
       var badge = t === twoTab ? myUnread.length + newReplies.length + myTurnDecide : 0;
       var on = t === curTab;
       return {
-        label: TAB_LABEL[t] || t, ic_today: TAB_ID[t] === 'today' || !TAB_ID[t], ic_two: TAB_ID[t] === 'two', ic_food: TAB_ID[t] === 'food', ic_plan: TAB_ID[t] === 'plan', ic_news: TAB_ID[t] === 'news', current: on ? 'page' : 'false', badge: badge, hasBadge: badge > 0,
+        label: TAB_LABEL[t] || t, ic_today: TAB_ID[t] === 'today' || !TAB_ID[t], ic_two: TAB_ID[t] === 'two', ic_food: TAB_ID[t] === 'food', ic_plan: TAB_ID[t] === 'plan', ic_news: TAB_ID[t] === 'news', ic_health: TAB_ID[t] === 'health', current: on ? 'page' : 'false', badge: badge, hasBadge: badge > 0,
         aria: (TAB_LABEL[t] || t) + (badge ? '（あなたの番 ' + badge + '件）' : ''),
         go: function () {
           if (on) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
@@ -3235,7 +3273,7 @@
       openMuseAny: function () { self.openMuse('any'); }, openMuseMenu: function () { self.openMuse('menu'); },
       museBackdropStyle: backdrop(st.museOpen), museSheetStyle: sheetStyle(st.museOpen, 'max-height: 90vh; overflow-y: auto; '),
       appVersion: 'v' + APP_VERSION,
-      lazy: lazy, goalChips: goalChips, news: news, newsPast: newsPast, newsCount: news.length, newsEmpty: news.length === 0,
+      lazy: lazy, hl: hl, goalChips: goalChips, news: news, newsPast: newsPast, newsCount: news.length, newsEmpty: news.length === 0,
       goalOn: goalId !== 'all', goalNext: curGoal.next || '', goalDue: curGoal.due || '',
       goalCardStyle: 'margin: 0 16px; padding: 12px 16px; border-radius: var(--r-card); background: var(--done-soft); display: flex; flex-direction: column; gap: 4px; animation: rise .35s cubic-bezier(.2,.8,.2,1) both',
       planWeeks: planWeeks, planNoLimit: PL.pg > 0,   /* 先のページでは、ホームでも一覧をしぼらない（「すべて見る」は今日のページの話なので） */
@@ -3552,6 +3590,17 @@
       self.showToast('その先の予定を読み込めませんでした。少しして、もう一度押してください', null);
     });
   };
+  /* 健康：health API（人1の鍵だけ）を読む。結果は画面の中だけに持つ（端末には保存しない） */
+  App.prototype.loadHealth = function (auto) {
+    var self = this;
+    this._healthRun = true;
+    api('health', { today: ymd(new Date()) }).then(function (r) {
+      self.setState({ health: { st: 'ok', at: Date.now(), data: r.health } });
+    }).catch(function (err) {
+      var code = err && err.code, prev = self.state.health || {};
+      self.setState({ health: { st: code === 'not_configured' ? 'cfg' : 'err', at: Date.now(), data: prev.data } });
+    }).then(function () { self._healthRun = false; });
+  };
   /* タブを移ったら、予定のカレンダーは今日のページに戻す（どの入口からタブが変わっても効くように、ここで見る） */
   App.prototype.setState = function (u) {
     var before = this.state.nav;
@@ -3638,7 +3687,7 @@
         [12, '見本：焼きそば', false, '見本の献立です。', [['焼きそば麺', '3玉'], ['キャベツ', '1/4個']], '見本の作り方。']
       ];
       demoDB = {
-        me: { email: 'demo@example.com', who: 'とと' }, api: 31, today: ymd(t), swapsAhead: [{ date: ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1)), id: 'd1', who: 'まま', orig: 'とと' }],
+        me: { email: 'demo@example.com', who: /[?&]wife=1/.test(location.search) ? 'まま' : 'とと' }, canHealth: !/[?&]wife=1/.test(location.search) || undefined, api: 31, today: ymd(t), swapsAhead: [{ date: ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1)), id: 'd1', who: 'まま', orig: 'とと' }],
         duties: [[390, '起こして朝ごはん', 'とと'], [435, '犬の散歩', 'とと'], [480, '保育園の送り', 'まま'], [1020, '保育園のお迎え', 'まま'], [1080, '夕ごはん（ホットクック）', 'とと'], [1140, 'お風呂', 'とと'], [1200, '寝かしつけ', 'まま'], [1230, '保育園の持ち物（着替え2組・タオル・連絡帳）をそろえて玄関に置く', 'まま']].map(function (x, i) { return { id: 'd' + (i + 1), t: x[0], task: x[1], who: x[2], rel: i === 0 ? 90 : (i === 2 ? 0 : null) }; }),
         done: {}, checked: {},
         dutiesAll: [[390, '起こして朝ごはん', 'とと', '毎日', 90], [435, '犬の散歩', 'とと', '毎日'], [480, '保育園の送り', 'まま', '平日', 0], [1020, '保育園のお迎え', 'まま', '平日'], [1080, '夕ごはん（ホットクック）', 'とと', '毎日'], [1140, 'お風呂', 'とと', '毎日'], [1200, '寝かしつけ', 'まま', '毎日'], [1230, '保育園の持ち物（着替え2組・タオル・連絡帳）をそろえて玄関に置く', 'まま', '毎日'], [600, 'ゴミ出し', '家族', '火金']].map(function (x, i) { var o = { id: 'd' + (i + 1), t: x[0], task: x[1], who: x[2], rule: x[3], date: '', rel: x[4] == null ? null : x[4] }; if (o.id === 'd6') { o.priv = true; o.privAny = true; } return o; }),   /* d6 は「Museに出さない」の見本 */
@@ -3695,6 +3744,9 @@
         if (a === 'boot') return res({ ok: true, data: JSON.parse(JSON.stringify(db)) });
         if (a === 'plansMore') { var f0 = parseYmd(p.from), xd = function (i) { return ymd(new Date(f0.getFullYear(), f0.getMonth(), f0.getDate() + i)); };
           return res({ ok: true, from: p.from, to: xd(27), last: false, plans: [{ date: xd(2), time: '10:00', what: '見本：その先の予定', who: 'まま' }, { date: xd(5), time: '', what: '見本：帰省', who: '家族', key: 'home' + p.from, from: xd(5), to: xd(7) }, { date: xd(6), time: '', what: '見本：帰省', who: '家族', key: 'home' + p.from, from: xd(5), to: xd(7) }, { date: xd(7), time: '', what: '見本：帰省', who: '家族', key: 'home' + p.from, from: xd(5), to: xd(7) }] }); }
+        if (a === 'health') { if (db.me.who !== 'とと') return res({ ok: false, code: 'not_allowed' });   /* 見本（架空の数字）。人2には返さない */
+          var hdays = [9120, 7450, 8300, 10010, 5600, 8050, null].map(function (n, i) { var hd = new Date(); hd.setDate(hd.getDate() - (6 - i)); return { date: ymd(hd), steps: n, walk: [1, 0, 1, 1, 0, 1, 1][i] === 1 }; });
+          return res({ ok: true, health: { days: hdays, stepGoal: 8000, walkGoal: 5, stepDays: 4, walks: 5, updated: ymd(new Date()) + ' 22:10' } }); }
         if (a === 'photos') return res({ ok: true, photos: [] });
         if (a === 'photosBatch') return res({ ok: true, photos: {} });
         if (a === 'swapDuty') db.duties.forEach(function (x) { if (x.id !== p.id) return; if (p.take) { if (!x.orig) x.orig = x.who; x.who = 'とと'; if (x.orig === 'とと') x.orig = ''; } else if (x.orig) { x.who = x.orig; x.orig = ''; } });

@@ -59,7 +59,7 @@ function makeEnv(sheets) {
       computeHmacSha256Signature: (v, k) => Array.from(crypto.createHmac('sha256', Buffer.from(k.map(x => x & 255))).update(Buffer.from(v.map(x => x & 255))).digest()).map(x => x > 127 ? x - 256 : x),
       base64EncodeWebSafe: (d) => (typeof d === 'string' ? Buffer.from(d, 'utf8') : Buffer.from(d.map(x => x & 255))).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'), base64Decode: s => Array.from(Buffer.from(s, 'base64')), newBlob: (b, m, n) => ({ bytes: b, mime: m, name: n })
     },
-    UrlFetchApp: { fetch: (u) => { if (/alt=media/.test(u)) return { getResponseCode: () => 200, getContent: () => [1, 2, 3] }; if (/[|\s]/.test(u.split('?')[1] || '')) throw new Error('Invalid argument: ' + u); return ({ getResponseCode: () => 200, getContentText: () => JSON.stringify(/commons\.wikimedia/.test(u) ? (env.commons || {}) : /wikipedia/.test(u) ? (env.wikiCalls = (env.wikiCalls || 0) + 1, env.wiki || {}) : /open-meteo/.test(u) ? { current: { temperature_2m: 15.4, weather_code: 2 }, daily: { weather_code: [61], temperature_2m_max: [18.2], temperature_2m_min: [9.6], precipitation_probability_max: [70] } } : env.token) }); },
+    UrlFetchApp: { fetch: (u, o) => { if (/gviz\/tq/.test(u)) { env.gviz = { url: u, auth: o && o.headers && o.headers.Authorization }; return { getResponseCode: () => env.gvizCode || 200, getContentText: () => env.healthCsv || '' }; } if (/alt=media/.test(u)) return { getResponseCode: () => 200, getContent: () => [1, 2, 3] }; if (/[|\s]/.test(u.split('?')[1] || '')) throw new Error('Invalid argument: ' + u); return ({ getResponseCode: () => 200, getContentText: () => JSON.stringify(/commons\.wikimedia/.test(u) ? (env.commons || {}) : /wikipedia/.test(u) ? (env.wikiCalls = (env.wikiCalls || 0) + 1, env.wiki || {}) : /open-meteo/.test(u) ? { current: { temperature_2m: 15.4, weather_code: 2 }, daily: { weather_code: [61], temperature_2m_max: [18.2], temperature_2m_min: [9.6], precipitation_probability_max: [70] } } : env.token) }); },
       fetchAll: (reqs) => { if (!reqs.length || !/push/.test(reqs[0].url)) return []; env.pushReqs = (env.pushReqs || []).concat(reqs); return reqs.map(r => ({ getResponseCode: () => (env.pushCodes || {})[r.url] || 201, getContentText: () => '' })); } },
     ScriptApp: { getProjectTriggers: () => triggers, newTrigger: h => { const mk = { create: () => triggers.push({ getHandlerFunction: () => h }) }; const wk = { atHour: () => mk }; return { timeBased: () => ({ everyHours: () => mk, onWeekDay: () => wk }) }; }, WeekDay: { FRIDAY: 5, SUNDAY: 0 }, getOAuthToken: () => 't' },
     Drive: { Files: {
@@ -476,7 +476,7 @@ env.ss.getSheetByName('ニュース').data.push(['nx', '', 'Web', 'x', '', '危�
 env.onEdit();
 b3 = post(env, { action: 'boot', session: S, today }).data;
 ok(b3.news.find(n => n.title === '危ないリンク').url === '', 'ニュース：https 以外のリンクは空に');
-ok(b3.api === 33 && b3.v, 'boot に api の版と、変わったかを見る版');
+ok(b3.api === 34 && b3.v, 'boot に api の版と、変わったかを見る版');
 // 日本語の長いデータでもキャッシュの1件100KBを超えない
 {
   const big = 'あ'.repeat(200000);
@@ -937,7 +937,7 @@ ok(b3.api === 33 && b3.v, 'boot に api の版と、変わったかを見る版'
   const log = (email, nonce) => { e.token = { iss: 'accounts.google.com', aud: 'cid', email, email_verified: 'true', exp: Date.now() / 1000 + 600, nonce }; return post(e, { action: 'login', idToken: 'x', nonce }).session; };
   const T = log('p1@example.com', 'a1'), M = log('p2@example.com', 'a2');
   const bt = post(e, { action: 'boot', session: T, today }).data;
-  ok(bt.api === 33 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
+  ok(bt.api === 34 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
   ok(!JSON.stringify(bt).includes(e.props.vapidPrivate), '通知: 秘密の鍵はbootに出さない');
   ok(post(e, { action: 'pushSub', session: M, sub: { endpoint: 'https://evil.example.com/x/12345678' } }).code === 'bad_request', '通知: 知らない届け先は断る');
   const epM = 'https://web.push.apple.com/QAbc-123_xyz456', epT = 'https://web.push.apple.com/QTto-999_abc000';
@@ -1130,6 +1130,60 @@ ok(b2.code === 'no_session', 'logout');
   e.onEdit(); e._tables = {};
   b = post(e, { action: 'boot', session: T, fresh: true }).data;
   ok(b.duties.some(x => x.id === 'dz' && !x.parent), '小項目: 親が見つからない行は普通の担当');
+}
+// 健康（人1だけ）：人1の鍵では返り、人2の鍵・鍵なし・偽の鍵では何も返らない
+{
+  const e = makeEnv({ '設定': [['項目', '値', '説明'], ['クライアントID', 'cid', ''], ['人1のメール', 'p1@example.com', ''], ['人2のメール', 'p2@example.com', '']] });
+  e.setup();
+  const log = (email, nonce) => { e.token = { iss: 'accounts.google.com', aud: 'cid', email, email_verified: 'true', exp: Date.now() / 1000 + 600, nonce }; return post(e, { action: 'login', idToken: 'x', nonce }).session; };
+  const T = log('p1@example.com', 'h1'), M = log('p2@example.com', 'h2');
+  const setSh = e.ss.getSheetByName('設定');
+  const D = (n) => { const t = new Date(2026, 11, 15 - n); return t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2); };
+  e.healthCsv = '"日付","歩数","更新"\n"' + D(0) + '","9200","2026-12-15 22:10"\n"' + D(1) + '","7000","x"\n"' + D(2) + '","8000","x"\n"2026-01-01","99999","old"\n"' + D(3) + '","abc","x"\n';
+  const H = (sess) => post(e, { action: 'health', session: sess, today: '2026-12-15' });
+  // 設定がまだ空
+  ok(H(T).code === 'not_configured', '健康: 設定のIDが空なら not_configured（人1）');
+  ok(JSON.stringify(H(M)) === JSON.stringify({ ok: false, code: 'not_allowed' }), '健康: 設定が空でも、人2には not_allowed だけ（設定の有無を漏らさない）');
+  const row = setSh.data.find(r => r[0] === '健康シートのID'); ok(!!row, '健康: setup で設定の行ができる');
+  row[1] = 'SSID_TEST'; e.onEdit(); e._cfg = null; e._tables = {}; [...e.store.keys()].forEach(k => { if (k.indexOf('cfg_') === 0) e.store.delete(k); });
+  // 散歩のチェック：担当に「犬の散歩」。人1が3日、人2が1日（人2の分は数えない）、散歩ではない担当の日は数えない
+  post(e, { action: 'saveDuty', session: T, duty: { id: 'wk1', task: '犬の散歩', time: '7:15', who: 'とと', rule: '毎日' } });
+  post(e, { action: 'saveDuty', session: T, duty: { id: 'oth', task: 'ゴミ出し', time: '7:00', who: 'とと', rule: '毎日' } });
+  post(e, { action: 'setDone', session: T, date: D(0), taskId: 'wk1', done: true });
+  post(e, { action: 'setDone', session: T, date: D(2), taskId: 'wk1', done: true });
+  post(e, { action: 'setDone', session: T, date: D(4), taskId: 'wk1', done: true });
+  post(e, { action: 'setDone', session: M, date: D(5), taskId: 'wk1', done: true });
+  post(e, { action: 'setDone', session: T, date: D(1), taskId: 'oth', done: true });
+  post(e, { action: 'setDone', session: T, date: D(8), taskId: 'wk1', done: true });   // 7日より前
+  const r = H(T);
+  ok(r.ok && r.health.days.length === 7 && r.health.days[6].date === '2026-12-15' && r.health.days[0].date === '2026-12-09', '健康: 直近7日（古い順、今日が最後）');
+  ok(r.health.days[6].steps === 9200 && r.health.days[5].steps === 7000 && r.health.days[4].steps === 8000, '健康: 歩数が日付ごとに入る');
+  ok(r.health.days[3].steps === null && r.health.days[0].steps === null, '健康: 数字でない行・無い日は null');
+  ok(r.health.stepDays === 2 && r.health.stepGoal === 8000, '健康: 8,000歩以上の日数（8000ちょうども含む）');
+  ok(r.health.walks === 3 && r.health.walkGoal === 5 && r.health.days[6].walk && !r.health.days[5].walk && !r.health.days[1].walk, '健康: 散歩は人1がチェックした日だけ（人2・別の担当・7日より前は数えない）');
+  ok(r.health.updated === '2026-12-15 22:10', '健康: 更新時刻（一番新しい日の値）');
+  ok(e.gviz && /\/d\/SSID_TEST\/gviz/.test(e.gviz.url) && e.gviz.auth === 'Bearer t', '健康: 設定のIDのシートを、アプリの権限で読む');
+  // 妻・鍵なし・偽の鍵
+  e.gviz = null;
+  const rm = H(M), rn = post(e, { action: 'health', today: '2026-12-15' }), rf = post(e, { action: 'health', session: 'deadbeef', today: '2026-12-15' });
+  ok(JSON.stringify(rm) === JSON.stringify({ ok: false, code: 'not_allowed' }), '健康: 人2の鍵では not_allowed だけ（数字もIDも返らない）');
+  ok(rn.code === 'no_session' && rf.code === 'no_session' && !JSON.stringify([rm, rn, rf]).match(/SSID_TEST|9200|health|steps/), '健康: 鍵なし・偽の鍵は no_session。何も返らない');
+  ok(e.gviz === null, '健康: 人2・鍵なしの時は、健康のシートへ取りに行きもしない');
+  // boot：旗は人1だけ。人2のbootに健康の物は何もない
+  const bt = post(e, { action: 'boot', session: T, fresh: true }).data, bm = post(e, { action: 'boot', session: M, fresh: true }).data;
+  ok(bt.canHealth === true && !('canHealth' in bm) && !/SSID_TEST|9200/.test(JSON.stringify(bm)) && !/SSID_TEST|9200/.test(JSON.stringify(bt)), '健康: boot の旗は人1だけ。ID・歩数は boot に入らない');
+  { post(e, { action: 'boot', session: T, today: '2026-12-15' }); const bm2 = post(e, { action: 'boot', session: M, today: '2026-12-15' }).data; ok(!('canHealth' in bm2), '健康: 人1のあとに人2が（まとめを使う通常の）boot しても旗は付かない'); }
+  // 取れない時
+  e.gvizCode = 403; ok(H(T).code === 'unavailable', '健康: 読めない時は unavailable（中身の説明は返さない）'); e.gvizCode = 200;
+  // 見出しが無い・HTML・空は「読めない」。空白だけ・短い行・巨大値は歩数にしない
+  e.healthCsv = '<!DOCTYPE html><html>'; ok(H(T).code === 'unavailable', '健康: HTML が返ったら unavailable');
+  e.healthCsv = '"2026-12-15","100"\n'; ok(H(T).code === 'unavailable', '健康: 見出し「日付」が無ければ unavailable（別のシートに落ちた時）');
+  e.healthCsv = ''; ok(H(T).code === 'unavailable', '健康: 空は unavailable');
+  e.healthCsv = '"日付","歩数"\n"2026-12-15"\n"2026-12-14"," "\n"2026-12-13","999999"\n"2026-12-12","-5"\n"2026-12-11","1,500"\n';
+  { const r3 = H(T).health; ok(r3.days[6].steps === null && r3.days[5].steps === null && r3.days[4].steps === null && r3.days[3].steps === null && r3.days[2].steps === 1500, '健康: 短い行・空白・巨大値・負数は歩数にしない。カンマ付きは読む'); }
+  // 日付の別の書き方（月/日/年）
+  e.healthCsv = '"日付","歩数"\n"12/15/2026","1234","x"\n"2026/12/14","5"\n'; const r2 = H(T);
+  ok(r2.health.days[6].steps === 1234 && r2.health.days[5].steps === 5, '健康: 日付の書き方が違っても読める');
 }
 console.log(fails ? fails + ' NG' : 'ALL OK');
 process.exit(fails ? 1 : 0);

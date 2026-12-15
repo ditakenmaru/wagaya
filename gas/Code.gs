@@ -18,7 +18,7 @@ var TZ = 'Asia/Tokyo';
 var DOWS = ['日', '月', '火', '水', '木', '金', '土'];
 var SESSION_DAYS = 180;
 var SNAP_SECONDS = 600;   // まとめたデータを覚えておく時間（予定・写真の更新の目安）
-var API_VERSION = 33;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
+var API_VERSION = 34;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
 var BACKUP_KEEP = 8;      // バックアップを何週分残すか
 
 /* 各シートの見出し（setupで足りない列を足すのに使う。並べ替えは自由） */
@@ -57,6 +57,7 @@ var SETTING_ROWS = [
   ['人2の呼び名', 'まま', 'アプリでの呼び名（ママ・ままでも通じる）'],
   ['人2のメール', '', 'この人がログインに使うGoogleアカウント'],
   ['人2の色', '#A3355D', '色コード'],
+  ['健康シートのID', '', '「健康」タブ（人1だけ）が歩数を読む、別のスプレッドシートのID。空なら健康タブは「まだつながっていません」と出す。ここ以外（コード・公開の場所）には書かない'],
   ['人1の別名', '', 'カレンダーの予定名の頭（例「XX: 病院」）や誰の欄で、この人として扱う別の書き方。読点・カンマ区切りで複数'],
   ['人2の別名', '', '人2の別の書き方（人1の別名と同じ）'],
   ['家族の色', '#2C6B52', '「家族」の担当・予定の色'],
@@ -114,6 +115,7 @@ function doPost(e) {
     if (!me) return out({ ok: false, code: 'no_session' });
     switch (action) {
       case 'boot': return out({ ok: true, data: bootFor(req, me) });
+      case 'health': return out(healthFor(req, me));   // 健康タブ（人1だけ）。人1以外には何も返さない
       case 'plansMore': return out(plansMore(req));   // 予定の「その先の4週間」。読むだけ
       case 'ver': return out({ ok: true, v: ver() });   // 変わったかだけ確かめる（軽い）。変わっていたら画面が boot で読み直す
       case 'photos': return out({ ok: true, photos: photoList() });
@@ -322,6 +324,7 @@ function bootFor(req, me) {
   var data = req.fresh ? null : snapGet(today, v);
   if (!data) { data = buildBoot(today); snapPut(today, data, v); }
   data.me = me; data.api = API_VERSION; data.v = v;
+  if (healthOwner(me)) data.canHealth = true;   /* 旗だけ（中身は健康のAPIが、人1の鍵にだけ返す）。人2のbootには何も入れない */
   data.push = pushInfo(me);   /* 通知の鍵（公開の方）と、この人の登録数。開いたら、止めていた分は届けない */
   return data;
 }
@@ -1700,6 +1703,75 @@ function museHistory(req, me, owner) {
     return { ok: true };
   }); } catch (e) {}
   return out;
+}
+
+/* ================= 健康（人1だけ） =================
+   歩数は、家族用とは別のスプレッドシート（設定「健康シートのID」）の「歩数」シートにある（A=日付 B=歩数 C=更新時刻。1日1行）。
+   読むのは health の時だけ。人1のログインでなければ何も返さない（bootには旗だけ）。ID・歩数・URLはこのリポジトリに置かない */
+var HEALTH_STEP_GOAL = 8000;   /* 厚労省「健康づくりのための身体活動・運動ガイド2023」の歩行 約8,000歩/日 */
+var HEALTH_WALK_GOAL = 5;      /* 直近7日で、犬の散歩を5回 */
+function healthOwner(me) { return !!me && me.who === people().list[0].name; }
+
+function csvRows(t) {
+  var rows = [], row = [], f = '', q = false;
+  for (var i = 0; i < t.length; i++) {
+    var c = t.charAt(i);
+    if (q) { if (c === '"') { if (t.charAt(i + 1) === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n') { row.push(f); rows.push(row); row = []; f = ''; }
+    else if (c !== '\r') f += c;
+  }
+  if (f !== '' || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+
+function healthDate(v) {
+  var m = String(v || '').match(/(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/);
+  if (m) return m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
+  m = String(v || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);   /* 月/日/年 */
+  return m ? m[3] + '-' + ('0' + m[1]).slice(-2) + '-' + ('0' + m[2]).slice(-2) : '';
+}
+
+/* 別のスプレッドシートの「歩数」シートを読む（Googleのgviz。ドライブの読み取り権限でCSVが返る）。失敗したら null */
+function healthSteps(id) {
+  var res = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + encodeURIComponent(id) + '/gviz/tq?tqx=out:csv&headers=0&sheet=' + encodeURIComponent('歩数'),
+    { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) return null;
+  var body = res.getContentText(), rows = csvRows(body);
+  if (/^\s*</.test(body) || !rows.length || String(rows[0][0] || '').trim() !== '日付') return null;   /* ログイン画面・別のシートに落ちた時は「読めない」（見出し「日付」で確かめる） */
+  var map = {};
+  rows.forEach(function (r) {
+    var d = healthDate(r[0]), raw = String(r[1] == null ? '' : r[1]).replace(/[,\s]/g, ''), n = Number(raw);
+    if (d && raw !== '' && /^\d+(\.\d+)?$/.test(raw) && n <= 200000) map[d] = { n: Math.round(n), at: String(r[2] || '') };
+  });
+  return map;
+}
+
+function healthFor(req, me) {
+  if (!healthOwner(me)) return { ok: false, code: 'not_allowed' };   /* 人2・鍵なしには、設定の有無も含めて何も返さない */
+  var id = text(settings()['健康シートのID']);
+  if (!id) return { ok: false, code: 'not_configured' };
+  var today = /^\d{4}-\d{2}-\d{2}$/.test(req.today || '') ? req.today : ymd(new Date());
+  var t = parseYmd(today), dates = [];
+  for (var i = 6; i >= 0; i--) dates.push(ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate() - i)));
+  var steps;
+  try { steps = healthSteps(id); } catch (e) { steps = null; }
+  if (!steps) return { ok: false, code: 'unavailable' };
+  /* 犬の散歩：「担当」の中で名前に「散歩」を含むやることを、自分（人1）がチェックした日 */
+  var walkIds = {};
+  rowsOf('担当').forEach(function (r) { if (text(r['やること']).indexOf('散歩') >= 0) walkIds[idOf(r, DUTY_KEYS)] = true; });
+  var walked = {};
+  rowsOf('チェック').forEach(function (r) {
+    var d = normDate(r['日付']);
+    if (r['種類'] === '担当' && truthy(r['済']) && walkIds[String(r['対象ID'])] && r['誰'] === me.who && d) walked[d] = true;
+  });
+  var days = dates.map(function (d) { return { date: d, steps: steps[d] ? steps[d].n : null, walk: !!walked[d] }; });
+  var latest = ''; dates.forEach(function (d) { if (steps[d] && steps[d].at) latest = steps[d].at; });
+  return { ok: true, health: {
+    days: days, stepGoal: HEALTH_STEP_GOAL, walkGoal: HEALTH_WALK_GOAL,
+    stepDays: days.filter(function (x) { return x.steps != null && x.steps >= HEALTH_STEP_GOAL; }).length,
+    walks: days.filter(function (x) { return x.walk; }).length, updated: latest } };
 }
 
 /* 今の一覧（Museが重ならないように足したり、相談に使ったりする）。日記・写真・申し送りの他人宛ては出さない */
