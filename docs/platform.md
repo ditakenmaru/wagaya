@@ -38,4 +38,4 @@ CLAUDE.md から移した仕様（中身は同じ）。この機能を直す時�
 
 ## 健康（人1だけ。API 34）
 `health` アクションと設定「健康シートのID」。仕様と手順は `docs/health.md`。
-`research` アクション（API 38）と設定「調べものシートのID」。仕様と手順は `docs/research.md`。
+`research` アクション（API 38）と設定「調べものシートのID」。判断待ちへの返事は `answerResearch`（API 39）・シート「判断の返事」・設定「判断の返事の共有先」。仕様と手順は `docs/research.md`。
