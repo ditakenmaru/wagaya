@@ -871,12 +871,13 @@
   };
 
   /* 下のタブ（画面を切り替える）。どのセクションをどのタブに出すかは「画面」シートの「下のタブ」で変えられる */
-  var TAB_ORDER = ['今日', 'ふたりで', 'ごはん', '予定', 'ニュース'];
+  var TAB_ORDER = ['今日', 'ふたりで', 'ごはん', '予定', 'これから', 'ニュース'];
+  var TOP_TABS = ['ニュース', '健康'];   /* v124：下のタブに出さず、上のバーの右にアイコンで出す（下のタブは2人とも5つまで。Apple の HIG） */
   var TAB_LABEL = { '今日': 'ホーム', 'ふたりで': '相談・連絡', '健康': 'じぶん' };   /* 人1だけのタブ。シート上の名前は「健康」のまま（v123で今年の目標と判断待ちも置く） */   /* 最初のタブはホーム（全部を少しずつ）。「ふたりで」は中身（相談・申し送り・期限）が分かる名前で出す。シート上の名前はそのまま */
-  var TAB_ID = { '今日': 'today', 'ふたりで': 'two', 'ごはん': 'food', '予定': 'plan', 'ニュース': 'news', '健康': 'health' };
+  var TAB_ID = { '今日': 'today', 'ふたりで': 'two', 'ごはん': 'food', '予定': 'plan', 'これから': 'life', 'ニュース': 'news', '健康': 'health' };
   /* ホーム以外のタブでは、そのタブの主役から決まった順で並べる（時刻の並びはホームだけ） */
-  var TAB_SEQ = { two: ['decide', 'deadline'], food: ['week', 'shop'], plan: ['plan', 'weekend', 'topics'], news: ['research', 'news'] };   /* 調べもの（人1だけ）はニュースの上 */
-  var DEF_TAB = { photos: '今日', hero: '今日', flow: '今日', diary: '今日', decide: 'ふたりで', deadline: 'ふたりで', week: 'ごはん', shop: 'ごはん', topics: '予定', weekend: '予定', plan: '予定', life: '予定', news: 'ニュース' };
+  var TAB_SEQ = { life: ['life'], two: ['decide', 'deadline'], food: ['week', 'shop'], plan: ['plan', 'weekend', 'topics'], news: ['research', 'news'] };   /* 調べもの（人1だけ）はニュースの上 */
+  var DEF_TAB = { photos: '今日', hero: '今日', flow: '今日', diary: '今日', decide: 'ふたりで', deadline: 'ふたりで', week: 'ごはん', shop: 'ごはん', topics: '予定', weekend: '予定', plan: '予定', life: 'これから', news: 'ニュース' };
 
   /* 2人の呼び名と色は、スプレッドシートの「設定」から届く */
   var DEFAULT_PEOPLE = [{ name: 'とと', ink: '#3046A6' }, { name: 'まま', ink: '#A3355D' }];
@@ -3243,7 +3244,7 @@
       return c.order != null ? c.order : 99;
     };
     /* 下のタブ：セクションごとに「画面」の「下のタブ」。旅行中は話題を最初のタブへ */
-    var tabOf = function (c) { if (travel && c.key === 'topics') return TAB_ORDER[0]; return c.tab || DEF_TAB[c.key] || TAB_ORDER[0]; };
+    var tabOf = function (c) { if (travel && c.key === 'topics') return TAB_ORDER[0]; if (c.key === 'life') return 'これから'; return c.tab || DEF_TAB[c.key] || TAB_ORDER[0]; };   /* これからは画面シートの「下のタブ」（初期値「予定」）より専用のタブを優先する（v124） */
     var shown = [], tabHas = {};
     secAll.slice().sort(function (a, b) { return ordOf(a) - ordOf(b); }).forEach(function (c) {
       var vis = whoSel === 'all' ? c.all !== false : c.person !== false;
@@ -3255,7 +3256,8 @@
     var tabNames = TAB_ORDER.filter(function (t) { return tabHas[t]; });
     secAll.forEach(function (c) { var t = tabOf(c); if (tabHas[t] && tabNames.indexOf(t) < 0) tabNames.push(t); });
     var curTab = tabNames.indexOf(st.nav) >= 0 ? st.nav : tabNames[0];
-    var isHome = curTab === tabNames[0];   /* ホーム（最初のタブ）は全部のセクションを出し、長い一覧は少しだけ */
+    var isHome = curTab === tabNames[0];
+    if (curTab === 'これから') title.life = '行事と準備';   /* タブの名前と同じ見出しを2回出さない（v124） */   /* ホーム（最初のタブ）は全部のセクションを出し、長い一覧は少しだけ */
     /* 健康のタブを開いている時だけ health を読む（最初と、5分たった後。失敗した時は「更新」ボタンで） */
     if (D.canHealth && curTab === '健康' && !this._healthRun && (!st.health || (st.health.st === 'ok' && Date.now() - st.health.at > (this._healthSeen ? 300000 : 60000)))) { this._healthRun = true; this._healthSeen = true; setTimeout(function () { self.loadHealth(); }, 0); }   /* 先に読んだ物が1分より古ければ、タブを開いた時に読み直す（今日の歩数が古く出ないように） */
     else if (D.canHealth && curTab === '健康') this._healthSeen = true;
@@ -3354,12 +3356,12 @@
     /* ホーム画面のアイコンの数字：あなたの番（自分宛ての未確認・相手からの新しい返信・まだ答えていない相談） */
     var appBadge = myUnread.length + newReplies.length + myTurnDecide;
     if (!DEMO && appBadge !== this.appBadge) { this.appBadge = appBadge; setTimeout(function () { try { if (appBadge && navigator.setAppBadge) navigator.setAppBadge(appBadge).catch(function () {}); else if (!appBadge && navigator.clearAppBadge) navigator.clearAppBadge().catch(function () {}); } catch (e) {} }, 0); }
-    var navTabs = tabNames.map(function (t) {
+    var navTabs = tabNames.filter(function (t) { return TOP_TABS.indexOf(t) < 0; }).map(function (t) {   /* ニュース・じぶんは上のバー（topBtns） */
       var rsN = (t === rsTab ? rs.unread : 0) + (t === '健康' && D.canHealth ? rs.waiting : 0), turnN = t === twoTab ? myUnread.length + newReplies.length + myTurnDecide : 0;   /* 調べもの：未読のアクションの数（人1だけ） */
       var badge = turnN + rsN;
       var on = t === curTab;
       return {
-        label: TAB_LABEL[t] || t, ic_today: TAB_ID[t] === 'today' || !TAB_ID[t], ic_two: TAB_ID[t] === 'two', ic_food: TAB_ID[t] === 'food', ic_plan: TAB_ID[t] === 'plan', ic_news: TAB_ID[t] === 'news', ic_health: TAB_ID[t] === 'health', current: on ? 'page' : 'false', badge: badge, hasBadge: badge > 0,
+        label: TAB_LABEL[t] || t, ic_today: TAB_ID[t] === 'today' || !TAB_ID[t], ic_two: TAB_ID[t] === 'two', ic_food: TAB_ID[t] === 'food', ic_plan: TAB_ID[t] === 'plan', ic_news: TAB_ID[t] === 'news', ic_health: TAB_ID[t] === 'health', ic_life: TAB_ID[t] === 'life', current: on ? 'page' : 'false', badge: badge, hasBadge: badge > 0,
         aria: (TAB_LABEL[t] || t) + (turnN ? '（あなたの番 ' + turnN + '件）' : '') + (t === '健康' && rs.waiting ? '（判断待ち ' + rs.waiting + '件）' : '') + (t === rsTab && rs.unread ? '（未読のアクション ' + rs.unread + '件）' : ''),
         go: function () {
           if (on) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
@@ -3368,6 +3370,23 @@
         }
       };
     });
+    /* 上のバーの右：ニュース（2人）・じぶん（人1だけ）。数字は出さず、知らせがある時だけ小さな点。左上のロゴはホームへの近道 */
+    var topBtns = TOP_TABS.filter(function (t) { return tabNames.indexOf(t) >= 0; }).map(function (t) {
+      var on = t === curTab, n = (t === rsTab ? rs.unread : 0) + (t === '健康' && D.canHealth ? rs.waiting : 0);
+      return { label: TAB_LABEL[t] || t, ic_news: TAB_ID[t] === 'news', ic_health: TAB_ID[t] === 'health', dot: n > 0, current: on ? 'page' : 'false',
+        aria: (TAB_LABEL[t] || t) + (t === '健康' && rs.waiting ? '（判断待ち ' + rs.waiting + '件）' : '') + (t === rsTab && rs.unread ? '（未読のアクション ' + rs.unread + '件）' : ''),
+        style: 'color: ' + (on ? 'var(--accent)' : 'var(--label2)'),
+        go: function () {
+          if (on) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+          USAGE.add('nav:' + (TAB_ID[t] || 'top'));
+          swapView(function () { self.setState({ nav: t }); window.scrollTo(0, 0); });
+        } };
+    });
+    var goHome = function () {
+      if (isHome) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+      USAGE.add('nav:logo');
+      swapView(function () { self.setState({ nav: tabNames[0] }); window.scrollTo(0, 0); });
+    };
     /* 上の見出し（ファーストビュー）：時間帯で色とあいさつを変え、今日の進み具合・自分の番・旅行までの日数・新着を出す */
     var hdr = (function () {
       var h = Math.floor(nowMin / 60);
@@ -3433,7 +3452,7 @@
     var R = {
       sections: sections, title: title, planNote: '', travelOn: travel, orderBanner: orderBanner,
       hdr: hdr, seeAll: function () { self.seeAll(); },
-      navTabs: navTabs, navStyle: 'grid-template-columns: repeat(' + Math.max(1, navTabs.length) + ', minmax(0, 1fr))',
+      topBtns: topBtns, goHome: goHome, navTabs: navTabs, navStyle: 'grid-template-columns: repeat(' + Math.max(1, navTabs.length) + ', minmax(0, 1fr))',
       notesHere: notesHere,
       notesCardText: myUnread.length || newReplies.length ? [myUnread.length ? 'あなた宛てが ' + myUnread.length + '件' : '', newReplies.length ? '新しい返信が ' + newReplies.length + '件' : ''].filter(String).join('、') + 'あります' : (unreadAll.length ? '未確認が ' + unreadAll.length + '件（相手の確認待ち）' : '未確認はありません'),
       notesCardStyle: 'display: flex; align-items: center; gap: 12px; width: calc(100% - 32px); margin: 0 16px 16px; box-sizing: border-box; min-height: 64px; padding: 12px 16px; border-radius: var(--r-card); text-align: left; cursor: pointer; color: var(--label); border: none; background: var(--card)',
