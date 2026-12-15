@@ -3015,7 +3015,8 @@
     var curTab = tabNames.indexOf(st.nav) >= 0 ? st.nav : tabNames[0];
     var isHome = curTab === tabNames[0];   /* ホーム（最初のタブ）は全部のセクションを出し、長い一覧は少しだけ */
     /* 健康のタブを開いている時だけ health を読む（最初と、5分たった後。失敗した時は「更新」ボタンで） */
-    if (D.canHealth && curTab === '健康' && !this._healthRun && (!st.health || (st.health.st === 'ok' && Date.now() - st.health.at > 300000))) { this._healthRun = true; setTimeout(function () { self.loadHealth(); }, 0); }
+    if (D.canHealth && curTab === '健康' && !this._healthRun && (!st.health || (st.health.st === 'ok' && Date.now() - st.health.at > (this._healthSeen ? 300000 : 60000)))) { this._healthRun = true; this._healthSeen = true; setTimeout(function () { self.loadHealth(); }, 0); }   /* 先に読んだ物が1分より古ければ、タブを開いた時に読み直す（今日の歩数が古く出ないように） */
+    else if (D.canHealth && curTab === '健康') this._healthSeen = true;
     else if (D.canHealth && !st.health && !this._healthRun && !this._healthPre) { this._healthPre = true; setTimeout(function () { if (!self.state.health && !self._healthRun) self.loadHealth(); }, 2500); }   /* 人1だけ：起動して少し後に先に読んでおく（健康タブを開いた時に待たない）。中身は画面の中だけ */   /* ホーム（最初のタブ）は全部のセクションを出し、長い一覧は少しだけ */
     /* 予定：ホームは2週間ずつ、予定のタブ（とホームで広げた時）は4週間ずつ */
     this.planUnit = isHome && !(st.expanded && st.expanded.plan) ? 14 : 28;

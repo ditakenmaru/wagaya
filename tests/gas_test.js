@@ -1181,9 +1181,10 @@ ok(b2.code === 'no_session', 'logout');
   // 5分まとめて置く：fresh でない時は置いた物を返し、シートを読まない。fresh で読み直す
   { e.gviz = null; const c1 = H(T, true); ok(c1.ok && c1.health.days[6].steps === 9200 && e.gviz === null, '健康: 置いた物を使う時はシートを読まない');
     const keep = e.healthCsv; e.healthCsv = keep.replace('"9200"', '"9300"');
-    ok(H(T, true).health.days[6].steps === 9200, '健康: fresh なしは置いた物（5分）');
+    ok(H(T, true).health.days[6].steps === 9200, '健康: fresh なしは置いた物（90秒）');
     ok(H(T).health.days[6].steps === 9300 && H(T, true).health.days[6].steps === 9300, '健康: fresh で読み直し、置き直す');
     ok(H(T, true).health.updated === '2026-12-15 22:10', '健康: 置いた物からも更新時刻が出る');
+    ok(JSON.stringify(H(M, true)) === JSON.stringify({ ok: false, code: 'not_allowed' }), '健康: 置いた物があっても、人2には not_allowed だけ');
     e.healthCsv = keep; H(T); }
   // 散歩の自動判定：歩数シートの「10時まで」が設定の数（初期3000）以上の日。チェックした日と合わせて数える
   e.healthCsv = '"日付","歩数","更新","10時まで"\n"' + D(6) + '","9000","a","3500"\n"' + D(1) + '","7000","b","2999"\n"' + D(2) + '","8000","c",""\n"' + D(3) + '","6000","d","3000"\n"' + D(4) + '","5000","e","1000"\n"' + D(5) + '","4000","f",""\n';

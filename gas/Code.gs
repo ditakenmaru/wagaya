@@ -1759,14 +1759,14 @@ function healthFor(req, me) {
   var t = parseYmd(today), dates = [];
   for (var i = 6; i >= 0; i--) dates.push(ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate() - i)));
   var steps;
-  /* 歩数のシートは読むのに1〜3秒かかるので、5分まとめて置く（「更新」ボタンは fresh で読み直す）。鍵にIDを入れて、IDを変えたら別物にする */
+  /* 歩数のシートは読むのに1〜3秒かかるので、90秒まとめて置く（今日の歩数が古いまま残りすぎないよう短め）（「更新」ボタンは fresh で読み直す）。鍵にIDを入れて、IDを変えたら別物にする */
   var hc = CacheService.getScriptCache(), hk = 'hsteps_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, id)).slice(0, 16);
   if (!req.fresh) { try { var hit = hc.get(hk); if (hit) { steps = {}; JSON.parse(hit).forEach(function (x) { steps[x[0]] = { n: x[1], n10: x[2], at: x[3] || '' }; }); } } catch (e) { steps = null; } }
   if (!steps) {
     try { steps = healthSteps(id); } catch (e) { steps = null; }
     if (steps) { try {   /* 置くのは短い形（更新時刻は直近7日だけ）。大きすぎる時は置かない（毎回読むだけ） */
-      var js = JSON.stringify(Object.keys(steps).map(function (d) { var x = steps[d]; return dates.indexOf(d) >= 0 && x.at ? [d, x.n, x.n10, x.at] : [d, x.n, x.n10]; }));
-      if (js.length < 95000) hc.put(hk, js, 300); } catch (e) {} }
+      var cut = ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate() - HEALTH_HIST_DAYS)); var js = JSON.stringify(Object.keys(steps).filter(function (d) { return d >= cut; }).map(function (d) { var x = steps[d]; return dates.indexOf(d) >= 0 && x.at ? [d, x.n, x.n10, x.at] : [d, x.n, x.n10]; }));
+      if (js.length < 95000) hc.put(hk, js, 90); } catch (e) {} }
   }
   if (!steps) return { ok: false, code: 'unavailable' };
   /* 犬の散歩：「担当」の中で名前に「散歩」を含むやることを、自分（人1）がチェックした日 */
