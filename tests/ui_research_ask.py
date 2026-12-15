@@ -1,4 +1,4 @@
-"""判断待ち（v121。見本モード＝架空の中身）。調べものの種類「判断」に、やる／やらない／保留＋ひとことで返す。人1だけ。python3 -m http.server 8765 を立ててから実行"""
+"""判断待ち（v121。v123から「じぶん」タブ。見本モード＝架空の中身）。調べものの種類「判断」に、やる／やらない／保留＋ひとことで返す。人1だけ。python3 -m http.server 8765 を立ててから実行"""
 import os, json
 from playwright.sync_api import sync_playwright
 PORT = os.environ.get('WAGAYA_PORT', '8765')
@@ -12,15 +12,14 @@ with sync_playwright() as p:
     pg = b.new_page(viewport={'width': 390, 'height': 844}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     sent = []
     pg.goto('http://localhost:%s/index.html?demo=1' % PORT); pg.wait_for_timeout(4500)
-    tab = pg.locator('button[aria-label^="ニュース"]').first
-    ok('判断待ち 2件' in (tab.get_attribute('aria-label') or ''), '下のタブに判断待ちの数（%s）' % tab.get_attribute('aria-label'))
+    tab = pg.locator('button[aria-label^="じぶん"]').first
+    ok('判断待ち 2件' in (tab.get_attribute('aria-label') or ''), '下のタブ「じぶん」に判断待ちの数（%s）' % tab.get_attribute('aria-label'))
+    ok('判断待ち' not in (pg.locator('button[aria-label^="ニュース"]').first.get_attribute('aria-label') or ''), 'ニュースのタブには判断待ちの数を出さない')
     tab.click(); pg.wait_for_timeout(1000)
-    sec = pg.locator('[data-sec="research"]')
+    sec = pg.locator('[data-sec="asks"]')
     ok(sec.locator('[data-rs-ask]').count() == 3, '判断のカードが3件（待ち2・返事済み1）')
     ok(sec.locator('[data-rs-askhead]').inner_text() == '判断待ち 2件', '見出しに待ちの数')
-    t = sec.inner_text()
-    ok(t.index('判断待ち') < t.index('次の一手につながる'), '判断待ちは一番上')
-    ok(sec.locator('[data-rs-act]').count() == 3 and '見本：直す' not in sec.locator('[data-rs-act]').all_inner_texts().__str__(), '判断は「次の一手」に混ざらない')
+    ok(pg.locator('[data-sec="research"] [data-rs-ask]').count() == 0, '調べものには判断待ちを出さない')
     ok(sec.locator('[data-rs-ask]').first.locator('[data-rs-ans]').count() == 3, '待ちのカードに3つのボタン')
     last = sec.locator('[data-rs-ask="rdemoask3ccc"]')
     ok('保留' in last.locator('[data-rs-anslabel]').inner_text() and '来週もう一度' in last.inner_text(), '返事済みは返事とひとことを出す')

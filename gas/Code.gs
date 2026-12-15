@@ -18,7 +18,7 @@ var TZ = 'Asia/Tokyo';
 var DOWS = ['日', '月', '火', '水', '木', '金', '土'];
 var SESSION_DAYS = 180;
 var SNAP_SECONDS = 600;   // まとめたデータを覚えておく時間（予定・写真の更新の目安）
-var API_VERSION = 40;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
+var API_VERSION = 41;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
 var BACKUP_KEEP = 8;      // バックアップを何週分残すか
 
 /* 各シートの見出し（setupで足りない列を足すのに使う。並べ替えは自由） */
@@ -47,7 +47,9 @@ var SHEETS = {
   '_keys': ['hash', '誰', '作成', '状態', '最後に使った', '回数', '読める履歴'],
   'Museの記録': ['日時', '誰', '操作', 'シート', 'id', '内容'],
   '判断の返事': ['id', '日付', '種類', 'テーマ', '見出し', '返事', '一言', '返した日時'],
-  'ライフイベント': ['id', '種類', '親', '年月', '内容', 'いつから', '担当', '済', '分類', '確かさ', '出どころ', 'メモ', '足した人']
+  'ライフイベント': ['id', '種類', '親', '年月', '内容', 'いつから', '担当', '済', '分類', '確かさ', '出どころ', 'メモ', '足した人'],
+  '今年の目標': ['id', '種類', '内容', '期日', '状態', '次の一手', '並び', '更新'],
+  '週の振り返り': ['週', '楽しく働けたか', '追い詰めていないか', '休めたか', '一言', '日時']
 };
 
 /* 設定シートの行（setupで、無い行だけ足す） */
@@ -123,6 +125,10 @@ function doPost(e) {
       case 'boot': return out({ ok: true, data: bootFor(req, me) });
       case 'health': return out(healthFor(req, me));
       case 'research': return out(researchFor(req, me));   // 調べもの（人1だけ）。人1以外には何も返さない
+      case 'goals': return out(goalsFor(me));   // 今年の目標と週の振り返り（人1だけ。人2には何も返さない）
+      case 'saveGoal': return out(withLock(function () { return saveGoal(req.item || {}, me); }));
+      case 'deleteGoal': return out(withLock(function () { if (!healthOwner(me)) return { ok: false, code: 'not_allowed' }; return deleteById('今年の目標', req.id, ['種類', '内容']); }));
+      case 'saveCheck': return out(withLock(function () { return saveCheck(req.item || {}, me); }));
       case 'saveLife': return out(withLock(function () { return saveLife(req.item || {}, me); }));   // ライフイベントと準備（2人とも）
       case 'doneLife': return out(withLock(function () { var r = findById('ライフイベント', req.id, ['種類', '年月', '内容']); if (!r) return { ok: false, code: 'not_found' }; setCells('ライフイベント', r._row, { '済': !!req.done }); lifeExportSafe(); return { ok: true }; }));
       case 'deleteLife': return out(withLock(function () { return deleteLife(req.id); }));
@@ -335,7 +341,7 @@ function bootFor(req, me) {
   var data = req.fresh ? null : snapGet(today, v);
   if (!data) { data = buildBoot(today); snapPut(today, data, v); }
   data.me = me; data.api = API_VERSION; data.v = v;
-  if (healthOwner(me)) { data.canHealth = true; data.canResearch = true; }   /* 旗だけ（中身は健康のAPIが、人1の鍵にだけ返す）。人2のbootには何も入れない */
+  if (healthOwner(me)) { data.canHealth = true; data.canResearch = true; data.canGoals = true; }   /* 旗だけ（中身は健康のAPIが、人1の鍵にだけ返す）。人2のbootには何も入れない */
   data.push = pushInfo(me);   /* 通知の鍵（公開の方）と、この人の登録数。開いたら、止めていた分は届けない */
   return data;
 }
@@ -1911,6 +1917,71 @@ function shareCsv(prop, name, desc, csv) {
   return true;
 }
 
+/* ---- 今年の目標と週の振り返り（人1だけ。v123／API 41） ----
+   10年後から降ろした「今年の大目標1つ・小目標3つまで」と、週の3つの問い（週＝月〜日。キーはその週の月曜。日曜に答えてもその週）。妻（人2）には見せない（boot は旗 canGoals だけ、中身は goals を人1の鍵にだけ返す）。
+   最初の中身は、setup の時に調べもののシートの「今年の目標」タブから写す（リポジトリには置かない） */
+var GOAL_KINDS = ['大目標', '小目標'], GOAL_STATES = ['進行中', '済', '遅れ', ''];
+function goalsFor(me) {
+  if (!healthOwner(me)) return { ok: false, code: 'not_allowed' };
+  var goals = rowsOf('今年の目標').filter(function (r) { return text(r['内容']); }).map(function (r) {
+    return { id: idOf(r, ['種類', '内容']), kind: text(r['種類']) === '大目標' ? '大目標' : '小目標', what: text(r['内容']).slice(0, 200), due: text(r['期日']).slice(0, 20),
+      state: GOAL_STATES.indexOf(text(r['状態'])) >= 0 ? text(r['状態']) : '', next: text(r['次の一手']).slice(0, 200), order: Number(r['並び']) || 0 };
+  }).sort(function (a, b) { return (a.kind === '大目標' ? 0 : 1) - (b.kind === '大目標' ? 0 : 1) || a.order - b.order; });
+  var checks = rowsOf('週の振り返り').map(function (r) {
+    var w = r['週'] instanceof Date ? ymd(r['週']) : text(r['週']).slice(0, 10);
+    return { week: w, fun: Number(r['楽しく働けたか']) || 0, push: text(r['追い詰めていないか']), rest: text(r['休めたか']), note: text(r['一言']).slice(0, 200) };
+  }).filter(function (c) { return /^\d{4}-\d{2}-\d{2}$/.test(c.week); }).sort(function (a, b) { return a.week < b.week ? -1 : 1; }).slice(-26);
+  return { ok: true, goals: { items: goals, checks: checks } };
+}
+function saveGoal(x, me) {
+  if (!healthOwner(me)) return { ok: false, code: 'not_allowed' };
+  var what = String(x.what || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 200);
+  if (!what || !/^[\w-]{1,40}$/.test(String(x.id || '')) || GOAL_KINDS.indexOf(x.kind) < 0 || GOAL_STATES.indexOf(String(x.state || '')) < 0) return { ok: false, code: 'bad_request' };
+  var obj = { id: String(x.id), '種類': x.kind, '内容': what, '期日': String(x.due || '').slice(0, 20), '状態': String(x.state || ''), '次の一手': String(x.next || '').replace(/[\r\n]+/g, ' ').slice(0, 200),
+    '並び': Number(x.order) || 0, '更新': ymd(new Date()) };
+  var r = findById('今年の目標', x.id, ['種類', '内容']);
+  if (!r) {   /* 新しく足す時だけ数を見る：大目標1つ・小目標3つまで */
+    var same = rowsOf('今年の目標').filter(function (g) { return text(g['内容']) && (text(g['種類']) === '大目標' ? '大目標' : '小目標') === x.kind; }).length;
+    if (same >= (x.kind === '大目標' ? 1 : 3)) return { ok: false, code: 'too_many' };
+  }
+  if (r) setCells('今年の目標', r._row, obj); else appendObj('今年の目標', obj);
+  return { ok: true };
+}
+function saveCheck(x, me) {
+  if (!healthOwner(me)) return { ok: false, code: 'not_allowed' };
+  var week = String(x.week || ''), fun = Number(x.fun);
+  var yn = function (v) { return v === 'はい' || v === 'いいえ' || v === '' ? v : null; };
+  var wd = /^\d{4}-\d{2}-\d{2}$/.test(week) ? parseYmd(week) : null;
+  if (!wd || wd.getDay() !== 1 || !(fun >= 0 && fun <= 5 && Math.round(fun) === fun) || yn(String(x.push || '')) === null || yn(String(x.rest || '')) === null) return { ok: false, code: 'bad_request' };
+  var obj = { '週': week, '楽しく働けたか': fun || '', '追い詰めていないか': String(x.push || ''), '休めたか': String(x.rest || ''), '一言': String(x.note || '').replace(/[\r\n]+/g, ' ').slice(0, 200),
+    '日時': ymd(new Date()) };
+  var hit = rowsOf('週の振り返り').filter(function (r) { return (r['週'] instanceof Date ? ymd(r['週']) : text(r['週']).slice(0, 10)) === week; })[0];
+  if (hit) setCells('週の振り返り', hit._row, obj); else appendObj('週の振り返り', obj);
+  return { ok: true };
+}
+function importGoalsOnce() {
+  if (rowsOf('今年の目標').some(function (r) { return text(r['内容']); })) return 0;
+  var id = text(settings()['調べものシートのID']); if (!id) return 0;
+  var res = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + encodeURIComponent(id) + '/gviz/tq?tqx=out:csv&headers=0&sheet=' + encodeURIComponent('今年の目標'),
+    { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) return 0;
+  var rows = csvRows(res.getContentText()); if (!rows.length) return 0;
+  var head = rows[0].map(function (h) { return String(h || '').trim(); }), col = function (n) { return head.indexOf(n); };
+  if (col('種類') < 0 || col('内容') < 0 || col('期日') < 0) return 0;   /* 別のタブに落ちた時は写さない */
+  var out = [];
+  for (var i = 1; i < rows.length; i++) {
+    var r = rows[i], g = function (n, max) { var c = col(n); return c < 0 ? '' : String(r[c] == null ? '' : r[c]).trim().slice(0, max); };
+    var what = g('内容', 200), kind = g('種類', 8); if (!what || GOAL_KINDS.indexOf(kind) < 0) continue;
+    if (out.filter(function (o) { return o['種類'] === kind; }).length >= (kind === '大目標' ? 1 : 3)) continue;   /* 大目標1つ・小目標3つまで */
+    var gid = 'gl' + sha(kind + what).slice(0, 10); if (out.some(function (o) { return o.id === gid; })) continue;
+    var st = g('状態', 8);
+    out.push({ id: gid, '種類': kind, '内容': what, '期日': g('期日', 20), '状態': GOAL_STATES.indexOf(st) >= 0 ? st : '', '次の一手': g('次の一手', 200), '並び': i, '更新': '' });
+  }
+  appendRows('今年の目標', out);
+  console.log('今年の目標を取り込んだ: ' + out.length + '行');
+  return out.length;
+}
+
 /* ---- ライフイベント（2人とも。v122／API 40） ----
    子どもの0〜18歳の行事・健診・入園入学（種類「イベント」）と、その準備（種類「準備」。親＝イベントのid）。年月は「YYYY-MM」。
    2人とも足す・直す・済にする・消すができる。夜の見直しが読めるよう、変えるたびに「Futable_ライフイベント.csv」に写す（共有先は判断の返事と同じ）。
@@ -2684,6 +2755,7 @@ function setup() {
     if (name === '画面') newCols = missing;
   });
   _tables = {};
+  try { importGoalsOnce(); } catch (e) { console.warn('今年の目標の取り込み: ' + (e && e.message)); }
   try { var nLife = importLifeOnce(); if (nLife) { _tables = {}; lifeExportSafe(); } } catch (e) { console.warn('ライフイベントの取り込み: ' + (e && e.message)); }
 
   // 時刻は文字のまま扱う（Googleの時刻の型はずれやすいため）
