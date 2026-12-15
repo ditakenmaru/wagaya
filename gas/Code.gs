@@ -18,7 +18,7 @@ var TZ = 'Asia/Tokyo';
 var DOWS = ['日', '月', '火', '水', '木', '金', '土'];
 var SESSION_DAYS = 180;
 var SNAP_SECONDS = 600;   // まとめたデータを覚えておく時間（予定・写真の更新の目安）
-var API_VERSION = 37;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
+var API_VERSION = 38;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
 var BACKUP_KEEP = 8;      // バックアップを何週分残すか
 
 /* 各シートの見出し（setupで足りない列を足すのに使う。並べ替えは自由） */
@@ -58,6 +58,7 @@ var SETTING_ROWS = [
   ['人2のメール', '', 'この人がログインに使うGoogleアカウント'],
   ['人2の色', '#A3355D', '色コード'],
   ['健康シートのID', '', '「健康」タブ（人1だけ）が歩数を読む、別のスプレッドシートのID。空なら健康タブは「まだつながっていません」と出す。ここ以外（コード・公開の場所）には書かない'],
+  ['調べものシートのID', '', '「調べもの」（人1だけ）が読む、別のスプレッドシートのID（夜の調べものとテーマのニュースの見出しと要点）。空なら「まだつながっていません」と出す。ここ以外（コード・公開の場所）には書かない'],
   ['散歩とみなす10時までの歩数', '3000', '健康タブ（人1だけ）：歩数シートの「10時まで」がこの数以上の日を、散歩した日として数える（アプリでチェックした日と合わせて数える）。0なら自動では数えない'],
   ['人1の別名', '', 'カレンダーの予定名の頭（例「XX: 病院」）や誰の欄で、この人として扱う別の書き方。読点・カンマ区切りで複数'],
   ['人2の別名', '', '人2の別の書き方（人1の別名と同じ）'],
@@ -116,7 +117,8 @@ function doPost(e) {
     if (!me) return out({ ok: false, code: 'no_session' });
     switch (action) {
       case 'boot': return out({ ok: true, data: bootFor(req, me) });
-      case 'health': return out(healthFor(req, me));   // 健康タブ（人1だけ）。人1以外には何も返さない
+      case 'health': return out(healthFor(req, me));
+      case 'research': return out(researchFor(req, me));   // 調べもの（人1だけ）。人1以外には何も返さない
       case 'plansMore': return out(plansMore(req));   // 予定の「その先の4週間」。読むだけ
       case 'ver': return out({ ok: true, v: ver() });   // 変わったかだけ確かめる（軽い）。変わっていたら画面が boot で読み直す
       case 'photos': return out({ ok: true, photos: photoList() });
@@ -325,7 +327,7 @@ function bootFor(req, me) {
   var data = req.fresh ? null : snapGet(today, v);
   if (!data) { data = buildBoot(today); snapPut(today, data, v); }
   data.me = me; data.api = API_VERSION; data.v = v;
-  if (healthOwner(me)) data.canHealth = true;   /* 旗だけ（中身は健康のAPIが、人1の鍵にだけ返す）。人2のbootには何も入れない */
+  if (healthOwner(me)) { data.canHealth = true; data.canResearch = true; }   /* 旗だけ（中身は健康のAPIが、人1の鍵にだけ返す）。人2のbootには何も入れない */
   data.push = pushInfo(me);   /* 通知の鍵（公開の方）と、この人の登録数。開いたら、止めていた分は届けない */
   return data;
 }
@@ -1796,6 +1798,51 @@ function healthFor(req, me) {
     days: days, stepGoal: HEALTH_STEP_GOAL, walkGoal: HEALTH_WALK_GOAL,
     stepDays: days.filter(function (x) { return x.steps != null && x.steps >= HEALTH_STEP_GOAL; }).length,
     walks: days.filter(function (x) { return x.walk; }).length, walkAuto: days.filter(function (x) { return x.auto; }).length, walkTh: th, updated: latest, hist: hist } };
+}
+
+/* ================= 調べもの（人1だけ） =================
+   夜の調べものと、テーマに使えるニュースの「見出しと要点」。家族用とは別のスプレッドシート（設定「調べものシートのID」）の「調べもの」シートにある。
+   1行目の見出しの名前で読む（日付／種類／テーマ／見出し／要点／アクション／リンク／出どころ。列の順は自由。日付と見出しが無ければ「読めない」）。
+   読むのは research の時だけ。人1のログインでなければ何も返さない（boot には旗だけ）。ID・中身・URLはこのリポジトリに置かない。このアプリからは書かない */
+var RESEARCH_MAX = 200;   // 返す件数（新しい順）
+function researchItems(id) {
+  var res = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + encodeURIComponent(id) + '/gviz/tq?tqx=out:csv&headers=0&sheet=' + encodeURIComponent('調べもの'),
+    { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) return { err: 'http' };   /* 共有が外れた・IDが違う など */
+  var body = res.getContentText(), rows = csvRows(body);
+  if (/^\s*</.test(body) || !rows.length) return { err: 'http' };   /* ログイン画面などに落ちた時は「読めない」 */
+  var head = rows[0].map(function (h) { return String(h || '').trim(); }), col = function (n) { return head.indexOf(n); };
+  var cD = col('日付'), cT = col('見出し');
+  if (cD < 0 || cT < 0) return { err: 'head' };   /* 1行目に「日付」「見出し」が無い（列の名前を変えた・別のシートに落ちた。同じ名前のタブが無い時、gviz は最初のタブを返す） */
+  var cK = col('種類'), cTh = col('テーマ'), cB = col('要点'), cA = col('アクション'), cU = col('リンク'), cF = col('出どころ');
+  var cell = function (r, c, max) { return c < 0 ? '' : String(r[c] == null ? '' : r[c]).trim().slice(0, max); };
+  var items = [], seen = {};
+  for (var i = rows.length - 1; i >= 1; i--) {   /* 下の行（後から足した物）から見る。日付・種類・テーマ・見出しが同じ行は、下の行だけ残す（id が重なると、片方を開いた時に両方が既読になる） */
+    var r = rows[i], title = cell(r, cT, 120); if (!title) continue;
+    var d = healthDate(cell(r, cD, 20)), kind = cell(r, cK, 12), theme = cell(r, cTh, 24), key = [d, kind, theme, title].join('|');
+    if (seen[key]) continue; seen[key] = true;
+    items.push({ id: 'r' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, key, Utilities.Charset.UTF_8)).slice(0, 12),
+      date: d, kind: kind, theme: theme, title: title, body: cell(r, cB, 600), act: cell(r, cA, 200), url: safeUrl(cell(r, cU, 500)), from: cell(r, cF, 40), _i: i });
+  }
+  /* 新しい日付が先。同じ日は下の行（後から足した物）が先。日付の読めない行は最後 */
+  items.sort(function (a, b) { return a.date === b.date ? b._i - a._i : (a.date < b.date ? 1 : -1); });
+  return { items: items.slice(0, RESEARCH_MAX).map(function (x) { delete x._i; return x; }) };
+}
+
+function researchFor(req, me) {
+  if (!healthOwner(me)) return { ok: false, code: 'not_allowed' };   /* 人2・鍵なしには、設定の有無も含めて何も返さない（シートへ取りに行きもしない） */
+  var id = text(settings()['調べものシートのID']);
+  if (!id) return { ok: false, code: 'not_configured' };
+  /* 90秒まとめて置く（「更新」は fresh で読み直す）。鍵にIDを入れて、IDを変えたら別物にする。日本語が多いので bigPut（3万字ずつ）で置く。大きすぎる時は置かない（毎回読むだけ） */
+  var items = null, rk = 'hres_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, id)).slice(0, 16);
+  if (!req.fresh) { try { var hit = bigGet(rk); if (hit) items = JSON.parse(hit); } catch (e) { items = null; } }
+  if (!Array.isArray(items)) {
+    var got; try { got = researchItems(id); } catch (e) { got = { err: 'http' }; }
+    if (!got || !got.items) return { ok: false, code: 'unavailable', why: (got && got.err) || 'http' };   /* why は人1にだけ返る（ここまで来るのは人1だけ）。http＝読めない、head＝1行目の見出しが違う */
+    items = got.items;
+    bigPut(rk, JSON.stringify(items), 90);
+  }
+  return { ok: true, research: { items: items } };
 }
 
 /* 今の一覧（Museが重ならないように足したり、相談に使ったりする）。日記・写真・申し送りの他人宛ては出さない */
