@@ -59,7 +59,7 @@ function makeEnv(sheets) {
       computeHmacSha256Signature: (v, k) => Array.from(crypto.createHmac('sha256', Buffer.from(k.map(x => x & 255))).update(Buffer.from(v.map(x => x & 255))).digest()).map(x => x > 127 ? x - 256 : x),
       base64EncodeWebSafe: (d) => (typeof d === 'string' ? Buffer.from(d, 'utf8') : Buffer.from(d.map(x => x & 255))).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'), base64Decode: s => Array.from(Buffer.from(s, 'base64')), newBlob: (b, m, n) => ({ bytes: b, mime: m, name: n })
     },
-    UrlFetchApp: { fetch: (u, o) => { if (/gviz\/tq/.test(u)) { env.gviz = { url: u, auth: o && o.headers && o.headers.Authorization }; return { getResponseCode: () => env.gvizCode || 200, getContentText: () => env.healthCsv || '' }; } if (/alt=media/.test(u)) return { getResponseCode: () => 200, getContent: () => [1, 2, 3] }; if (/[|\s]/.test(u.split('?')[1] || '')) throw new Error('Invalid argument: ' + u); return ({ getResponseCode: () => 200, getContentText: () => JSON.stringify(/commons\.wikimedia/.test(u) ? (env.commons || {}) : /wikipedia/.test(u) ? (env.wikiCalls = (env.wikiCalls || 0) + 1, env.wiki || {}) : /open-meteo/.test(u) ? { current: { temperature_2m: 15.4, weather_code: 2 }, daily: { weather_code: [61], temperature_2m_max: [18.2], temperature_2m_min: [9.6], precipitation_probability_max: [70] } } : env.token) }); },
+    UrlFetchApp: { fetch: (u, o) => { if (/gviz\/tq/.test(u)) { env.gviz = { url: u, auth: o && o.headers && o.headers.Authorization }; const isRes = u.indexOf(encodeURIComponent('調べもの')) >= 0; return { getResponseCode: () => env.gvizCode || 200, getContentText: () => (isRes ? env.researchCsv : env.healthCsv) || '' }; } if (/alt=media/.test(u)) return { getResponseCode: () => 200, getContent: () => [1, 2, 3] }; if (/[|\s]/.test(u.split('?')[1] || '')) throw new Error('Invalid argument: ' + u); return ({ getResponseCode: () => 200, getContentText: () => JSON.stringify(/commons\.wikimedia/.test(u) ? (env.commons || {}) : /wikipedia/.test(u) ? (env.wikiCalls = (env.wikiCalls || 0) + 1, env.wiki || {}) : /open-meteo/.test(u) ? { current: { temperature_2m: 15.4, weather_code: 2 }, daily: { weather_code: [61], temperature_2m_max: [18.2], temperature_2m_min: [9.6], precipitation_probability_max: [70] } } : env.token) }); },
       fetchAll: (reqs) => { if (!reqs.length || !/push/.test(reqs[0].url)) return []; env.pushReqs = (env.pushReqs || []).concat(reqs); return reqs.map(r => ({ getResponseCode: () => (env.pushCodes || {})[r.url] || 201, getContentText: () => '' })); } },
     ScriptApp: { getProjectTriggers: () => triggers, newTrigger: h => { const mk = { create: () => triggers.push({ getHandlerFunction: () => h }) }; const wk = { atHour: () => mk }; return { timeBased: () => ({ everyHours: () => mk, onWeekDay: () => wk }) }; }, WeekDay: { FRIDAY: 5, SUNDAY: 0 }, getOAuthToken: () => 't' },
     Drive: { Files: {
@@ -476,7 +476,7 @@ env.ss.getSheetByName('ニュース').data.push(['nx', '', 'Web', 'x', '', '危�
 env.onEdit();
 b3 = post(env, { action: 'boot', session: S, today }).data;
 ok(b3.news.find(n => n.title === '危ないリンク').url === '', 'ニュース：https 以外のリンクは空に');
-ok(b3.api === 37 && b3.v, 'boot に api の版と、変わったかを見る版');
+ok(b3.api === 38 && b3.v, 'boot に api の版と、変わったかを見る版');
 // 日本語の長いデータでもキャッシュの1件100KBを超えない
 {
   const big = 'あ'.repeat(200000);
@@ -937,7 +937,7 @@ ok(b3.api === 37 && b3.v, 'boot に api の版と、変わったかを見る版'
   const log = (email, nonce) => { e.token = { iss: 'accounts.google.com', aud: 'cid', email, email_verified: 'true', exp: Date.now() / 1000 + 600, nonce }; return post(e, { action: 'login', idToken: 'x', nonce }).session; };
   const T = log('p1@example.com', 'a1'), M = log('p2@example.com', 'a2');
   const bt = post(e, { action: 'boot', session: T, today }).data;
-  ok(bt.api === 37 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
+  ok(bt.api === 38 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
   ok(!JSON.stringify(bt).includes(e.props.vapidPrivate), '通知: 秘密の鍵はbootに出さない');
   ok(post(e, { action: 'pushSub', session: M, sub: { endpoint: 'https://evil.example.com/x/12345678' } }).code === 'bad_request', '通知: 知らない届け先は断る');
   const epM = 'https://web.push.apple.com/QAbc-123_xyz456', epT = 'https://web.push.apple.com/QTto-999_abc000';
@@ -1207,6 +1207,76 @@ ok(b2.code === 'no_session', 'logout');
   // 日付の別の書き方（月/日/年）
   e.healthCsv = '"日付","歩数"\n"12/15/2026","1234","x"\n"2026/12/14","5"\n'; const r2 = H(T);
   ok(r2.health.days[6].steps === 1234 && r2.health.days[5].steps === 5, '健康: 日付の書き方が違っても読める');
+}
+// 調べもの（人1だけ）：人1の鍵では返り、人2の鍵・鍵なし・偽の鍵では何も返らない（中身は架空）
+{
+  const e = makeEnv({ '設定': [['項目', '値', '説明'], ['クライアントID', 'cid', ''], ['人1のメール', 'p1@example.com', ''], ['人2のメール', 'p2@example.com', '']] });
+  e.setup();
+  const log = (email, nonce) => { e.token = { iss: 'accounts.google.com', aud: 'cid', email, email_verified: 'true', exp: Date.now() / 1000 + 600, nonce }; return post(e, { action: 'login', idToken: 'x', nonce }).session; };
+  const T = log('p1@example.com', 'r1'), M = log('p2@example.com', 'r2');
+  const R = (sess, cached) => post(e, cached ? { action: 'research', session: sess } : { action: 'research', session: sess, fresh: true });
+  const HEAD = '"日付","種類","テーマ","見出し","要点","アクション","リンク","出どころ"\n';
+  e.researchCsv = HEAD + '"2026-12-13","調べもの","2 お金","見本の古い調べもの","要点A","","https://example.com/a","夜の調べもの"\n'
+    + '"2026-12-15","ニュース","4 仕事","見本のニュース","要点B\n2行目","見本の一手","http://example.com/b","見本通信"\n'
+    + '"2026/12/15","調べもの","1 健康","見本の調べもの（同じ日・下の行）","","","javascript:alert(1)",""\n'
+    + '"","調べもの","3 教育","","見出しの無い行は出さない","","",""\n'
+    + '"いつか","調べもの","8 人間関係","日付の読めない行","","","",""\n';
+  e.healthCsv = '"日付","歩数"\n"2026-12-15","4321"\n';
+  // 設定がまだ空
+  ok(R(T).code === 'not_configured', '調べもの: 設定のIDが空なら not_configured（人1）');
+  ok(JSON.stringify(R(M)) === JSON.stringify({ ok: false, code: 'not_allowed' }), '調べもの: 設定が空でも、人2には not_allowed だけ（設定の有無を漏らさない）');
+  const setSh = e.ss.getSheetByName('設定'), row = setSh.data.find(r => r[0] === '調べものシートのID'); ok(!!row && row[1] === '', '調べもの: setup で設定の行ができる（値は空）');
+  row[1] = 'RSID_TEST'; e.onEdit(); e._cfg = null; e._tables = {}; [...e.store.keys()].forEach(k => { if (k.indexOf('cfg_') === 0) e.store.delete(k); });
+  e.gviz = null; const r = R(T), it = r.research && r.research.items;
+  ok(r.ok && it.length === 4, '調べもの: 見出しのある行だけ返る（' + (it && it.length) + '件）');
+  ok(it[0].title === '見本の調べもの（同じ日・下の行）' && it[1].title === '見本のニュース' && it[2].title === '見本の古い調べもの' && it[3].title === '日付の読めない行', '調べもの: 新しい日付が先・同じ日は下の行が先・日付の読めない行は最後');
+  ok(it[0].date === '2026-12-15' && it[3].date === '', '調べもの: 日付は yyyy-MM-dd にそろえる（読めなければ空）');
+  ok(it[1].kind === 'ニュース' && it[1].theme === '4 仕事' && it[1].body === '要点B\n2行目' && it[1].act === '見本の一手' && it[1].from === '見本通信', '調べもの: 種類・テーマ・要点・アクション・出どころを名前の列から読む');
+  ok(it[2].url === 'https://example.com/a' && it[1].url === '' && it[0].url === '', '調べもの: リンクは https だけ返す（http・javascript は空）');
+  ok(it.every(x => /^r[\w-]{12}$/.test(x.id)) && new Set(it.map(x => x.id)).size === 4 && !('_i' in it[0]), '調べもの: id は中身から作る（行の番号は返さない）');
+  ok(e.gviz && /\/d\/RSID_TEST\/gviz/.test(e.gviz.url) && e.gviz.url.indexOf(encodeURIComponent('調べもの')) > 0 && e.gviz.auth === 'Bearer t', '調べもの: 設定のIDの「調べもの」シートを、アプリの権限で読む');
+  ok(!/4321|歩数/.test(JSON.stringify(r)), '調べもの: 健康の中身は混ざらない');
+  // 列の順が違っても名前で読む。長すぎる文は切る
+  e.researchCsv = '"見出し","日付","アクション"\n"' + 'あ'.repeat(300) + '","2026-12-01","' + 'い'.repeat(500) + '"\n';
+  { const x = R(T).research.items[0]; ok(x.title.length === 120 && x.act.length === 200 && x.date === '2026-12-01' && x.body === '' && x.theme === '', '調べもの: 列の順が違っても読める。無い列は空。長い文は切る'); }
+  // 人2・鍵なし・偽の鍵
+  e.researchCsv = HEAD + '"2026-12-15","調べもの","2 お金","ひみつの見出し","ひみつの要点","","",""\n'; R(T);
+  e.gviz = null;
+  const rm = R(M), rn = post(e, { action: 'research' }), rf = post(e, { action: 'research', session: 'deadbeef' }), rmc = R(M, true);
+  ok(JSON.stringify(rm) === JSON.stringify({ ok: false, code: 'not_allowed' }) && JSON.stringify(rmc) === JSON.stringify({ ok: false, code: 'not_allowed' }), '調べもの: 人2の鍵では not_allowed だけ（置いた物があっても）');
+  ok(rn.code === 'no_session' && rf.code === 'no_session' && !JSON.stringify([rm, rn, rf, rmc]).match(/RSID_TEST|ひみつ|research|items/), '調べもの: 鍵なし・偽の鍵は no_session。何も返らない');
+  ok(e.gviz === null, '調べもの: 人2・鍵なしの時は、シートへ取りに行きもしない');
+  // boot：旗は人1だけ。中身・IDは boot に入らない
+  const bt = post(e, { action: 'boot', session: T, today: '2026-12-15' }).data, bm = post(e, { action: 'boot', session: M, today: '2026-12-15' }).data;
+  ok(bt.canResearch === true && !('canResearch' in bm) && !/RSID_TEST|ひみつ/.test(JSON.stringify(bm)) && !/RSID_TEST|ひみつ/.test(JSON.stringify(bt)), '調べもの: boot の旗は人1だけ。ID・中身は boot に入らない');
+  ok(bt.api === 38, '調べもの: API の版は 38');
+  // 置いた物（90秒）と fresh
+  { e.gviz = null; const c1 = R(T, true); ok(c1.ok && c1.research.items[0].title === 'ひみつの見出し' && e.gviz === null, '調べもの: 置いた物を使う時はシートを読まない');
+    e.researchCsv = HEAD + '"2026-12-15","調べもの","2 お金","新しい見出し","","","",""\n';
+    ok(R(T, true).research.items[0].title === 'ひみつの見出し', '調べもの: fresh なしは置いた物（90秒）');
+    ok(R(T).research.items[0].title === '新しい見出し' && R(T, true).research.items[0].title === '新しい見出し', '調べもの: fresh で読み直し、置き直す'); }
+  // 空のシート（見出しだけ）は0件。読めない時は unavailable
+  e.researchCsv = HEAD; { const r0 = R(T); ok(r0.ok && r0.research.items.length === 0 && R(T, true).research.items.length === 0, '調べもの: 見出しだけなら0件（置いた0件も使える）'); }
+  e.gvizCode = 403; ok(R(T).code === 'unavailable', '調べもの: 読めない時は unavailable'); e.gvizCode = 200;
+  e.researchCsv = '<!DOCTYPE html><html>'; ok(R(T).code === 'unavailable', '調べもの: HTML が返ったら unavailable');
+  e.researchCsv = '"日付","歩数"\n"2026-12-15","4321"\n'; ok(R(T).code === 'unavailable', '調べもの: 見出し「見出し」が無ければ unavailable（別のシートに落ちた時。歩数を返さない）');
+  e.researchCsv = ''; ok(R(T).code === 'unavailable', '調べもの: 空は unavailable');
+  // 読めない理由は人1にだけ返る（http＝読めない、head＝1行目の見出しが違う）
+  e.gvizCode = 403; ok(R(T).why === 'http', '調べもの: 読めない時の理由 http'); e.gvizCode = 200;
+  e.researchCsv = '"日付","歩数"\n"2026-12-15","4321"\n'; ok(R(T).why === 'head', '調べもの: 見出しが違う時の理由 head');
+  ok(!('why' in R(M)), '調べもの: 人2には理由も返さない');
+  // 同じ 日付・種類・テーマ・見出し の行は、下の行だけ残す（id が重ならない）
+  e.researchCsv = HEAD + '"2026-12-15","調べもの","1 健康","同じ見出し","古い要点","","",""\n"2026-12-15","調べもの","1 健康","同じ見出し","新しい要点","","",""\n"2026-12-15","ニュース","1 健康","同じ見出し","別の種類","","",""\n';
+  { const rd = R(T).research.items; ok(rd.length === 2 && rd.filter(x => x.kind === '調べもの')[0].body === '新しい要点' && new Set(rd.map(x => x.id)).size === 2, '調べもの: 同じ行は下の行だけ残す（種類が違えば別の物）'); }
+  // 置いた物が壊れていたら読み直す。日本語の長い中身（3万字を超える）も置ける。シートを読む時の例外は unavailable
+  { const big = HEAD + Array.from({ length: 150 }, (_, i) => '"2026-12-15","調べもの","1 健康","長い見本' + i + '","' + 'あ'.repeat(580) + '","","",""').join('\n') + '\n';
+    e.researchCsv = big; const b1 = R(T); e.gviz = null; const b2 = R(T, true);
+    ok(b1.ok && b2.ok && b2.research.items.length === 150 && b2.research.items[0].body.length === 580 && e.gviz === null, '調べもの: 3万字を超える中身も置いて、置いた物から返せる');
+    [...e.store.keys()].forEach(k => { if (/^hres_.*_0$/.test(k)) e.store.set(k, '{こわれた'); });
+    e.gviz = null; const b3 = R(T, true); ok(b3.ok && b3.research.items.length === 150 && e.gviz !== null, '調べもの: 置いた物が壊れていたらシートを読み直す'); }
+  // 件数の上限
+  e.researchCsv = HEAD + Array.from({ length: 230 }, (_, i) => '"2026-12-15","ニュース","","見本' + i + '","","","",""').join('\n') + '\n';
+  { const rl = R(T).research.items; ok(rl.length === 200 && rl[0].title === '見本229', '調べもの: 新しい順に200件まで'); }
 }
 console.log(fails ? fails + ' NG' : 'ALL OK');
 process.exit(fails ? 1 : 0);

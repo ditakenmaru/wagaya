@@ -1,0 +1,68 @@
+"""調べもの（v119。見本モード＝架空の中身）。人1にだけ出る・ホームには出ない・人2には出ない。アクションのある物が上、未読の印と下のタブの数字。python3 -m http.server 8765 を立ててから実行"""
+import os
+from playwright.sync_api import sync_playwright
+PORT = os.environ.get('WAGAYA_PORT', '8765')
+fails = 0
+def ok(c, m):
+    global fails
+    if not c: fails += 1
+    print('ok' if c else 'NG', m)
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    # 人1
+    pg = b.new_page(viewport={'width': 390, 'height': 844}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.goto('http://localhost:%s/index.html?demo=1' % PORT); pg.evaluate("localStorage.removeItem('demo.rsSeen')"); pg.reload(); pg.wait_for_timeout(1500)
+    ok(pg.locator('#sec-research').count() == 1 and not pg.locator('#sec-research').is_visible(), '人1: ホームには調べものの中身を出さない')
+    tab = pg.locator('button[aria-label^="ニュース"]')
+    ok(tab.count() == 1, '人1: 下のタブ「ニュース」がある')
+    pg.wait_for_timeout(3500)   # 起動して少し後に先に読む
+    ok('未読のアクション 3件' in (tab.first.get_attribute('aria-label') or ''), '人1: 先に読んで、下のタブに未読のアクションの数（%s）' % tab.first.get_attribute('aria-label'))
+    tab.first.click(); pg.wait_for_timeout(1000)
+    ok(pg.locator('#sec-research').is_visible(), '人1: タブを開くと調べものが出る')
+    sec = pg.locator('[data-sec="research"]'); t = sec.inner_text()
+    ok(pg.locator('#sec-research').bounding_box()['y'] < pg.locator('#sec-news').bounding_box()['y'], '人1: 調べものはニュースの上')
+    ok(sec.locator('[data-rs-act]').count() == 3 and sec.locator('[data-rs-dot]').count() == 3, '人1: アクションのある物が3件、どれも未読の印')
+    ok(sec.locator('[data-rs-info]').count() == 2 and '次の一手につながる' in t and 'テーマの情報' in t, '人1: テーマの情報は下に2件')
+    ok(t.index('次の一手につながる') < t.index('テーマの情報'), '人1: アクションが上、テーマの情報が下')
+    ok('次の一手：見本：明日の朝の時刻を決める' in t and '見本：12日前の調べもの' not in t and '過去の分（1件）' in t, '人1: 次の一手の文が出る。8日より前は「過去の分」へ')
+    # 詳細を開くと既読
+    a0 = sec.locator('[data-rs-act]').first
+    a0.get_by_role('button', name='詳細を見る').click(); pg.wait_for_timeout(400)
+    ok('時刻を決めると続きやすい' in sec.inner_text() and sec.locator('[data-rs-dot]').count() == 2, '人1: 詳細を開くと要点が出て、未読の印が消える')
+    ok(sec.locator('a[href="https://example.com/research1"]').count() == 1, '人1: リンクは開いた時だけ出る')
+    ok('未読のアクション 2件' in (tab.first.get_attribute('aria-label') or ''), '人1: 下のタブの数字が減る')
+    # 中身もリンクも無い物は「読んだ」
+    sec.get_by_role('button', name='読んだ').click(); pg.wait_for_timeout(400)
+    ok(sec.locator('[data-rs-dot]').count() == 1 and sec.get_by_role('button', name='読んだ').count() == 0, '人1: 「読んだ」で既読（ボタンも消える）')
+    # 読み直しても既読は残る（端末に id だけ）
+    pg.reload(); pg.wait_for_timeout(1500); pg.locator('button[aria-label^="ニュース"]').first.click(); pg.wait_for_timeout(1200)
+    sec = pg.locator('[data-sec="research"]'); tab = pg.locator('button[aria-label^="ニュース"]')
+    ok(sec.locator('[data-rs-dot]').count() == 1, '人1: 開き直しても既読は残る')
+    ok(sec.locator('[data-rs-act]').first.locator('[data-rs-dot]').count() == 1, '人1: 未読が一番上')
+    seen = pg.evaluate("localStorage.getItem('demo.rsSeen')")
+    ok(seen and '見本' not in seen and 'rdemo1' in seen, '人1: 端末に覚えるのは id だけ（%s）' % seen)
+    # テーマの切り替え
+    ok(sec.locator('[data-rs-chip]').count() == 4, '人1: テーマの切り替え（すべて＋3テーマ）')
+    sec.locator('[data-rs-chip]', has_text='4 仕事').click(); pg.wait_for_timeout(400)
+    ok(sec.locator('[data-rs-act]').count() == 1 and sec.locator('[data-rs-info]').count() == 1 and '朝の散歩' not in sec.inner_text(), '人1: テーマで絞れる')
+    sec.locator('[data-rs-archive]').click(); pg.wait_for_timeout(300)
+    ok('見本：12日前の調べもの' in sec.inner_text(), '人1: 過去の分を開ける')
+    sec.locator('[data-rs-chip]', has_text='すべて').click(); pg.wait_for_timeout(300)
+    # すべて既読
+    sec.locator('[data-rs-readall]').click(); pg.wait_for_timeout(400)
+    ok(sec.locator('[data-rs-dot]').count() == 0 and sec.locator('[data-rs-readall]').count() == 0, '人1: すべて既読にする')
+    ok('未読' not in (tab.first.get_attribute('aria-label') or ''), '人1: 下のタブの数字が消える')
+    ok(sec.locator('input, textarea').count() == 0, '入力欄は無い（見るだけ）')
+    sec.get_by_role('button', name='調べものを読み直す').click(); pg.wait_for_timeout(800)
+    ok(sec.locator('[data-rs-act]').count() == 3 and '更新' in sec.inner_text(), '人1: 更新ボタンで読み直せる（既読はそのまま）')
+    ok(sec.get_by_role('button', name='詳細を見る').first.get_attribute('aria-expanded') == 'false', '人1: 開ける物だけ aria-expanded が付く')
+    pg.screenshot(path='/tmp/research.png', full_page=False)
+    ok(not errs, 'JSエラーなし ' + str(errs))
+    # 人2（見本の妻の表示）
+    pg2 = b.new_page(viewport={'width': 390, 'height': 844}); errs2 = []; pg2.on('pageerror', lambda e: errs2.append(str(e)))
+    pg2.goto('http://localhost:%s/index.html?demo=1&wife=1' % PORT); pg2.wait_for_timeout(4500)
+    ok(pg2.locator('#sec-research').count() == 0 and '調べもの' not in pg2.inner_text('body'), '人2: 調べものの見出しも入口も無い')
+    ok(not errs2, '人2: JSエラーなし ' + str(errs2))
+    b.close()
+print('NG %d' % fails if fails else 'ALL OK')
+raise SystemExit(1 if fails else 0)
