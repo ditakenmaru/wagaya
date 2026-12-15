@@ -1053,6 +1053,16 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
           </sc-for>
         </div>
       </div>
+      <div style="margin: 0 16px; padding: 16px; border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-card); display: flex; flex-direction: column; gap: 12px">
+        <span style="font-size: var(--t-sub); font-weight: 700">ふりかえりと次の一手</span>
+        <sc-for list="{{hl.insight}}" as="hi" hint-placeholder-count="3">
+          <div style="display: flex; gap: 12px; align-items: baseline">
+            <span style="flex: 0 0 36px; font-size: var(--t-cap); font-weight: 700; color: var(--accent)">{{hi.label}}</span>
+            <span style="font-size: var(--t-sub); line-height: 1.65">{{hi.text}}</span>
+          </div>
+        </sc-for>
+        <span style="font-size: var(--t-cap); color: var(--label2); line-height: 1.6">{{hl.insightSrc}}</span>
+      </div>
       <p style="margin: 0; padding: 0 20px; font-size: var(--t-cap); color: var(--label2); line-height: 1.6">{{hl.note}}</p>
     </sc-if>
   </section>
@@ -1609,7 +1619,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=113"></script>
-<script src="app.js?v=113"></script>
+<script src="config.js?v=114"></script>
+<script src="app.js?v=114"></script>
 </body>
 </html>

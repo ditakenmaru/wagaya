@@ -2757,7 +2757,7 @@
     });
 
     /* 健康（見るだけ）：直近7日の歩数と、犬の散歩。中身は health API（人1の鍵だけ）から、タブを開いた時に読む */
-    var H0 = st.health, hl = { ok: false, hasMsg: false, msg: '', cards: [], cols: [], hero: {}, goalLine: '', chartH: '', note: '', reload: function () { self.loadHealth(); } };
+    var H0 = st.health, hl = { ok: false, hasMsg: false, msg: '', cards: [], cols: [], insight: [], insightSrc: '', hero: {}, goalLine: '', chartH: '', note: '', reload: function () { self.loadHealth(); } };
     if (D.canHealth) {
       var HD = H0 && H0.data;
       hl.msg = !H0 ? '読み込み中…' : H0.st === 'cfg' ? 'まだ歩数のシートにつながっていません。' : H0.st === 'err' ? '読み込めませんでした。右上の「更新」でもう一度。' : '';
@@ -2788,6 +2788,28 @@
             aria: (last ? '今日' : (d.getMonth() + 1) + '月' + d.getDate() + '日') + '、' + (x.steps == null ? '歩数なし' : x.steps + '歩' + (hit ? '、8000歩に届いた' : '')) + '、' + (x.walk ? '散歩した' : '散歩の記録なし')
           };
         });
+        /* ふりかえり（AIではなく、数字から決まる文）：今日までの7日の事実 → 今日の次の一手 → 次の段階。昨日までの日だけで平均を出す（今日は途中の数字なので） */
+        var past = HD.days.slice(0, -1).filter(function (x) { return x.steps != null; }), nf = function (n) { return Math.round(n).toLocaleString('ja-JP'); };
+        var avgOf = function (a) { return a.length ? a.reduce(function (t, x) { return t + x.steps; }, 0) / a.length : 0; };
+        var items = [], hh = new Date().getHours(), tWalk = td.walk;
+        if (!past.length) items.push({ label: '分析', text: 'まだ昨日までの歩数がたまっていません。寝る前に送ると、平均や散歩との関係がここに出ます。' });
+        else {
+          var best = past.reduce(function (m, x) { return x.steps > m.steps ? x : m; }, past[0]), hitN = past.filter(function (x) { return x.steps >= G; }).length, streak = 0;
+          for (var k = HD.days.length - 2; k >= 0 && HD.days[k].steps != null && HD.days[k].steps >= G; k--) streak++;
+          var wk = past.filter(function (x) { return x.walk; }), nw = past.filter(function (x) { return !x.walk; });
+          var t1 = '昨日までの' + past.length + '日の平均は ' + nf(avgOf(past)) + '歩（最高 ' + nf(best.steps) + '歩）。8,000歩の日は ' + hitN + '日' + (streak >= 2 ? '、いま ' + streak + '日連続' : '') + '。';
+          if (wk.length >= 2 && nw.length >= 2) t1 += ' 散歩した日の平均は ' + nf(avgOf(wk)) + '歩、しなかった日は ' + nf(avgOf(nw)) + '歩。';
+          items.push({ label: '分析', text: t1 });
+        }
+        if (tS == null) items.push({ label: '今日', text: '今日の歩数は、送ると出ます。' });
+        else if (tS >= G) items.push({ label: '今日', text: '今日は8,000歩に届きました。明日も同じ時刻に歩き出せると、続きます。' });
+        else if (hh >= 21) items.push({ label: '今日', text: '今日はここまで。夜遅い運動は翌日に響くので、明日の朝の散歩で取り戻しましょう。' });
+        else items.push({ label: '今日', text: '8,000歩まであと ' + nf(G - tS) + '歩。ふつうより少し速い歩き（約100歩/分）なら約' + Math.ceil((G - tS) / 100) + '分で届きます。' + (hh < 17 ? '17〜18時の空き時間に歩くのがおすすめです。' : '') });
+        if (HD.walks < HD.walkGoal) items.push({ label: '次', text: '散歩は直近7日で ' + HD.walks + '回。あと ' + (HD.walkGoal - HD.walks) + '回で週' + HD.walkGoal + '回です。時刻を決めて出ると続きやすくなります。' });
+        else if (HD.stepDays >= 5) items.push({ label: '次', text: '歩数も散歩も目標に届いています。次の段階は、ガイドにある筋トレ週2〜3日です（始めたら、来店の記録をここに足せます）。' });
+        else items.push({ label: '次', text: '散歩は週' + HD.walkGoal + '回に届いています。次は、早歩きの時間を少し延ばして、8,000歩の日を増やしましょう。' });
+        hl.insight = items;
+        hl.insightSrc = '目安は厚労省「健康づくりのための身体活動・運動ガイド2023」。数字から決まる機械的なひとことで、医療のアドバイスではありません。運動は主治医の方針に沿って。';
         var um = String(HD.updated || '').match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})/);
         hl.note = '歩数は寝る前に送った値です。' + (um ? '最後の更新：' + Number(um[2]) + '/' + Number(um[3]) + ' ' + um[4] + ':' + um[5] : '');
       }
