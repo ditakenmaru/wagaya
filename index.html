@@ -517,6 +517,18 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
     <sc-if value="{{flowEmpty}}" hint-placeholder-val="{{ false }}">
       <p style="margin: 0; padding: 0 4px; font-size: var(--t-sub); color: var(--label2)">この人の担当は今日はありません。</p>
     </sc-if>
+    <sc-if value="{{flowSkipHas}}" hint-placeholder-val="{{ false }}">
+      <div role="group" aria-label="今日キャンセルした担当" style="display: flex; flex-direction: column; padding: 4px 4px 0">
+        <span style="font-size: var(--t-cap); font-weight: 700; color: var(--label2)">今日はキャンセル</span>
+        <sc-for list="{{flowSkip}}" as="sk" hint-placeholder-count="0">
+          <div style="display: flex; align-items: center; gap: 8px; min-height: 48px">
+            <span style="min-width: 44px; flex-shrink: 0; font-size: var(--t-sub); color: var(--label3)">{{sk.time}}</span>
+            <span style="flex: 1; min-width: 0; font-size: var(--t-sub); color: var(--label2); text-decoration: line-through">{{sk.task}}</span>
+            <button type="button" onClick="{{sk.undo}}" aria-label="{{sk.aria}}" class="btn btn-gray" style="min-height: 44px; padding: 0 16px; font-size: var(--t-foot)">戻す</button>
+          </div>
+        </sc-for>
+      </div>
+    </sc-if>
     </sc-if>
     <sc-if value="{{more.flow.show}}" hint-placeholder-val="{{ false }}">
       <button type="button" onClick="{{more.flow.go}}" style="{{more.flow.style}}">{{more.flow.label}}</button>
@@ -1012,47 +1024,82 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
     </div>
     <sc-if value="{{hl.hasMsg}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 0 20px; font-size: var(--t-sub); color: var(--label2); line-height: 1.6">{{hl.msg}}</p></sc-if>
     <sc-if value="{{hl.ok}}" hint-placeholder-val="{{ true }}">
-      <div style="display: flex; align-items: center; gap: 20px; margin: 0 16px; padding: 18px; border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-card)">
+      <div style="display: flex; align-items: center; gap: 20px; margin: 0 16px; padding: 18px; border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-card); animation: rise .45s cubic-bezier(.2,.8,.2,1) both">
         <div aria-hidden="true" style="{{hl.hero.ring}}"><div style="{{hl.hero.hole}}"><span style="font-size: var(--t-title); font-weight: 700; color: var(--accent)">{{hl.hero.pct}}</span></div></div>
         <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
           <span style="font-size: var(--t-cap); font-weight: 700; color: var(--label2)">今日の歩数</span>
           <span style="font-size: var(--t-title); font-weight: 700; line-height: 1.3">{{hl.hero.big}}</span>
           <span style="font-size: var(--t-sub); color: var(--label2); line-height: 1.5">{{hl.hero.sub}}</span>
+          <sc-if value="{{hl.hero.hasAvg}}" hint-placeholder-val="{{ true }}"><span style="font-size: var(--t-cap); color: var(--label2)">{{hl.hero.avg}}</span></sc-if>
         </div>
       </div>
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 16px">
         <sc-for list="{{hl.cards}}" as="hc" hint-placeholder-count="2">
-          <div style="display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-card)">
-            <div aria-hidden="true" style="{{hc.ring}}"><div style="{{hc.hole}}"><span style="font-size: var(--t-sub); font-weight: 700">{{hc.center}}</span></div></div>
-            <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
-              <span style="font-size: var(--t-cap); font-weight: 700; color: var(--label2)">{{hc.label}}</span>
+          <div style="display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-card)">
+            <span style="font-size: var(--t-cap); font-weight: 700; color: var(--label2); white-space: nowrap">{{hc.label}}<span style="font-weight: 400">（7日）</span></span>
+            <div style="display: flex; align-items: center; gap: 12px">
+              <div aria-hidden="true" style="{{hc.ring}}"><div style="{{hc.hole}}"><span style="font-size: var(--t-sub); font-weight: 700">{{hc.center}}</span></div></div>
               <span style="{{hc.stateStyle}}">{{hc.state}}</span>
             </div>
           </div>
         </sc-for>
       </div>
-      <div style="margin: 0 16px; padding: 16px 14px 12px; border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-card); display: flex; flex-direction: column; gap: 10px">
-        <div style="display: flex; align-items: baseline; justify-content: space-between">
-          <span style="font-size: var(--t-sub); font-weight: 700">この7日</span>
-          <span style="font-size: var(--t-cap); color: var(--label2)">点線＝8,000歩　●＝散歩した日</span>
+      <div style="margin: 0 16px; padding: 12px 14px 14px; border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-card); display: flex; flex-direction: column; gap: 10px">
+        <div role="group" aria-label="期間" style="display: flex; gap: 2px; padding: 2px; border-radius: 10px; background: var(--fill)">
+          <sc-for list="{{hl.ranges}}" as="hr" hint-placeholder-count="4"><button type="button" aria-pressed="{{hr.pressed}}" onClick="{{hr.pick}}" style="{{hr.style}}">{{hr.label}}</button></sc-for>
         </div>
-        <div style="{{hl.chartH}}">
-          <div aria-hidden="true" style="{{hl.goalLine}}"></div>
-          <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 6px; height: 100%; position: relative">
-            <sc-for list="{{hl.cols}}" as="hk" hint-placeholder-count="7">
-              <div role="group" aria-label="{{hk.aria}}" style="flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%">
-                <span style="{{hk.valStyle}}">{{hk.val}}</span>
-                <span style="{{hk.bar}}"></span>
-              </div>
-            </sc-for>
-          </div>
+        <div style="display: flex; flex-direction: column; gap: 2px; padding: 4px 2px 0">
+          <span style="font-size: var(--t-cap); font-weight: 700; color: var(--label2)">1日の平均</span>
+          <span style="font-size: 28px; font-weight: 700; line-height: 1.2; letter-spacing: -.5px">{{hl.avgBig}}<span style="margin-left: 4px; font-size: var(--t-sub); font-weight: 600; color: var(--label2)">歩</span></span>
+          <span style="font-size: var(--t-cap); color: var(--label2)">{{hl.rangeLabel}}</span>
+          <sc-if value="{{hl.hasCmp}}" hint-placeholder-val="{{ false }}"><span style="{{hl.cmpStyle}}; margin-top: 4px">{{hl.cmp}}</span></sc-if>
         </div>
-        <div aria-hidden="true" style="display: flex; justify-content: space-between; gap: 6px">
-          <sc-for list="{{hl.cols}}" as="hk" hint-placeholder-count="7">
-            <div style="flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 6px"><span style="{{hk.dayStyle}}">{{hk.day}}</span><span style="{{hk.dot}}"></span></div>
-          </sc-for>
+        <img src="{{hl.chart.src}}" alt="{{hl.chart.alt}}" style="display: block; width: 100%; height: auto; animation: rise .4s cubic-bezier(.2,.8,.2,1) both">
+        <div aria-hidden="true" style="display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--t-cap); color: var(--label2)">
+          <span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: var(--accent)"></span>8,000歩以上</span>
+          <span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 16px; height: 2.5px; border-radius: 2px; background: var(--label)"></span>{{hl.legendLine}}</span>
+          <span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 16px; border-top: 2px dashed var(--accent)"></span>目安</span>
+          <sc-if value="{{hl.dotsLegend}}" hint-placeholder-val="{{ true }}"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 7px; height: 7px; border-radius: 50%; background: var(--accent)"></span>散歩</span></sc-if>
         </div>
       </div>
+      <sc-if value="{{hl.hasRecords}}" hint-placeholder-val="{{ true }}">
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0 16px">
+          <sc-for list="{{hl.records}}" as="rc" hint-placeholder-count="3">
+            <div style="display: flex; flex-direction: column; gap: 2px; padding: 12px; border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-card); min-width: 0">
+              <span style="font-size: var(--t-cap); font-weight: 700; color: var(--label2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{rc.label}}</span>
+              <span style="font-size: var(--t-title); font-weight: 700; line-height: 1.2">{{rc.value}}<span style="margin-left: 2px; font-size: var(--t-cap); font-weight: 600; color: var(--label2)">{{rc.unit}}</span></span>
+              <span style="font-size: var(--t-cap); color: var(--label2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{rc.sub}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </sc-if>
+      <sc-if value="{{hl.hasWeekday}}" hint-placeholder-val="{{ true }}">
+        <div style="margin: 0 16px; padding: 16px 14px 12px; border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-card); display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; align-items: baseline; justify-content: space-between"><span style="font-size: var(--t-sub); font-weight: 700">曜日ごとの平均</span><span style="font-size: var(--t-cap); color: var(--label2)">直近12週</span></div>
+          <div style="position: relative; height: 94px; padding-top: 22px; box-sizing: border-box">
+            <div aria-hidden="true" style="{{hl.goalLineWk}}"></div>
+            <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 6px; height: 100%; position: relative">
+              <sc-for list="{{hl.weekday}}" as="wk" hint-placeholder-count="7">
+                <div role="img" aria-label="{{wk.aria}}" style="flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%"><span style="{{wk.valStyle}}">{{wk.val}}</span><span style="{{wk.bar}}"></span></div>
+              </sc-for>
+            </div>
+          </div>
+          <div aria-hidden="true" style="display: flex; justify-content: space-between; gap: 6px"><sc-for list="{{hl.weekday}}" as="wk" hint-placeholder-count="7"><span style="flex: 1 1 0; text-align: center; font-size: var(--t-cap); color: var(--label2)">{{wk.label}}</span></sc-for></div>
+          <span style="font-size: var(--t-sub); line-height: 1.6">{{hl.weekdayNote}}</span>
+        </div>
+      </sc-if>
+      <sc-if value="{{hl.hasWalk}}" hint-placeholder-val="{{ true }}">
+        <div style="margin: 0 16px; padding: 16px 14px; border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-card); display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; align-items: baseline; justify-content: space-between"><span style="font-size: var(--t-sub); font-weight: 700">散歩と歩数</span><span style="font-size: var(--t-cap); color: var(--label2)">直近90日の1日平均</span></div>
+          <sc-for list="{{hl.walkRows}}" as="wr" hint-placeholder-count="2">
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <div style="display: flex; justify-content: space-between; font-size: var(--t-cap)"><span style="font-weight: 700">{{wr.label}}<span style="margin-left: 6px; font-weight: 400; color: var(--label2)">{{wr.n}}</span></span><span style="font-weight: 700">{{wr.val}}</span></div>
+              <div style="height: 12px; border-radius: 6px; background: var(--fill)"><div style="{{wr.bar}}"></div></div>
+            </div>
+          </sc-for>
+          <span style="font-size: var(--t-sub); line-height: 1.6">{{hl.walkNote}}</span>
+        </div>
+      </sc-if>
       <div style="margin: 0 16px; padding: 16px; border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-card); display: flex; flex-direction: column; gap: 12px">
         <span style="font-size: var(--t-sub); font-weight: 700">ふりかえりと次の一手</span>
         <sc-for list="{{hl.insight}}" as="hi" hint-placeholder-count="3">
@@ -1619,7 +1666,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=115"></script>
-<script src="app.js?v=115"></script>
+<script src="config.js?v=116"></script>
+<script src="app.js?v=116"></script>
 </body>
 </html>

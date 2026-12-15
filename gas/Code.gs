@@ -18,7 +18,7 @@ var TZ = 'Asia/Tokyo';
 var DOWS = ['日', '月', '火', '水', '木', '金', '土'];
 var SESSION_DAYS = 180;
 var SNAP_SECONDS = 600;   // まとめたデータを覚えておく時間（予定・写真の更新の目安）
-var API_VERSION = 35;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
+var API_VERSION = 36;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
 var BACKUP_KEEP = 8;      // バックアップを何週分残すか
 
 /* 各シートの見出し（setupで足りない列を足すのに使う。並べ替えは自由） */
@@ -1710,6 +1710,7 @@ function museHistory(req, me, owner) {
    歩数は、家族用とは別のスプレッドシート（設定「健康シートのID」）の「歩数」シートにある（A=日付 B=歩数 C=更新時刻。1日1行）。
    読むのは health の時だけ。人1のログインでなければ何も返さない（bootには旗だけ）。ID・歩数・URLはこのリポジトリに置かない */
 var HEALTH_STEP_GOAL = 8000;   /* 厚労省「健康づくりのための身体活動・運動ガイド2023」の歩行 約8,000歩/日 */
+var HEALTH_HIST_DAYS = 730;   // 健康タブの長い図に返す日数（2年。歩数か散歩のある最初の日から）
 var HEALTH_WALK_GOAL = 5;      /* 直近7日で、犬の散歩を5回 */
 function healthOwner(me) { return !!me && me.who === people().list[0].name; }
 
@@ -1775,10 +1776,18 @@ function healthFor(req, me) {
     return { date: d, steps: steps[d] ? steps[d].n : null, by10: n10, walk: !!walked[d] || auto, auto: auto && !walked[d] };
   });
   var latest = ''; dates.forEach(function (d) { if (steps[d] && steps[d].at) latest = steps[d].at; });
+  /* 長い期間（v116）：今日から HEALTH_HIST_DAYS 日前まで、歩数か散歩のある最初の日から今日までを [日付, 歩数か null, 散歩 1/0] で返す（移動平均・月・年の図に使う）。散歩はアプリのチェックだけ */
+  var hist = [], h0 = '';
+  for (var j = HEALTH_HIST_DAYS - 1; j >= 0; j--) {
+    var hd = ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate() - j)), hs = steps[hd] ? steps[hd].n : null;
+    if (!h0 && hs == null && !walked[hd]) continue;
+    h0 = h0 || hd;
+    hist.push([hd, hs == null ? null : hs, walked[hd] ? 1 : 0]);
+  }
   return { ok: true, health: {
     days: days, stepGoal: HEALTH_STEP_GOAL, walkGoal: HEALTH_WALK_GOAL,
     stepDays: days.filter(function (x) { return x.steps != null && x.steps >= HEALTH_STEP_GOAL; }).length,
-    walks: days.filter(function (x) { return x.walk; }).length, walkAuto: days.filter(function (x) { return x.auto; }).length, walkTh: th, updated: latest } };
+    walks: days.filter(function (x) { return x.walk; }).length, walkAuto: days.filter(function (x) { return x.auto; }).length, walkTh: th, updated: latest, hist: hist } };
 }
 
 /* 今の一覧（Museが重ならないように足したり、相談に使ったりする）。日記・写真・申し送りの他人宛ては出さない */

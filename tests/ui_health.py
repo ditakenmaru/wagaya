@@ -1,4 +1,4 @@
-"""健康タブ（v115。見本モード＝架空の数字）。人1にだけ出る・ホームには出ない・人2には出ない。python3 -m http.server 8765 を立ててから実行"""
+"""健康タブ（v116。見本モード＝架空の数字）。人1にだけ出る・ホームには出ない・人2には出ない。python3 -m http.server 8765 を立ててから実行"""
 import os
 from playwright.sync_api import sync_playwright
 PORT = os.environ.get('WAGAYA_PORT', '8765')
@@ -20,8 +20,17 @@ with sync_playwright() as p:
     t = pg.inner_text('[data-sec="health"]')
     ok('5/5' in t and '4/7' in t, '人1: 歩数の日数と散歩の回数のカード（%s）' % t.replace('\n', ' ')[:80])
     ok('まだありません' in t and '7日' in t, '人1: 7日分の歩数と、今日はまだの表示')
-    ok(pg.locator('[data-sec="health"] [role=group]').count() == 7, '人1: 7日分の棒')
-    ok('ふりかえりと次の一手' in t and '昨日までの6日の平均は' in t and '散歩した日の平均' in t and '医療のアドバイスではありません' in t, '人1: 分析・今日・次の一手が出る（数字から決まる文）')
+    img = pg.locator('[data-sec="health"] img')
+    ok(img.count() == 1 and (img.get_attribute('src') or '').startswith('data:image/svg+xml'), '人1: 期間の図（SVG）が出る')
+    for name in ['月', '6か月', '年', '週']:
+        src0 = img.get_attribute('src'); pg.get_by_role('button', name=name, exact=True).click(); pg.wait_for_timeout(300)
+        ok(pg.get_by_role('button', name=name, exact=True).get_attribute('aria-pressed') == 'true', '人1: 期間「%s」を選べる' % name)
+    t = pg.inner_text('[data-sec="health"]')
+    ok('1日の平均' in t and '移動平均' in t, '人1: 平均と移動平均の凡例')
+    ok('最高' in t and '30日の達成' in t, '人1: 記録のカード')
+    ok('曜日ごとの平均' in t and 'いちばん少なく' in t, '人1: 曜日ごとの平均')
+    ok('散歩と歩数' in t and '散歩した日' in t, '人1: 散歩した日としなかった日')
+    ok('ふりかえりと次の一手' in t and '直近30日の平均は' in t and '医療のアドバイスではありません' in t, '人1: 分析・今日・次の一手が出る（数字から決まる文）')
     ok(pg.locator('[data-sec="health"] input, [data-sec="health"] textarea').count() == 0, '入力欄は無い（見るだけ）')
     pg.screenshot(path='/tmp/health.png')
     ok(not errs, 'JSエラーなし ' + str(errs))
