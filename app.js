@@ -2774,7 +2774,7 @@
       hl.hasMsg = !!hl.msg;
       if (HD && HD.days && H0.st !== 'cfg') {
         /* 計算と図づくりは、中身・期間・ダークかどうか・時（文の切り替え）が変わった時だけ（描き直しのたびに作らない） */
-        var hvKey = [H0.at, st.hlRange, window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches, new Date().getHours(), ymd(new Date())].join('|');
+        var hvKey = [H0.at, st.hlRange, !!st.hlMore, !!st.hlNote, window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches, new Date().getHours(), ymd(new Date())].join('|');
         if (self._hvKey !== hvKey || !self._hv) { self._hv = self.healthView(HD); self._hvKey = hvKey; }
         hl = Object.assign(hl, self._hv); hl.ok = true;
       }
@@ -3605,7 +3605,7 @@
     var mean = function (a) { return a.length ? a.reduce(function (t, v) { return t + v; }, 0) / a.length : null; };
     var yest = addD(todayS, -1);
     var css = function (k, dflt) { try { var v = getComputedStyle(document.documentElement).getPropertyValue(k).trim(); return v || dflt; } catch (e) { return dflt; } };
-    var C = { accent: css('--hl', '#FF5A36'), walk: css('--hl-walk', '#21A35A'), soft: css('--hl-mid', 'rgba(255,90,54,.38)'), label: css('--label', '#000000'), label2: css('--label2', '#6C6C70'), card: css('--card', '#FFFFFF'), bar: 'rgba(142,142,147,.45)', grid: 'rgba(142,142,147,.22)' };
+    var C = { accent: css('--hl', '#FF5A36'), walk: css('--hl-walk', '#21A35A'), soft: css('--hl-low', 'rgba(255,106,61,.30)'), label: css('--label', '#000000'), label2: css('--label2', '#6C6C70'), card: css('--card', '#FFFFFF'), bar: 'rgba(142,142,147,.45)', grid: 'rgba(142,142,147,.22)' };
     var o = {};
 
     /* 今日の輪（一番目立たせるのはここだけ）と、週の目標の小さな輪 */
@@ -3620,7 +3620,7 @@
     var msg = tS == null ? '📱 iPhoneでアプリを開くと、今日の歩数が届きます' : tS >= G ? '🎉 今日の目安に届きました！' : hr >= 21 ? '🌙 今日はおつかれさま。続きは明日の朝に' : '👟 あと ' + nf(left) + '歩 ・ 早歩きで約' + Math.ceil(left / 100) + '分';
     var a1 = arc(70, tPct), a2 = arc(70, Math.max(0, tPct - 100));
     o.hero = { len: a1.len, off: a1.off, ringStyle: a1.style, over: tPct > 100, len2: a2.len, off2: a2.off, ringStyle2: a2.style + '; animation-delay: .9s',
-      big: tS == null ? '—' : nf(tS), pct: tS == null ? '' : tPct + '%', msg: msg,
+      big: tS == null ? '—' : nf(tS), pct: tS == null ? '' : tPct + '%', unit: '/ ' + nf(G) + '歩', msg: msg,
       streak: streak >= 2 ? '🔥 ' + streak + '日連続 ' + nf(G) + '歩' : '', hasStreak: streak >= 2,
       stats: [{ k: '昨日', v: stepOf(yest) == null ? '—' : nf(stepOf(yest)) }, { k: '30日の平均', v: avg30 == null ? '—' : nf(avg30) }, { k: '今日の目安', v: nf(G) }] };
     /* 週の目標：輪の中に絵、下に直近7日の点（届いた日・散歩した日に色） */
@@ -3629,7 +3629,7 @@
       var a = arc(26, n / goal * 100), hit = n >= goal;
       return { icon: icon, label: label, len: a.len, off: a.off, ringStyle: a.style, col: col, soft: soft, n: n + '/' + goal,
         state: hit ? '達成！' : 'あと' + (goal - n) + unit, stateStyle: 'font-size: var(--t-cap); font-weight: 700; color: ' + (hit ? col : 'var(--label2)'),
-        dots: last7.map(function (x, i) { var on = hitOf(x); return { style: 'width: 9px; height: 9px; border-radius: 50%; background: ' + (on ? col : 'var(--fill)') + '; animation: pop .35s ' + (i * 0.05).toFixed(2) + 's both' }; }) };
+        dots: last7.map(function (x, i) { var on = hitOf(x), isT = i === last7.length - 1; return { day: isT ? '今' : wdN[parseYmd(x.date).getDay()], style: 'width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box; background: ' + (on ? col : 'var(--fill)') + (isT && !on ? '; border: 1.5px solid ' + col : '') + '; animation: pop .35s ' + (i * 0.05).toFixed(2) + 's both' }; }) };
     };
     o.cards = [mini('👟', nf(G) + '歩の日', HD.stepDays, 7, '日', 'var(--hl)', 'var(--hl-soft)', function (x) { return x.steps != null && x.steps >= G; }),
       mini('🐕', '犬の散歩', HD.walks, WG, '回', 'var(--hl-walk)', 'var(--hl-walk-soft)', function (x) { return !!x.walk; })];
@@ -3639,7 +3639,7 @@
     o.ranges = rgList.map(function (r) {
       var on = r[0] === rg;
       return { label: r[1], pressed: on ? 'true' : 'false', pick: function () { self.setState({ hlRange: r[0] }); },
-        style: 'flex: 1 1 0; min-height: 36px; border: none; border-radius: 8px; font-size: var(--t-foot); font-weight: 600; cursor: pointer; font-family: inherit; transition: background-color .2s, box-shadow .2s; ' + (on ? 'background: var(--hl); color: #FFFFFF; box-shadow: 0 2px 8px var(--hl-mid)' : 'background: transparent; color: var(--label2)') };
+        style: 'flex: 1 1 0; min-height: 32px; border: none; border-radius: 7px; font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; transition: background-color .2s, box-shadow .2s; ' + (on ? 'background: var(--seg-on); color: var(--label); box-shadow: 0 3px 8px rgba(0,0,0,.12), 0 1px 1px rgba(0,0,0,.04)' : 'background: transparent; color: var(--label)') };
     });
     var bars = [], prevAvg = null, curVals = [], lineName = '7日移動平均', rangeLabel = '', dots = false;
     var ma7 = function (d) { var a = vals(datesBack(d, 7)); return a.length >= 4 ? mean(a) : null; };
@@ -3689,8 +3689,8 @@
     if (cur != null && prevAvg) {
       var pc = Math.round((cur - prevAvg) / prevAvg * 100);
       o.hasCmp = true;
-      o.cmp = (pc > 0 ? '▲ ' : pc < 0 ? '▼ ' : '') + (pc === 0 ? '前の期間と同じ' : '前の期間より' + Math.abs(pc) + '%' + (pc > 0 ? '多い' : '少ない'));
-      o.cmpStyle = 'align-self: flex-start; padding: 3px 10px; border-radius: var(--r-chip); font-size: var(--t-cap); font-weight: 700; ' + (pc > 0 ? 'background: var(--hl-walk-soft); color: var(--hl-walk)' : 'background: var(--hl-soft); color: var(--hl)');
+      o.cmp = pc === 0 ? '前の期間と同じ' : (pc > 0 ? '▲ 前の期間 +' + pc + '%' : '前の期間 −' + Math.abs(pc) + '%');
+      o.cmpStyle = 'align-self: flex-start; padding: 3px 10px; border-radius: var(--r-chip); font-size: var(--t-cap); font-weight: 700; ' + (pc > 0 ? 'background: var(--hl-walk-soft); color: var(--hl-walk)' : 'background: var(--fill); color: var(--label2)');
     }
     o.legendLine = lineName; o.legendHit = nf(G) + '歩以上'; o.legendGoal = '目安 ' + nf(G) + '歩';
     o.chart = { src: this.healthSvg(bars, G, C, dots), alt: (rg === 'W' ? 'この7日' : rg === 'M' ? 'この30日' : rg === '6M' ? 'この6か月' : 'この1年') + 'の歩数。1日平均 ' + (cur == null ? 'なし' : nf(cur) + '歩') + '。' + bars.filter(function (b) { return b.v != null && b.label; }).map(function (b) { return b.label + ' ' + nf(b.v); }).slice(-7).join('、') };
@@ -3704,11 +3704,11 @@
       hk.forEach(function (d) { run = M[d].s >= G ? (prevD2 && addD(prevD2, 1) === d ? run + 1 : 1) : 0; longest = Math.max(longest, run); prevD2 = d; });   /* 歩数の無い日をはさむと切れる */
       var last30 = datesBack(yest, 30).filter(function (d) { return stepOf(d) != null; }), hit30 = last30.filter(function (d) { return stepOf(d) >= G; }).length;
       o.records = [
-        { icon: '🏆', label: '最高', value: nf(M[best].s), unit: '歩', sub: parseYmd(best).getFullYear() + '年' + md(best), bg: 'var(--hl-gold-soft)' },
-        { icon: '🔥', label: '最長連続', value: String(longest), unit: '日', sub: nf(G) + '歩以上', bg: 'var(--hl-soft)' },
-        { icon: '🎯', label: '30日の達成', value: last30.length ? String(Math.round(hit30 / last30.length * 100)) : '—', unit: '%', sub: hit30 + '/' + last30.length + '日', bg: 'var(--hl-walk-soft)' }
+        { trophy: true, label: '最高', value: nf(M[best].s), unit: '歩', sub: parseYmd(best).getFullYear() + '年' + md(best) },
+        { flame: true, label: '最長連続', value: String(longest), unit: '日', sub: nf(G) + '歩以上' },
+        { target: true, label: '30日の達成', value: last30.length ? String(Math.round(hit30 / last30.length * 100)) : '—', unit: '%', sub: hit30 + '/' + last30.length + '日' }
       ];
-      o.records.forEach(function (r) { r.style = 'display: flex; flex-direction: column; gap: 2px; padding: 12px; border-radius: var(--r-card); background: ' + r.bg + '; min-width: 0; animation: rise .45s cubic-bezier(.2,.8,.2,1) both'; });
+      o.records.forEach(function (r) { r.style = 'display: flex; flex-direction: column; gap: 2px; padding: 12px; border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-card); min-width: 0; animation: rise .45s cubic-bezier(.2,.8,.2,1) both'; });
     }
 
     /* 曜日のくせ（直近12週。各曜日2日以上ある時） */
@@ -3722,11 +3722,11 @@
       o.weekday = wkAvg.map(function (x, i) {
         var low = x === weak, heat = mxw > mn ? (x.v - mn) / (mxw - mn) : 1;
         return { label: wdN[x.dw], val: (x.v / 1000).toFixed(1) + 'k', aria: wdN[x.dw] + '曜の平均 ' + nf(x.v) + '歩' + (low ? '（いちばん少ない）' : ''),
-          bar: 'width: 100%; max-width: 28px; height: ' + Math.max(4, Math.round(x.v / mx * 72)) + 'px; border-radius: 8px 8px 4px 4px; transform-origin: bottom; animation: hlGrow .6s ' + (i * 0.05).toFixed(2) + 's cubic-bezier(.2,.8,.2,1) both; background: color-mix(in srgb, var(--hl) ' + Math.round(30 + heat * 70) + '%, transparent)' + (low ? '; outline: 2px dashed var(--hl); outline-offset: 2px' : ''),
-          valStyle: 'font-size: 11px; font-weight: 700; margin-bottom: 6px; color: ' + (low ? 'var(--hl)' : 'var(--label2)') };
+          bar: 'width: 100%; max-width: 28px; height: ' + Math.max(4, Math.round(x.v / mx * 72)) + 'px; border-radius: 8px 8px 4px 4px; transform-origin: bottom; animation: hlGrow .6s ' + (i * 0.05).toFixed(2) + 's cubic-bezier(.2,.8,.2,1) both; background: ' + (x.v >= G ? 'linear-gradient(#FF8A3D, var(--hl))' : 'var(--hl-low)'),
+          valStyle: 'font-size: 11px; font-weight: 700; margin-bottom: 4px; color: var(--label2)', low: low, dayStyle: 'flex: 1 1 0; text-align: center; font-size: var(--t-cap); ' + (low ? 'font-weight: 700; color: var(--hl)' : 'color: var(--label2)') };
       });
       o.goalLineWk = 'position: absolute; left: 0; right: 0; bottom: ' + Math.round(G / mx * 72) + 'px; border-top: 1.5px dashed var(--label3); opacity: .7';
-      o.weekdayNote = wdN[weak.dw] + '曜がいちばん少なく（点線の枠）、平均 ' + nf(weak.v) + '歩です。ここが伸びしろです。';
+      o.weekdayNote = wdN[weak.dw] + '曜が伸びしろ（平均 ' + nf(weak.v) + '歩）';
     }
 
     /* 年ごとの1日平均（60日以上ある年。今年は昨日まで） */
@@ -3748,8 +3748,8 @@
     if (o.hasWalk) {
       var ay = mean(wy), an = mean(wn), mw = Math.max(ay, an, G);
       walkGain = ay - an;
-      var row = function (label, v, n, on) { return { label: label, val: nf(v) + '歩', n: n + '日', bar: 'height: 14px; border-radius: 7px; width: ' + Math.max(4, Math.round(v / mw * 100)) + '%; background: ' + (on ? 'linear-gradient(90deg, var(--hl-walk), color-mix(in srgb, var(--hl-walk) 70%, #FFFFFF))' : 'var(--label3)') + '; animation: hlBar .8s cubic-bezier(.2,.8,.2,1) both' }; };
-      o.walkRows = [row('🐕 散歩した日', ay, wy.length, true), row('しなかった日', an, wn.length, false)];
+      var row = function (label, v, n, on) {  /* 散歩は緑の帯、しなかった日は灰色 */ return { label: label, val: nf(v) + '歩', n: n + '日', bar: 'height: 14px; border-radius: 7px; width: ' + Math.max(4, Math.round(v / mw * 100)) + '%; background: ' + (on ? 'linear-gradient(90deg, var(--hl-walk), color-mix(in srgb, var(--hl-walk) 70%, #FFFFFF))' : 'var(--label3)') + '; animation: hlBar .8s cubic-bezier(.2,.8,.2,1) both' }; };
+      o.walkRows = [row('散歩した日', ay, wy.length, true), row('しなかった日', an, wn.length, false)];
       o.walkNote = walkGain > 0 ? '散歩した日は、しなかった日より 1日 ' + nf(walkGain) + '歩多く歩いています。' : '散歩した日としなかった日で、歩数に大きな差はありません。';
     }
 
@@ -3759,10 +3759,10 @@
     if (a30 == null) items.push({ label: '分析', text: 'まだ昨日までの歩数がたまっていません。たまると、平均や傾向がここに出ます。' });
     else {
       var t1 = '直近30日の平均は ' + nf(a30) + '歩';
-      if (p30) { var pc3 = Math.round((a30 - p30) / p30 * 100); t1 += Math.abs(pc3) < 5 ? '。その前の30日とほぼ同じです。' : '。その前の30日より ' + Math.abs(pc3) + '%' + (pc3 > 0 ? '増えています。' : '減っています。'); }
-      else t1 += '。';
-      if (a30 < G) t1 += ' 目安の' + nf(G) + '歩まで、1日あと約' + nf(G - a30) + '歩（早歩きで約' + Math.ceil((G - a30) / 100) + '分）です。';
-      else t1 += ' 目安の' + nf(G) + '歩を、平均で超えています。';
+      t1 += '。';
+      if (a30 >= G) t1 += '目安の' + nf(G) + '歩を、平均で超えています。';
+      if (p30) { var pc3 = Math.round((a30 - p30) / p30 * 100); t1 += Math.abs(pc3) < 5 ? 'その前の30日とほぼ同じペースです。' : pc3 > 0 ? 'その前の30日より' + pc3 + '%増えています。' : 'その前の30日よりは少し減り気味（−' + Math.abs(pc3) + '%）。'; }
+      if (a30 < G) t1 += '目安の' + nf(G) + '歩まで、1日あと約' + nf(G - a30) + '歩（早歩きで約' + Math.ceil((G - a30) / 100) + '分）です。';
       items.push({ label: '分析', text: t1 });
     }
     if (weak && weak.v < G) { var add = Math.min(1500, G - weak.v); var mins = Math.max(5, Math.ceil(add / 100 / 5) * 5); items.push({ label: '曜日', text: wdN[weak.dw] + '曜がいちばん少ない日です（平均 ' + nf(weak.v) + '歩）。' + wdN[weak.dw] + '曜に' + mins + '分歩く時間を予定に入れると、その日は約' + nf(add) + '歩増えて' + (add >= G - weak.v ? '目安に届きます。' : '目安に近づきます。') + '曜日を決めた小さな習慣は、続きやすい手です。' }); }
@@ -3773,11 +3773,15 @@
     if (HD.walks < WG) items.push({ label: '次', text: '散歩は直近7日で ' + HD.walks + '回。あと ' + (WG - HD.walks) + '回で週' + WG + '回です。' + (walkGain > 500 ? '散歩した日は、1日約' + nf(walkGain) + '歩多く歩けています。' : '') + '時刻を決めて出ると続きやすくなります。' });
     else if (HD.stepDays >= 5) items.push({ label: '次', text: '歩数も散歩も目標に届いています。次の段階は、ガイドにある筋トレ週2〜3日です（始めたら、記録をここに足せます）。' });
     else items.push({ label: '次', text: '散歩は週' + WG + '回に届いています。次は、早歩きの時間を少し延ばして、' + nf(G) + '歩の日を増やしましょう。' });
-    var ICON = { '分析': '📊', '曜日': '📅', '今日': '☀️', '次': '🚀' };
-    items.forEach(function (x) { x.icon = ICON[x.label] || '•'; });
-    o.insight = items;
+    var nx = items.filter(function (x) { return x.label === '次'; })[0];
+    o.next = nx ? nx.text : ''; o.hasNext = !!nx;
+    o.insight = items.filter(function (x) { return x.label === '分析' || x.label === '曜日'; });   /* 「今日」は上の輪のひとことと同じなので出さない */
+    o.moreOpen = !!st.hlMore; o.moreLabel = st.hlMore ? 'くわしく見るを閉じる' : 'くわしく見る'; o.moreAria = st.hlMore ? 'true' : 'false';
+    o.toggleMore = function () { self.setState({ hlMore: !self.state.hlMore }); };
+    o.noteOpen = !!st.hlNote; o.noteAria = st.hlNote ? 'true' : 'false'; o.toggleNote = function () { self.setState({ hlNote: !self.state.hlNote }); };
     o.insightSrc = '目安は厚労省「健康づくりのための身体活動・運動ガイド2023」。数字から決まる機械的なひとことで、医療のアドバイスではありません。運動は主治医の方針に沿って。';
     var um = String(HD.updated || '').match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})/);
+    o.updatedLabel = um ? Number(um[4]) + ':' + um[5] + ' 更新' : '';
     o.note = '歩数はiPhoneでアプリを開いた時に送られ、同じ日は最新の値になります。今日は途中の数字なので、平均には入れていません。散歩は「今日の流れ」でチェックした日です。' + (um ? '最後の更新：' + Number(um[2]) + '/' + Number(um[3]) + ' ' + um[4] + ':' + um[5] : '');
     return o;
   };
@@ -3792,29 +3796,32 @@
     var out = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '"><defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF8A3D"/><stop offset="1" stop-color="' + C.accent + '"/></linearGradient></defs>'];
     for (var g = 0; g <= vmax; g += step) {
       out.push('<line x1="' + pl + '" x2="' + (pl + cw) + '" y1="' + y(g).toFixed(1) + '" y2="' + y(g).toFixed(1) + '" stroke="' + C.grid + '" stroke-width="1"/>');
-      out.push('<text x="' + (W - 2) + '" y="' + (y(g) + 3.5).toFixed(1) + '" text-anchor="end" font-size="10" fill="' + C.label2 + '" ' + F + '>' + (g === 0 ? '0' : (g / 1000) + 'k') + '</text>');
+      if (Math.abs(y(g) - y(G)) > 10) out.push('<text x="' + (W - 2) + '" y="' + (y(g) + 3.5).toFixed(1) + '" text-anchor="end" font-size="10" fill="' + C.label2 + '" ' + F + '>' + (g === 0 ? '0' : (g / 1000) + 'k') + '</text>');   /* 目安の高さの目盛りは「目安」の字に替える */
     }
     bars.forEach(function (b, i) {
       var cx = pl + slot * (i + 0.5);
       if (b.v != null && b.v > 0) {
         var h = Math.max(2, b.v / vmax * ch), r = Math.min(5, bw / 2);
-        out.push('<rect x="' + (cx - bw / 2).toFixed(1) + '" y="' + (pt + ch - h).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="' + r.toFixed(1) + '" fill="' + (b.hit ? 'url(#hg)' : C.soft) + '"' + (b.faint ? ' opacity=".5"' : '') + '/>');
+        var rx = (cx - bw / 2).toFixed(1), ry = (pt + ch - h).toFixed(1);
+        if (b.faint) out.push('<rect x="' + rx + '" y="' + ry + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="' + r.toFixed(1) + '" fill="' + C.accent + '" fill-opacity=".12" stroke="' + C.accent + '" stroke-width="1.5" stroke-dasharray="3 3"/>');   /* 途中の日・週・月は点線の枠（目安未満の色と分ける） */
+        else out.push('<rect x="' + rx + '" y="' + ry + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="' + r.toFixed(1) + '" fill="' + (b.hit ? 'url(#hg)' : C.soft) + '"/>');
       }
       if (b.label) out.push('<text x="' + cx.toFixed(1) + '" y="' + (pt + ch + 15) + '" text-anchor="middle" font-size="10.5" font-weight="' + (b.strong ? '700' : '400') + '" fill="' + (b.strong ? C.label : C.label2) + '" ' + F + '>' + esc(b.label) + '</text>');
       if (dots && b.dot) out.push('<circle cx="' + cx.toFixed(1) + '" cy="' + (pt + ch + 28) + '" r="' + (n > 20 ? 2.4 : 3.4) + '" fill="' + C.walk + '"/>');
     });
     /* 目標の点線 */
     out.push('<line x1="' + pl + '" x2="' + (pl + cw) + '" y1="' + y(G).toFixed(1) + '" y2="' + y(G).toFixed(1) + '" stroke="' + C.label2 + '" stroke-width="1.5" stroke-dasharray="4 4" opacity=".8"/>');
+    out.push('<text x="' + (W - 2) + '" y="' + (y(G) + 3.5).toFixed(1) + '" text-anchor="end" font-size="10" font-weight="700" fill="' + C.accent + '" ' + F + '>目安</text>');
     /* 移動平均の線（途切れた所は切る） */
     var seg = [], segs = [];
     bars.forEach(function (b, i) { if (b.line == null) { if (seg.length) segs.push(seg); seg = []; } else seg.push([pl + slot * (i + 0.5), y(b.line)]); });
     if (seg.length) segs.push(seg);
     segs.forEach(function (s) {
       if (s.length === 1) { out.push('<circle cx="' + s[0][0].toFixed(1) + '" cy="' + s[0][1].toFixed(1) + '" r="2.5" fill="' + C.label + '"/>'); return; }
-      out.push('<polyline points="' + s.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + '" fill="none" stroke="' + C.label + '" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".85"/>');
+      out.push('<polyline points="' + s.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + '" fill="none" stroke="' + C.label + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity=".7"/>');
     });
     var lastSeg = segs[segs.length - 1];
-    if (lastSeg) { var lp = lastSeg[lastSeg.length - 1]; out.push('<circle cx="' + lp[0].toFixed(1) + '" cy="' + lp[1].toFixed(1) + '" r="3.6" fill="' + C.label + '" stroke="' + C.card + '" stroke-width="1.5"/>'); }
+    if (lastSeg) { var lp = lastSeg[lastSeg.length - 1]; out.push('<circle cx="' + lp[0].toFixed(1) + '" cy="' + lp[1].toFixed(1) + '" r="3.6" fill="' + C.label + '" fill-opacity=".85" stroke="' + C.card + '" stroke-width="1.5"/>'); }
     out.push('</svg>');
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(out.join(''));
   };
