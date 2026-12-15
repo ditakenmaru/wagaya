@@ -2757,29 +2757,35 @@
     });
 
     /* 健康（見るだけ）：直近7日の歩数と、犬の散歩。中身は health API（人1の鍵だけ）から、タブを開いた時に読む */
-    var H0 = st.health, hl = { ok: false, hasMsg: false, msg: '', cards: [], rows: [], note: '', reload: function () { self.loadHealth(); } };
+    var H0 = st.health, hl = { ok: false, hasMsg: false, msg: '', cards: [], cols: [], hero: {}, goalLine: '', chartH: '', note: '', reload: function () { self.loadHealth(); } };
     if (D.canHealth) {
       var HD = H0 && H0.data;
       hl.msg = !H0 ? '読み込み中…' : H0.st === 'cfg' ? 'まだ歩数のシートにつながっていません。' : H0.st === 'err' ? '読み込めませんでした。右上の「更新」でもう一度。' : '';
       hl.hasMsg = !!hl.msg;
       if (HD && HD.days && H0.st !== 'cfg') {
-        var okW = HD.walks >= HD.walkGoal;
+        var okW = HD.walks >= HD.walkGoal, G = HD.stepGoal, CH = 120;
         hl.ok = true;
-        var card = function (label, big, sub, hit) { return { label: label, big: big, sub: sub, hit: hit, style: 'display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-card)', bigStyle: 'font-size: var(--t-title); font-weight: 700; color: ' + (hit ? 'var(--accent)' : 'var(--label)') }; };
-        hl.cards = [
-          card('8,000歩に届いた日', HD.stepDays + ' / 7日', '厚労省ガイド2023の歩行の目安', HD.stepDays >= 7),
-          card('犬の散歩', HD.walks + ' / ' + HD.walkGoal + '回', '直近7日（あなたがチェックした日）', okW)
-        ];
+        var ring = function (pct, size, inner) { var deg = Math.round(Math.min(100, pct) * 3.6); return { ring: 'width: ' + size + 'px; height: ' + size + 'px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: conic-gradient(var(--accent) ' + deg + 'deg, var(--fill) 0)', hole: 'width: ' + (size - 20) + 'px; height: ' + (size - 20) + 'px; border-radius: 50%; background: var(--card); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center' }; };
+        /* 一番目立たせるのは「今日の歩数」の大きな輪だけ。週の目標は小さな輪 */
+        var td = HD.days[HD.days.length - 1], tS = td.steps, tPct = tS == null ? 0 : Math.round(tS / G * 100), tr = ring(tPct, 120);
+        hl.hero = { ring: tr.ring, hole: tr.hole, pct: tS == null ? '—' : tPct + '%', big: tS == null ? '夜に入ります' : tS.toLocaleString('ja-JP') + '歩',
+          sub: tS == null ? '歩数は寝る前に送ります' : tS >= G ? '8,000歩に届きました' : 'あと ' + (G - tS).toLocaleString('ja-JP') + '歩で8,000歩', reached: tS != null && tS >= G };
+        var mini = function (label, n, goal, unit, hit) { var r = ring(n / goal * 100, 72); return { label: label, ring: r.ring, hole: r.hole, center: n + '/' + goal, unit: unit, hit: hit, state: hit ? '達成' : 'あと' + (goal - n) + unit, stateStyle: 'font-size: var(--t-cap); font-weight: 700; color: ' + (hit ? 'var(--accent)' : 'var(--label2)') }; };
+        hl.cards = [mini('8,000歩の日', HD.stepDays, 7, '日', HD.stepDays >= 7), mini('犬の散歩', HD.walks, HD.walkGoal, '回', okW)];
+        /* 7日の棒グラフ：点線が8,000歩。棒の上に歩数、下に曜日と散歩の点 */
+        var maxS = Math.max(10000, Math.max.apply(null, HD.days.map(function (x) { return x.steps || 0; })));
         var wd = ['日', '月', '火', '水', '木', '金', '土'];
-        hl.rows = HD.days.map(function (x, i) {
-          var d = parseYmd(x.date), last = i === HD.days.length - 1, hit = x.steps != null && x.steps >= HD.stepGoal;
-          var pct = x.steps == null ? 0 : Math.min(100, Math.round(x.steps / HD.stepGoal * 100));
+        hl.goalLine = 'position: absolute; left: 0; right: 0; bottom: ' + Math.round(G / maxS * CH) + 'px; border-top: 2px dashed var(--accent); opacity: .55';
+        hl.chartH = 'position: relative; height: ' + (CH + 22) + 'px; padding-top: 22px; box-sizing: border-box';
+        hl.cols = HD.days.map(function (x, i) {
+          var d = parseYmd(x.date), last = i === HD.days.length - 1, hit = x.steps != null && x.steps >= G;
+          var h = x.steps == null ? 0 : Math.max(4, Math.round(x.steps / maxS * CH));
           return {
-            label: last ? '今日' : i === HD.days.length - 2 ? '昨日' : (d.getMonth() + 1) + '/' + d.getDate() + '（' + wd[d.getDay()] + '）',
-            steps: x.steps == null ? (last ? '夜に入ります' : '—') : x.steps.toLocaleString('ja-JP') + '歩',
-            walk: x.walk ? '散歩 ✓' : '', walkAria: x.walk ? '散歩した' : '散歩の記録なし',
-            aria: (last ? '今日' : x.date) + '、' + (x.steps == null ? '歩数なし' : x.steps + '歩' + (hit ? '、8000歩に届いた' : '')) + '、' + (x.walk ? '散歩した' : '散歩の記録なし'),
-            barStyle: 'display: block; height: 100%; width: ' + pct + '%; border-radius: 4px; background: ' + (hit ? 'var(--accent)' : 'rgba(118,118,128,.45)')
+            day: last ? '今日' : wd[d.getDay()], dayStyle: 'font-size: var(--t-cap); font-weight: ' + (last ? '700' : '400') + '; color: ' + (last ? 'var(--label)' : 'var(--label2)'),
+            val: x.steps == null ? '' : (x.steps / 1000).toFixed(1) + 'k', valStyle: 'font-size: 11px; font-weight: 700; color: ' + (hit ? 'var(--accent)' : 'var(--label2)') + '; margin-bottom: 4px; min-height: 14px',
+            bar: 'width: 100%; max-width: 28px; height: ' + h + 'px; border-radius: 8px 8px 3px 3px; background: ' + (hit ? 'var(--accent)' : 'rgba(118,118,128,.4)') + (x.steps == null ? '; opacity: 0' : ''),
+            dot: 'width: 10px; height: 10px; border-radius: 50%; box-sizing: border-box; ' + (x.walk ? 'background: var(--accent)' : 'border: 1.5px solid var(--sep)'),
+            aria: (last ? '今日' : (d.getMonth() + 1) + '月' + d.getDate() + '日') + '、' + (x.steps == null ? '歩数なし' : x.steps + '歩' + (hit ? '、8000歩に届いた' : '')) + '、' + (x.walk ? '散歩した' : '散歩の記録なし')
           };
         });
         var um = String(HD.updated || '').match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})/);
