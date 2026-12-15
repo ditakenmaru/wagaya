@@ -1,4 +1,4 @@
-"""健康タブ（v111。見本モード＝架空の数字）。人1にだけ出る・ホームには出ない・人2には出ない。python3 -m http.server 8765 を立ててから実行"""
+"""健康タブ（v112。見本モード＝架空の数字）。人1にだけ出る・ホームには出ない・人2には出ない。python3 -m http.server 8765 を立ててから実行"""
 import os
 from playwright.sync_api import sync_playwright
 PORT = os.environ.get('WAGAYA_PORT', '8765')
