@@ -476,7 +476,7 @@ env.ss.getSheetByName('ニュース').data.push(['nx', '', 'Web', 'x', '', '危�
 env.onEdit();
 b3 = post(env, { action: 'boot', session: S, today }).data;
 ok(b3.news.find(n => n.title === '危ないリンク').url === '', 'ニュース：https 以外のリンクは空に');
-ok(b3.api === 35 && b3.v, 'boot に api の版と、変わったかを見る版');
+ok(b3.api === 36 && b3.v, 'boot に api の版と、変わったかを見る版');
 // 日本語の長いデータでもキャッシュの1件100KBを超えない
 {
   const big = 'あ'.repeat(200000);
@@ -937,7 +937,7 @@ ok(b3.api === 35 && b3.v, 'boot に api の版と、変わったかを見る版'
   const log = (email, nonce) => { e.token = { iss: 'accounts.google.com', aud: 'cid', email, email_verified: 'true', exp: Date.now() / 1000 + 600, nonce }; return post(e, { action: 'login', idToken: 'x', nonce }).session; };
   const T = log('p1@example.com', 'a1'), M = log('p2@example.com', 'a2');
   const bt = post(e, { action: 'boot', session: T, today }).data;
-  ok(bt.api === 35 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
+  ok(bt.api === 36 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
   ok(!JSON.stringify(bt).includes(e.props.vapidPrivate), '通知: 秘密の鍵はbootに出さない');
   ok(post(e, { action: 'pushSub', session: M, sub: { endpoint: 'https://evil.example.com/x/12345678' } }).code === 'bad_request', '通知: 知らない届け先は断る');
   const epM = 'https://web.push.apple.com/QAbc-123_xyz456', epT = 'https://web.push.apple.com/QTto-999_abc000';
@@ -1162,6 +1162,11 @@ ok(b2.code === 'no_session', 'logout');
   ok(r.health.stepDays === 2 && r.health.stepGoal === 8000, '健康: 8,000歩以上の日数（8000ちょうども含む）');
   ok(r.health.walks === 3 && r.health.walkGoal === 5 && r.health.days[6].walk && !r.health.days[5].walk && !r.health.days[1].walk, '健康: 散歩は人1がチェックした日だけ（人2・別の担当・7日より前は数えない）');
   ok(r.health.updated === '2026-12-15 22:10', '健康: 更新時刻（一番新しい日の値）');
+  { const hi = r.health.hist, by = {}; (hi || []).forEach(x => by[x[0]] = x);
+    ok(Array.isArray(hi) && hi[hi.length - 1][0] === '2026-12-15' && hi[0][0] === '2026-01-01', '健康: hist は歩数か散歩のある最初の日から今日まで（古い順）');
+    ok(by['2026-01-01'][1] === 99999 && by[D(0)][1] === 9200 && by[D(3)][1] === null && hi.every(x => x.length === 3), '健康: hist は [日付, 歩数か null, 散歩]');
+    ok(by[D(8)][2] === 1 && by[D(5)][2] === 0 && by[D(1)][2] === 0, '健康: hist の散歩は人1のチェックだけ（7日より前も入る）');
+    ok(hi.length === 349, '健康: hist は日が抜けずに続く（' + hi.length + '日）'); }
   ok(e.gviz && /\/d\/SSID_TEST\/gviz/.test(e.gviz.url) && e.gviz.auth === 'Bearer t', '健康: 設定のIDのシートを、アプリの権限で読む');
   // 妻・鍵なし・偽の鍵
   e.gviz = null;

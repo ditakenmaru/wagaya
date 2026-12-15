@@ -15,8 +15,8 @@ async def main():
         await page.screenshot(path='/tmp/u_flowedit.png')
         await page.get_by_role('button', name='ゴミ出し').click(); await page.wait_for_timeout(600)
         await page.screenshot(path='/tmp/u_editor.png')
-        # くり返しの担当は「今日だけ休む」が出て、くり返しの種類は変えられない
-        has_skip = await page.get_by_role('button', name='今日だけ休む（くり返しはそのまま）').count()
+        # くり返しの担当は「今日はキャンセル」が出て、くり返しの種類は変えられない
+        has_skip = await page.get_by_role('button', name='今日はキャンセル（くり返しはそのまま）').count()
         has_kind = await page.get_by_role('button', name='日にちを決める').count()
         print('routine edit shows skip, hides kind:', has_skip == 1 and has_kind == 0)
         await page.get_by_role('button', name='やめる').first.click(); await page.wait_for_timeout(300)
@@ -41,7 +41,7 @@ async def main():
         # 今日だけ休む
         await page.get_by_role('button', name='直す', exact=True).first.click(); await page.wait_for_timeout(300)
         await page.get_by_role('button', name='犬の散歩').click(); await page.wait_for_timeout(300)
-        await page.get_by_role('button', name='今日だけ休む（くり返しはそのまま）').click(); await page.wait_for_timeout(400)
+        await page.get_by_role('button', name='今日はキャンセル（くり返しはそのまま）').click(); await page.wait_for_timeout(400)
         await page.get_by_role('button', name='完了').first.click(); await page.wait_for_timeout(300)
         txt = await page.locator('section[aria-labelledby=sec-flow]').inner_text()
         print('skip today removes 犬の散歩:', '犬の散歩' not in txt)

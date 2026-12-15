@@ -1230,13 +1230,14 @@
       else {
         delete d.skipped[id];
         var today = parseYmd(d.today || ymd(new Date()));
-        if (row && !row.date && dayMatch(row.rule, today.getDay()) && !(d.duties || []).some(function (x) { return x.id === id; })) d.duties.push({ id: id, t: row.t, task: row.task, who: row.who, once: false });
-        if (row && !row.date && dayMatch(row.rule, today.getDay())) (d.dutiesAll || []).forEach(function (k) { if (k.parent === id && !(d.duties || []).some(function (x) { return x.id === k.id; })) d.duties.push({ id: k.id, t: row.t, task: k.task, who: row.who, once: false, parent: id }); });
+        var onDay = row && (row.date ? row.date === (d.today || ymd(new Date())) : dayMatch(row.rule, today.getDay()));   /* その日だけの担当も、今日の分なら戻せる */
+        if (onDay && !(d.duties || []).some(function (x) { return x.id === id; })) d.duties.push({ id: id, t: row.t, task: row.task, who: row.who, once: !!row.date });
+        if (onDay) (d.dutiesAll || []).forEach(function (k) { if (k.parent === id && !(d.duties || []).some(function (x) { return x.id === k.id; })) d.duties.push({ id: k.id, t: row.t, task: k.task, who: row.who, once: !!row.date, parent: id }); });
       }
     });
     this.setState({ editor: null });
     this.send('skipDuty', { date: D.today, id: id, skip: val }, this.snapshot());
-    if (row) this.showToast(val ? '「' + row.task + '」は今日はお休みにしました（くり返しはそのまま）' : '「' + row.task + '」を今日もやることに戻しました', val ? function () { self.skipToday(id, false); self.setState({ toast: null }); } : null);
+    if (row) this.showToast(val ? '「' + row.task + '」は今日はキャンセルにしました（くり返しはそのまま）' : '「' + row.task + '」を今日もやることに戻しました', val ? function () { self.skipToday(id, false); self.setState({ toast: null }); } : null);
   };
 
   App.prototype.addShopItem = function (name, qty, cat) {
@@ -2158,6 +2159,11 @@
     var tS = ui.timeStart || 360, tE = ui.timeEnd > tS ? ui.timeEnd : 1260;
     function pct(m) { return Math.max(0, Math.min(100, (m - tS) / (tE - tS) * 100)); }
     var mine = duties.filter(function (d) { return whoSel === 'all' || d.who === whoSel || d.who === '家族'; });
+    /* 今日キャンセルした担当（チェックの種類「休み」）。今日の流れの下に、線を引いて並べ、「戻す」で戻せる */
+    var skDay = D.today || ymd(now), skDow = parseYmd(skDay).getDay();
+    var flowSkip = (D.dutiesAll || []).filter(function (x) { return !x.parent && D.skipped && D.skipped[x.id] && (x.date ? x.date === skDay : dayMatch(x.rule, skDow)) && (whoSel === 'all' || x.who === whoSel || x.who === '家族'); })
+      .sort(function (a, b) { return tOrd(a) - tOrd(b); })
+      .map(function (x) { return { time: hm(x.t), task: x.task, aria: '「' + x.task + '」を今日もやることに戻す', undo: function () { self.skipToday(x.id, false); } }; });
 
     var next = null;
     for (var i = 0; i < mine.length; i++) { if (!done[mine[i].id] && mine[i].t != null && mine[i].t >= nowMin) { next = mine[i]; break; } }
@@ -2557,7 +2563,7 @@
     var E = st.editor;
     var ed = { open: !!E, showSave: !(E && E.kind === 'who'), whoSheet: !!E && E.kind === 'who', duty: !!E && E.kind === 'duty', depart: !!E && E.kind === 'depart', shop: !!E && E.kind === 'shop', topic: !!E && E.kind === 'topic', decide: !!E && E.kind === 'decide', deadline: !!E && E.kind === 'deadline', outing: !!E && E.kind === 'outing', menu: !!E && E.kind === 'menu', toshop: !!E && E.kind === 'toShop', textEdit: !!E && (E.kind === 'reply' || E.kind === 'diary' || E.kind === 'verbal'), isNew: !!(E && E.isNew), canDelete: !!(E && !E.isNew && E.kind !== 'depart' && E.kind !== 'who' && E.kind !== 'reply' && E.kind !== 'diary' && E.kind !== 'verbal'), saveLabel: '保存する' };
     if (E) {
-      var HEAD = { who: ['担当を替える', '担当を替える'], depart: ['家を出る時刻', '家を出る時刻'], duty: ['担当を足す', '担当を直す'], shop: ['買い物を直す', '買い物を直す'], topic: ['話題を足す', '話題を直す'], decide: ['相談を足す', '相談を直す'], deadline: ['期限を足す', '期限を直す'], outing: ['お出かけの候補を足す', 'お出かけの候補を直す'], menu: ['献立を入れる', '献立を直す'], toShop: ['材料を買い物リストへ', '材料を買い物リストへ'], verbal: ['口頭で決まったこと', '口頭で決まったこと'], reply: ['コメントを直す', 'コメントを直す'], diary: ['日記を直す', '日記を直す'] };
+      var HEAD = { who: ['担当を替える・キャンセル', '担当を替える・キャンセル'], depart: ['家を出る時刻', '家を出る時刻'], duty: ['担当を足す', '担当を直す'], shop: ['買い物を直す', '買い物を直す'], topic: ['話題を足す', '話題を直す'], decide: ['相談を足す', '相談を直す'], deadline: ['期限を足す', '期限を直す'], outing: ['お出かけの候補を足す', 'お出かけの候補を直す'], menu: ['献立を入れる', '献立を直す'], toShop: ['材料を買い物リストへ', '材料を買い物リストへ'], verbal: ['口頭で決まったこと', '口頭で決まったこと'], reply: ['コメントを直す', 'コメントを直す'], diary: ['日記を直す', '日記を直す'] };
       ed.heading = HEAD[E.kind][E.isNew ? 0 : 1];
       var FIELDS = ['task', 'time', 'rel', 'name', 'qty', 'title', 'url', 'note', 'q', 'options', 'due', 'what', 'place', 'date', 'dish', 'ings', 'how', 'servings'];
       FIELDS.forEach(function (k) { ed[k] = E[k] || ''; });
@@ -2568,7 +2574,7 @@
         ed.whoChips = names.concat(['家族']).map(function (n) { var on = E.who === n; return { label: n, pressed: on ? 'true' : 'false', style: pill(on, self.person(n).ink), pick: function () { self.editSet('who', n); } }; });
         ed.showKind = !E.routine || E.isNew;
         ed.isRoutine = !!E.routine && !E.isNew;
-        ed.skipLabel = E.skipToday ? '今日もやる（休みをやめる）' : '今日だけ休む（くり返しはそのまま）';
+        ed.skipLabel = E.skipToday ? '今日もやる（キャンセルをやめる）' : '今日はキャンセル（くり返しはそのまま）';
         ed.toggleSkip = function () { self.skipToday(E.id, !E.skipToday); };
         ed.once = !!E.once;
         ed.date = E.date || '';
@@ -2640,6 +2646,7 @@
             else if (wd.who === me0 && askedOk) acts.push({ label: '戻してもらえる？と頼む', sub: '頼まれて引き受けた担当です。' + wd.orig + 'に申し送りで頼みます', go: function () { self.askBack(wd.id, (self.state.data || {}).today, wd.task, wd.orig); } });
             else if (!doneT) acts.push({ label: 'いつもの担当に戻す', sub: '今日の入れ替えをやめて、' + wd.orig + 'に戻します', go: function () { self.swapToMe(wd, false); } });
           }
+          if (!((self.state.data || {}).done || {})[wd.id]) acts.push({ label: '今日はキャンセル', sub: '雨などで今日はやらない時に。今日の流れの下に移り、「戻す」で戻せます（くり返しはそのまま）', go: function () { self.skipToday(wd.id, true); } });
           acts.push({ label: 'いつもの担当を変える', sub: 'くり返しの決まりを変えます（明日からも）', go: function () { var x = wd; self.setState({ editor: null }); setTimeout(function () { self.openDuty(x); }, 0); } });
         } else { ed.whoNow = '今日はこの担当の日ではありません'; }
         var row0 = self.dutyRow(E.dutyId);
@@ -2757,62 +2764,12 @@
     });
 
     /* 健康（見るだけ）：直近7日の歩数と、犬の散歩。中身は health API（人1の鍵だけ）から、タブを開いた時に読む */
-    var H0 = st.health, hl = { ok: false, hasMsg: false, msg: '', cards: [], cols: [], insight: [], insightSrc: '', hero: {}, goalLine: '', chartH: '', note: '', reload: function () { self.loadHealth(); } };
+    var H0 = st.health, hl = { ok: false, hasMsg: false, msg: '', cards: [], cols: [], insight: [], insightSrc: '', hero: {}, ranges: [], chart: {}, records: [], weekday: [], walkRows: [], note: '', reload: function () { self.loadHealth(); } };
     if (D.canHealth) {
       var HD = H0 && H0.data;
       hl.msg = !H0 ? '読み込み中…' : H0.st === 'cfg' ? 'まだ歩数のシートにつながっていません。' : H0.st === 'err' ? '読み込めませんでした。右上の「更新」でもう一度。' : '';
       hl.hasMsg = !!hl.msg;
-      if (HD && HD.days && H0.st !== 'cfg') {
-        var okW = HD.walks >= HD.walkGoal, G = HD.stepGoal, CH = 120;
-        hl.ok = true;
-        var ring = function (pct, size, inner) { var deg = Math.round(Math.min(100, pct) * 3.6); return { ring: 'width: ' + size + 'px; height: ' + size + 'px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: conic-gradient(var(--accent) ' + deg + 'deg, var(--fill) 0)', hole: 'width: ' + (size - 20) + 'px; height: ' + (size - 20) + 'px; border-radius: 50%; background: var(--card); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center' }; };
-        /* 一番目立たせるのは「今日の歩数」の大きな輪だけ。週の目標は小さな輪 */
-        var td = HD.days[HD.days.length - 1], tS = td.steps, tPct = tS == null ? 0 : Math.round(tS / G * 100), tr = ring(tPct, 120);
-        hl.hero = { ring: tr.ring, hole: tr.hole, pct: tS == null ? '—' : tPct + '%', big: tS == null ? 'まだありません' : tS.toLocaleString('ja-JP') + '歩',
-          sub: tS == null ? 'iPhoneでアプリを開くと送られます' : tS >= G ? '8,000歩に届きました' : 'あと ' + (G - tS).toLocaleString('ja-JP') + '歩で8,000歩', reached: tS != null && tS >= G };
-        var mini = function (label, n, goal, unit, hit) { var r = ring(n / goal * 100, 72); return { label: label, ring: r.ring, hole: r.hole, center: n + '/' + goal, unit: unit, hit: hit, state: hit ? '達成' : 'あと' + (goal - n) + unit, stateStyle: 'font-size: var(--t-cap); font-weight: 700; color: ' + (hit ? 'var(--accent)' : 'var(--label2)') }; };
-        hl.cards = [mini('8,000歩の日', HD.stepDays, 7, '日', HD.stepDays >= 7), mini('犬の散歩', HD.walks, HD.walkGoal, '回', okW)];
-        /* 7日の棒グラフ：点線が8,000歩。棒の上に歩数、下に曜日と散歩の点 */
-        var maxS = Math.max(10000, Math.max.apply(null, HD.days.map(function (x) { return x.steps || 0; })));
-        var wd = ['日', '月', '火', '水', '木', '金', '土'];
-        hl.goalLine = 'position: absolute; left: 0; right: 0; bottom: ' + Math.round(G / maxS * CH) + 'px; border-top: 2px dashed var(--accent); opacity: .55';
-        hl.chartH = 'position: relative; height: ' + (CH + 22) + 'px; padding-top: 22px; box-sizing: border-box';
-        hl.cols = HD.days.map(function (x, i) {
-          var d = parseYmd(x.date), last = i === HD.days.length - 1, hit = x.steps != null && x.steps >= G;
-          var h = x.steps == null ? 0 : Math.max(4, Math.round(x.steps / maxS * CH));
-          return {
-            day: last ? '今日' : wd[d.getDay()], dayStyle: 'font-size: var(--t-cap); font-weight: ' + (last ? '700' : '400') + '; color: ' + (last ? 'var(--label)' : 'var(--label2)'),
-            val: x.steps == null ? '' : (x.steps / 1000).toFixed(1) + 'k', valStyle: 'font-size: 11px; font-weight: 700; color: ' + (hit ? 'var(--accent)' : 'var(--label2)') + '; margin-bottom: 4px; min-height: 14px',
-            bar: 'width: 100%; max-width: 28px; height: ' + h + 'px; border-radius: 8px 8px 3px 3px; background: ' + (hit ? 'var(--accent)' : 'rgba(118,118,128,.4)') + (x.steps == null ? '; opacity: 0' : ''),
-            dot: 'width: 10px; height: 10px; border-radius: 50%; box-sizing: border-box; ' + (x.walk ? 'background: var(--accent)' : 'border: 1.5px solid var(--sep)'),
-            aria: (last ? '今日' : (d.getMonth() + 1) + '月' + d.getDate() + '日') + '、' + (x.steps == null ? '歩数なし' : x.steps + '歩' + (hit ? '、8000歩に届いた' : '')) + '、' + (x.walk ? '散歩した' : '散歩の記録なし')
-          };
-        });
-        /* ふりかえり（AIではなく、数字から決まる文）：今日までの7日の事実 → 今日の次の一手 → 次の段階。昨日までの日だけで平均を出す（今日は途中の数字なので） */
-        var past = HD.days.slice(0, -1).filter(function (x) { return x.steps != null; }), nf = function (n) { return Math.round(n).toLocaleString('ja-JP'); };
-        var avgOf = function (a) { return a.length ? a.reduce(function (t, x) { return t + x.steps; }, 0) / a.length : 0; };
-        var items = [], hh = new Date().getHours(), tWalk = td.walk;
-        if (!past.length) items.push({ label: '分析', text: 'まだ昨日までの歩数がたまっていません。歩数がたまると、平均や散歩との関係がここに出ます。' });
-        else {
-          var best = past.reduce(function (m, x) { return x.steps > m.steps ? x : m; }, past[0]), hitN = past.filter(function (x) { return x.steps >= G; }).length, streak = 0;
-          for (var k = HD.days.length - 2; k >= 0 && HD.days[k].steps != null && HD.days[k].steps >= G; k--) streak++;
-          var wk = past.filter(function (x) { return x.walk; }), nw = past.filter(function (x) { return !x.walk; });
-          var t1 = '昨日までの' + past.length + '日の平均は ' + nf(avgOf(past)) + '歩（最高 ' + nf(best.steps) + '歩）。8,000歩の日は ' + hitN + '日' + (streak >= 2 ? '、いま ' + streak + '日連続' : '') + '。';
-          if (wk.length >= 2 && nw.length >= 2) t1 += ' 散歩した日の平均は ' + nf(avgOf(wk)) + '歩、しなかった日は ' + nf(avgOf(nw)) + '歩。';
-          items.push({ label: '分析', text: t1 });
-        }
-        if (tS == null) items.push({ label: '今日', text: '今日の歩数は、iPhoneでアプリを開くと送られて、ここに出ます。' });
-        else if (tS >= G) items.push({ label: '今日', text: '今日は8,000歩に届きました。明日も同じ時刻に歩き出せると、続きます。' });
-        else if (hh >= 21) items.push({ label: '今日', text: '今日はここまで。夜遅い運動は翌日に響くので、明日の朝の散歩で取り戻しましょう。' });
-        else items.push({ label: '今日', text: '8,000歩まであと ' + nf(G - tS) + '歩。ふつうより少し速い歩き（約100歩/分）なら約' + Math.ceil((G - tS) / 100) + '分で届きます。' + (hh < 17 ? '17〜18時の空き時間に歩くのがおすすめです。' : '') });
-        if (HD.walks < HD.walkGoal) items.push({ label: '次', text: '散歩は直近7日で ' + HD.walks + '回' + (HD.walkAuto ? '（うち ' + HD.walkAuto + '回は、10時までに' + nf(HD.walkTh) + '歩以上で自動判定）' : '') + '。あと ' + (HD.walkGoal - HD.walks) + '回で週' + HD.walkGoal + '回です。時刻を決めて出ると続きやすくなります。' });
-        else if (HD.stepDays >= 5) items.push({ label: '次', text: '歩数も散歩も目標に届いています。次の段階は、ガイドにある筋トレ週2〜3日です（始めたら、来店の記録をここに足せます）。' });
-        else items.push({ label: '次', text: '散歩は週' + HD.walkGoal + '回に届いています。次は、早歩きの時間を少し延ばして、8,000歩の日を増やしましょう。' });
-        hl.insight = items;
-        hl.insightSrc = '目安は厚労省「健康づくりのための身体活動・運動ガイド2023」。数字から決まる機械的なひとことで、医療のアドバイスではありません。運動は主治医の方針に沿って。';
-        var um = String(HD.updated || '').match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})/);
-        hl.note = '歩数はiPhoneでアプリを開いた時に送られ、同じ日は最新の値になります。' + (um ? '最後の更新：' + Number(um[2]) + '/' + Number(um[3]) + ' ' + um[4] + ':' + um[5] : '');
-      }
+      if (HD && HD.days && H0.st !== 'cfg') { hl = Object.assign(hl, self.healthView(HD)); hl.ok = true; }
     }
 
     /* ピックアップニュース */
@@ -3308,7 +3265,7 @@
       planList: planList, plansEmpty: planTotal === 0, planTotal: planTotal, planRange: planRangeLabel, planNav: planNav,
       planGridAria: planRangeLabel + 'のカレンダー。日を押すと下の一覧のその日へ',
       planCardStyle: 'margin-top: 4px; background: var(--card); border-radius: var(--r-card); padding: 2px 16px 12px; display: flex; flex-direction: column',
-      whoTabs: whoTabs, hero: hero, timeline: timeline, flow: flow, flowEmpty: flow.length === 0,
+      whoTabs: whoTabs, hero: hero, timeline: timeline, flow: flow, flowEmpty: flow.length === 0 && !flowSkip.length, flowSkip: flowSkip, flowSkipHas: flowSkip.length > 0,
       prog: (function () {
         var tot = mine.length;
         var dn = mine.filter(function (d) { return done[d.id]; }).length;
@@ -3618,6 +3575,208 @@
       self.showToast('その先の予定を読み込めませんでした。少しして、もう一度押してください', null);
     });
   };
+  /* 健康タブの中身（v116）。Apple のヘルスケア・フィットネスを手本に：今日の輪 → 週の目標 → 期間を切り替える図（棒＋7日移動平均＋目標の点線）→ 記録 → 曜日のくせ → 散歩の効果 → ふりかえり。
+     AIではなく、数字から決まる文。今日は途中の数字なので、平均・比べる数には入れない。図は SVG を data: の画像にして出す（色は CSS の変数から読む） */
+  var HL_RANGES = [['W', '週'], ['M', '月'], ['6M', '6か月'], ['Y', '年']];
+  App.prototype.healthView = function (HD) {
+    var self = this, st = this.state, G = HD.stepGoal || 8000, WG = HD.walkGoal || 5;
+    var nf = function (n) { return Math.round(n).toLocaleString('ja-JP'); };
+    var wdN = ['日', '月', '火', '水', '木', '金', '土'];
+    var addD = function (s, k) { var d = parseYmd(s); return ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate() + k)); };
+    var md = function (s) { var d = parseYmd(s); return (d.getMonth() + 1) + '月' + d.getDate() + '日'; };
+    var todayS = HD.days[HD.days.length - 1].date;
+    /* 日ごとの表（hist が無い古い GAS では7日分だけ） */
+    var M = {};
+    (HD.hist || HD.days.map(function (x) { return [x.date, x.steps, x.walk ? 1 : 0]; })).forEach(function (r) { M[r[0]] = { s: r[1], w: !!r[2] }; });
+    HD.days.forEach(function (x) { M[x.date] = { s: x.steps, w: !!x.walk || !!(M[x.date] && M[x.date].w) }; });
+    var stepOf = function (d) { var x = M[d]; return x && x.s != null ? x.s : null; };
+    var datesBack = function (end, n) { var a = []; for (var i = n - 1; i >= 0; i--) a.push(addD(end, -i)); return a; };
+    var vals = function (ds) { return ds.filter(function (d) { return d !== todayS; }).map(stepOf).filter(function (v) { return v != null; }); };
+    var mean = function (a) { return a.length ? a.reduce(function (t, v) { return t + v; }, 0) / a.length : null; };
+    var yest = addD(todayS, -1);
+    var css = function (k, dflt) { try { var v = getComputedStyle(document.documentElement).getPropertyValue(k).trim(); return v || dflt; } catch (e) { return dflt; } };
+    var C = { accent: css('--accent', '#0066D6'), label: css('--label', '#000000'), label2: css('--label2', '#6C6C70'), bar: 'rgba(142,142,147,.45)', grid: 'rgba(142,142,147,.22)' };
+    var o = {};
+
+    /* 今日の輪（一番目立たせるのはここだけ）と、週の目標の小さな輪 */
+    var ring = function (pct, size) { var deg = Math.round(Math.min(100, pct) * 3.6); return { ring: 'width: ' + size + 'px; height: ' + size + 'px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: conic-gradient(var(--accent) ' + deg + 'deg, var(--fill) 0); transition: background .6s', hole: 'width: ' + (size - 20) + 'px; height: ' + (size - 20) + 'px; border-radius: 50%; background: var(--card); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center' }; };
+    var td = HD.days[HD.days.length - 1], tS = td.steps, tPct = tS == null ? 0 : Math.round(tS / G * 100), tr = ring(tPct, 120);
+    var avg30 = mean(vals(datesBack(yest, 30)));
+    o.hero = { ring: tr.ring, hole: tr.hole, pct: tS == null ? '—' : tPct + '%', big: tS == null ? 'まだありません' : tS.toLocaleString('ja-JP') + '歩',
+      sub: tS == null ? 'iPhoneでアプリを開くと送られます' : tS >= G ? nf(G) + '歩に届きました' : 'あと ' + nf(G - tS) + '歩で' + nf(G) + '歩',
+      avg: avg30 == null ? '' : '30日の平均 ' + nf(avg30) + '歩', hasAvg: avg30 != null };
+    var mini = function (label, n, goal, unit) { var r = ring(n / goal * 100, 72), hit = n >= goal; return { label: label, ring: r.ring, hole: r.hole, center: n + '/' + goal, state: hit ? '達成' : 'あと' + (goal - n) + unit, stateStyle: 'font-size: var(--t-cap); font-weight: 700; color: ' + (hit ? 'var(--accent)' : 'var(--label2)') }; };
+    o.cards = [mini(nf(G) + '歩の日', HD.stepDays, 7, '日'), mini('犬の散歩', HD.walks, WG, '回')];
+
+    /* 期間を切り替える図 */
+    var rg = HL_RANGES.some(function (r) { return r[0] === st.hlRange; }) ? st.hlRange : 'W';
+    o.ranges = HL_RANGES.map(function (r) {
+      var on = r[0] === rg;
+      return { label: r[1], pressed: on ? 'true' : 'false', pick: function () { self.setState({ hlRange: r[0] }); },
+        style: 'flex: 1 1 0; min-height: 36px; border: none; border-radius: 8px; font-size: var(--t-foot); font-weight: 600; cursor: pointer; font-family: inherit; transition: background-color .2s, box-shadow .2s; ' + (on ? 'background: var(--card); color: var(--label); box-shadow: 0 1px 4px rgba(0,0,0,.14)' : 'background: transparent; color: var(--label2)') };
+    });
+    var bars = [], prevAvg = null, curVals = [], lineName = '7日移動平均', rangeLabel = '', dots = false;
+    var ma7 = function (d) { var a = vals(datesBack(d, 7)); return a.length >= 4 ? mean(a) : null; };
+    if (rg === 'W' || rg === 'M') {
+      var n = rg === 'W' ? 7 : 30, ds = datesBack(todayS, n);
+      dots = true;
+      bars = ds.map(function (d, i) {
+        var v = stepOf(d), dd = parseYmd(d), lab = '';
+        if (rg === 'W') lab = d === todayS ? '今日' : wdN[dd.getDay()];
+        else if ((n - 1 - i) % 7 === 0) lab = (dd.getMonth() + 1) + '/' + dd.getDate();
+        return { v: v, hit: v != null && v >= G, faint: d === todayS, label: lab, strong: d === todayS, dot: !!(M[d] && M[d].w), line: d === todayS ? null : ma7(d) };
+      });
+      curVals = vals(ds); prevAvg = (function () { var a = vals(datesBack(addD(todayS, -n), n)); return a.length >= Math.max(3, n * 0.4) ? mean(a) : null; })();
+      rangeLabel = md(ds[0]) + '〜' + (rg === 'W' ? '今日' : md(todayS));
+    } else if (rg === '6M') {
+      /* 26週（月曜はじまり）。棒は週の1日平均、線は4週の移動平均 */
+      var t0 = parseYmd(todayS), mon = addD(todayS, -((t0.getDay() + 6) % 7)), wks = [];
+      for (var k = 25; k >= 0; k--) wks.push(addD(mon, -7 * k));
+      lineName = '4週移動平均';
+      bars = wks.map(function (w0) {
+        var a = vals(datesBack(addD(w0, 6), 7)), lab = '';
+        for (var q = 0; q < 7; q++) { var x = parseYmd(addD(w0, q)); if (x.getDate() === 1) lab = (x.getMonth() + 1) + '月'; }
+        var v = a.length >= 3 ? mean(a) : null;
+        return { v: v, hit: v != null && v >= G, faint: w0 === mon, label: lab, dot: false };
+      });
+      bars.forEach(function (b, i) { var a = bars.slice(Math.max(0, i - 3), i + 1).map(function (x) { return x.v; }).filter(function (v) { return v != null; }); b.line = a.length >= 3 ? mean(a) : null; });
+      curVals = vals(datesBack(addD(mon, 6), 182)); prevAvg = (function () { var a = vals(datesBack(addD(mon, -176), 182)); return a.length >= 30 ? mean(a) : null; })();
+      rangeLabel = md(wks[0]) + '〜今日';
+    } else {
+      /* 12か月。棒は月の1日平均、線は3か月の移動平均 */
+      var tY = parseYmd(todayS), mons = [];
+      for (var m = 11; m >= 0; m--) mons.push(new Date(tY.getFullYear(), tY.getMonth() - m, 1));
+      lineName = '3か月移動平均';
+      var monDays = function (m0) { var a = [], e = new Date(m0.getFullYear(), m0.getMonth() + 1, 0).getDate(); for (var i = 1; i <= e; i++) a.push(ymd(new Date(m0.getFullYear(), m0.getMonth(), i))); return a.filter(function (d) { return d <= todayS; }); };
+      bars = mons.map(function (m0, i) { var a = vals(monDays(m0)), v = a.length >= 5 ? mean(a) : null; return { v: v, hit: v != null && v >= G, faint: i === 11, label: String(m0.getMonth() + 1), dot: false }; });
+      bars.forEach(function (b, i) { var a = bars.slice(Math.max(0, i - 2), i + 1).map(function (x) { return x.v; }).filter(function (v) { return v != null; }); b.line = a.length >= 2 ? mean(a) : null; });
+      var all12 = []; mons.forEach(function (m0) { all12 = all12.concat(monDays(m0)); });
+      curVals = vals(all12);
+      var prevD = []; for (var pm = 23; pm >= 12; pm--) prevD = prevD.concat(monDays(new Date(tY.getFullYear(), tY.getMonth() - pm, 1)));
+      prevAvg = (function () { var a = vals(prevD); return a.length >= 60 ? mean(a) : null; })();
+      rangeLabel = mons[0].getFullYear() + '年' + (mons[0].getMonth() + 1) + '月〜今月';
+    }
+    var cur = mean(curVals);
+    o.avgBig = cur == null ? '—' : nf(cur);
+    o.rangeLabel = rangeLabel;
+    o.cmp = ''; o.hasCmp = false;
+    if (cur != null && prevAvg) {
+      var pc = Math.round((cur - prevAvg) / prevAvg * 100);
+      o.hasCmp = true;
+      o.cmp = (pc > 0 ? '▲ ' : pc < 0 ? '▼ ' : '') + (pc === 0 ? '前の期間と同じ' : '前の期間より' + Math.abs(pc) + '%' + (pc > 0 ? '多い' : '少ない'));
+      o.cmpStyle = 'align-self: flex-start; padding: 3px 10px; border-radius: var(--r-chip); font-size: var(--t-cap); font-weight: 700; ' + (pc > 0 ? 'background: var(--accent-soft); color: var(--accent)' : 'background: var(--fill); color: var(--label2)');
+    }
+    o.legendLine = lineName;
+    o.chart = { src: this.healthSvg(bars, G, C, dots), alt: (rg === 'W' ? 'この7日' : rg === 'M' ? 'この30日' : rg === '6M' ? 'この6か月' : 'この1年') + 'の歩数。1日平均 ' + (cur == null ? 'なし' : nf(cur) + '歩') + '。' + bars.filter(function (b) { return b.v != null; }).map(function (b) { return (b.label || '') + ' ' + nf(b.v); }).slice(-7).join('、') };
+    o.dotsLegend = dots;
+
+    /* 記録（昨日まで）：最高の日・8,000歩の最長連続・直近30日の達成率 */
+    var hk = Object.keys(M).filter(function (d) { return d < todayS && M[d].s != null; }).sort();
+    o.hasRecords = hk.length >= 7;
+    if (o.hasRecords) {
+      var best = hk.reduce(function (b, d) { return M[d].s > M[b].s ? d : b; }, hk[0]), run = 0, longest = 0, prevD2 = '';
+      hk.forEach(function (d) { run = M[d].s >= G ? (prevD2 && addD(prevD2, 1) === d ? run + 1 : 1) : 0; longest = Math.max(longest, run); prevD2 = d; });   /* 歩数の無い日をはさむと切れる */
+      var last30 = datesBack(yest, 30).filter(function (d) { return stepOf(d) != null; }), hit30 = last30.filter(function (d) { return stepOf(d) >= G; }).length;
+      o.records = [
+        { label: '最高', value: nf(M[best].s), unit: '歩', sub: md(best) },
+        { label: nf(G) + '歩の連続', value: String(longest), unit: '日', sub: 'これまでで最長' },
+        { label: '30日の達成', value: last30.length ? String(Math.round(hit30 / last30.length * 100)) : '—', unit: '%', sub: hit30 + '/' + last30.length + '日' }
+      ];
+    }
+
+    /* 曜日のくせ（直近12週。各曜日2日以上ある時） */
+    var wkAvg = [1, 2, 3, 4, 5, 6, 0].map(function (dw) { var a = vals(datesBack(yest, 84).filter(function (d) { return parseYmd(d).getDay() === dw; })); return { dw: dw, v: a.length >= 2 ? mean(a) : null }; });
+    o.hasWeekday = wkAvg.every(function (x) { return x.v != null; });
+    var weak = null;
+    if (o.hasWeekday) {
+      var mx = Math.max(G, Math.max.apply(null, wkAvg.map(function (x) { return x.v; })));
+      weak = wkAvg.reduce(function (a, b) { return b.v < a.v ? b : a; });
+      o.weekday = wkAvg.map(function (x) {
+        var low = x === weak;
+        return { label: wdN[x.dw], val: (x.v / 1000).toFixed(1) + 'k', aria: wdN[x.dw] + '曜の平均 ' + nf(x.v) + '歩' + (low ? '（いちばん少ない）' : ''),
+          bar: 'width: 100%; max-width: 26px; height: ' + Math.max(4, Math.round(x.v / mx * 72)) + 'px; border-radius: 6px 6px 3px 3px; background: ' + (low ? 'var(--accent)' : C.bar),
+          valStyle: 'font-size: 11px; font-weight: 700; margin-bottom: 4px; color: ' + (low ? 'var(--accent)' : 'var(--label2)') };
+      });
+      o.goalLineWk = 'position: absolute; left: 0; right: 0; bottom: ' + Math.round(G / mx * 72) + 'px; border-top: 1.5px dashed var(--label3); opacity: .7';
+      o.weekdayNote = wdN[weak.dw] + '曜がいちばん少なく、平均 ' + nf(weak.v) + '歩です。';
+    }
+
+    /* 散歩した日としなかった日（直近90日。それぞれ3日以上） */
+    var d90 = datesBack(yest, 90).filter(function (d) { return stepOf(d) != null; });
+    var wy = d90.filter(function (d) { return M[d].w; }).map(stepOf), wn = d90.filter(function (d) { return !M[d].w; }).map(stepOf);
+    o.hasWalk = wy.length >= 3 && wn.length >= 3;
+    var walkGain = 0;
+    if (o.hasWalk) {
+      var ay = mean(wy), an = mean(wn), mw = Math.max(ay, an, G);
+      walkGain = ay - an;
+      var row = function (label, v, n, on) { return { label: label, val: nf(v) + '歩', n: n + '日', bar: 'height: 12px; border-radius: 6px; width: ' + Math.max(4, Math.round(v / mw * 100)) + '%; background: ' + (on ? 'var(--accent)' : C.bar) + '; transition: width .6s' }; };
+      o.walkRows = [row('散歩した日', ay, wy.length, true), row('しなかった日', an, wn.length, false)];
+      o.walkNote = walkGain > 0 ? '散歩した日は、しなかった日より 1日 ' + nf(walkGain) + '歩多く歩いています。' : '散歩した日としなかった日で、歩数に大きな差はありません。';
+    }
+
+    /* ふりかえりと次の一手（数字から決まる文。分析 → 今日 → 次） */
+    var items = [], hh = new Date().getHours();
+    var a30 = avg30, p30 = mean(vals(datesBack(addD(yest, -30), 30)));
+    if (a30 == null) items.push({ label: '分析', text: 'まだ昨日までの歩数がたまっていません。たまると、平均や傾向がここに出ます。' });
+    else {
+      var t1 = '直近30日の平均は ' + nf(a30) + '歩';
+      if (p30) { var pc3 = Math.round((a30 - p30) / p30 * 100); t1 += Math.abs(pc3) < 5 ? '。その前の30日とほぼ同じです。' : '。その前の30日より ' + Math.abs(pc3) + '%' + (pc3 > 0 ? '増えています。' : '減っています。'); }
+      else t1 += '。';
+      if (a30 < G) t1 += ' 目安の' + nf(G) + '歩まで、1日あと約' + nf(G - a30) + '歩（早歩きで約' + Math.ceil((G - a30) / 100) + '分）です。';
+      else t1 += ' 目安の' + nf(G) + '歩を、平均で超えています。';
+      items.push({ label: '分析', text: t1 });
+    }
+    if (weak && weak.v < G) { var add = Math.min(1500, G - weak.v); var mins = Math.max(5, Math.ceil(add / 100 / 5) * 5); items.push({ label: '曜日', text: wdN[weak.dw] + '曜がいちばん少ない日です（平均 ' + nf(weak.v) + '歩）。' + wdN[weak.dw] + '曜に' + mins + '分歩く時間を予定に入れると、その日は約' + nf(add) + '歩増えて' + (add >= G - weak.v ? '目安に届きます。' : '目安に近づきます。') + '曜日を決めた小さな習慣は、続きやすい手です。' }); }
+    if (tS == null) items.push({ label: '今日', text: '今日の歩数は、iPhoneでアプリを開くと送られて、ここに出ます。' });
+    else if (tS >= G) items.push({ label: '今日', text: '今日は' + nf(G) + '歩に届きました。明日も同じ時刻に歩き出せると、続きます。' });
+    else if (hh >= 21) items.push({ label: '今日', text: '今日はここまで。夜遅い運動は翌日に響くので、明日の朝の散歩で取り戻しましょう。' });
+    else items.push({ label: '今日', text: nf(G) + '歩まであと ' + nf(G - tS) + '歩。早歩き（約100歩/分）なら約' + Math.ceil((G - tS) / 100) + '分です。' + (hh < 17 ? '17〜18時の空き時間がおすすめです。' : '') });
+    if (HD.walks < WG) items.push({ label: '次', text: '散歩は直近7日で ' + HD.walks + '回。あと ' + (WG - HD.walks) + '回で週' + WG + '回です。' + (walkGain > 500 ? '散歩した日は1日約' + nf(walkGain) + '歩多いので、いちばん効く手です。' : '時刻を決めて出ると続きやすくなります。') });
+    else if (HD.stepDays >= 5) items.push({ label: '次', text: '歩数も散歩も目標に届いています。次の段階は、ガイドにある筋トレ週2〜3日です（始めたら、記録をここに足せます）。' });
+    else items.push({ label: '次', text: '散歩は週' + WG + '回に届いています。次は、早歩きの時間を少し延ばして、' + nf(G) + '歩の日を増やしましょう。' });
+    o.insight = items;
+    o.insightSrc = '目安は厚労省「健康づくりのための身体活動・運動ガイド2023」。数字から決まる機械的なひとことで、医療のアドバイスではありません。運動は主治医の方針に沿って。';
+    var um = String(HD.updated || '').match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})/);
+    o.note = '歩数はiPhoneでアプリを開いた時に送られ、同じ日は最新の値になります。今日は途中の数字なので、平均には入れていません。散歩は「今日の流れ」でチェックした日です。' + (um ? '最後の更新：' + Number(um[2]) + '/' + Number(um[3]) + ' ' + um[4] + ':' + um[5] : '');
+    return o;
+  };
+  /* 棒（＋移動平均の線、目標の点線、散歩の点）を SVG にして data: の画像で返す。ライブラリなし */
+  App.prototype.healthSvg = function (bars, G, C, dots) {
+    var W = 340, H = 196, pl = 4, pr = 34, pt = 12, pb = dots ? 40 : 28, cw = W - pl - pr, ch = H - pt - pb;
+    var vmax = Math.max(G * 1.25, Math.max.apply(null, bars.map(function (b) { return Math.max(b.v || 0, b.line || 0); })) * 1.08);
+    var step = vmax > 16000 ? 5000 : vmax > 8000 ? 4000 : 2000; vmax = Math.ceil(vmax / step) * step;
+    var y = function (v) { return pt + ch - v / vmax * ch; }, n = bars.length, slot = cw / n, bw = Math.max(2, Math.min(26, slot * (n > 20 ? 0.62 : 0.56)));
+    var esc = function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
+    var F = 'font-family="-apple-system, BlinkMacSystemFont, \'Hiragino Sans\', sans-serif"';
+    var out = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '">'];
+    for (var g = 0; g <= vmax; g += step) {
+      out.push('<line x1="' + pl + '" x2="' + (pl + cw) + '" y1="' + y(g).toFixed(1) + '" y2="' + y(g).toFixed(1) + '" stroke="' + C.grid + '" stroke-width="1"/>');
+      out.push('<text x="' + (W - 2) + '" y="' + (y(g) + 3.5).toFixed(1) + '" text-anchor="end" font-size="10" fill="' + C.label2 + '" ' + F + '>' + (g === 0 ? '0' : (g / 1000) + 'k') + '</text>');
+    }
+    bars.forEach(function (b, i) {
+      var cx = pl + slot * (i + 0.5);
+      if (b.v != null && b.v > 0) {
+        var h = Math.max(2, b.v / vmax * ch), r = Math.min(5, bw / 2);
+        out.push('<rect x="' + (cx - bw / 2).toFixed(1) + '" y="' + (pt + ch - h).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="' + r.toFixed(1) + '" fill="' + (b.hit ? C.accent : C.bar) + '"' + (b.faint ? ' opacity=".45"' : '') + '/>');
+      }
+      if (b.label) out.push('<text x="' + cx.toFixed(1) + '" y="' + (pt + ch + 15) + '" text-anchor="middle" font-size="10.5" font-weight="' + (b.strong ? '700' : '400') + '" fill="' + (b.strong ? C.label : C.label2) + '" ' + F + '>' + esc(b.label) + '</text>');
+      if (dots && b.dot) out.push('<circle cx="' + cx.toFixed(1) + '" cy="' + (pt + ch + 28) + '" r="' + (n > 20 ? 2.4 : 3.4) + '" fill="' + C.accent + '"/>');
+    });
+    /* 目標の点線 */
+    out.push('<line x1="' + pl + '" x2="' + (pl + cw) + '" y1="' + y(G).toFixed(1) + '" y2="' + y(G).toFixed(1) + '" stroke="' + C.accent + '" stroke-width="1.5" stroke-dasharray="4 4" opacity=".7"/>');
+    /* 移動平均の線（途切れた所は切る） */
+    var seg = [], segs = [];
+    bars.forEach(function (b, i) { if (b.line == null) { if (seg.length) segs.push(seg); seg = []; } else seg.push([pl + slot * (i + 0.5), y(b.line)]); });
+    if (seg.length) segs.push(seg);
+    segs.forEach(function (s) {
+      if (s.length === 1) { out.push('<circle cx="' + s[0][0].toFixed(1) + '" cy="' + s[0][1].toFixed(1) + '" r="2.5" fill="' + C.label + '"/>'); return; }
+      out.push('<polyline points="' + s.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + '" fill="none" stroke="' + C.label + '" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".85"/>');
+    });
+    var lastSeg = segs[segs.length - 1];
+    if (lastSeg) { var lp = lastSeg[lastSeg.length - 1]; out.push('<circle cx="' + lp[0].toFixed(1) + '" cy="' + lp[1].toFixed(1) + '" r="3.6" fill="' + C.label + '" stroke="#FFFFFF" stroke-width="1.5"/>'); }
+    out.push('</svg>');
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(out.join(''));
+  };
   /* 健康：health API（人1の鍵だけ）を読む。結果は画面の中だけに持つ（端末には保存しない） */
   App.prototype.loadHealth = function (auto) {
     var self = this;
@@ -3774,7 +3933,11 @@
           return res({ ok: true, from: p.from, to: xd(27), last: false, plans: [{ date: xd(2), time: '10:00', what: '見本：その先の予定', who: 'まま' }, { date: xd(5), time: '', what: '見本：帰省', who: '家族', key: 'home' + p.from, from: xd(5), to: xd(7) }, { date: xd(6), time: '', what: '見本：帰省', who: '家族', key: 'home' + p.from, from: xd(5), to: xd(7) }, { date: xd(7), time: '', what: '見本：帰省', who: '家族', key: 'home' + p.from, from: xd(5), to: xd(7) }] }); }
         if (a === 'health') { if (db.me.who !== 'とと') return res({ ok: false, code: 'not_allowed' });   /* 見本（架空の数字）。人2には返さない */
           var hdays = [9120, 7450, 8300, 10010, 5600, 8050, null].map(function (n, i) { var hd = new Date(); hd.setDate(hd.getDate() - (6 - i)); return { date: ymd(hd), steps: n, walk: [1, 0, 1, 1, 0, 1, 1][i] === 1 }; });
-          return res({ ok: true, health: { days: hdays, stepGoal: 8000, walkGoal: 5, stepDays: 4, walks: 5, updated: ymd(new Date()) + ' 22:10' } }); }
+          /* 長い期間の見本（架空。決まった式で作るので毎回同じ）：400日、曜日で差をつけ、散歩した日は多め */
+          var hh0 = [];
+          for (var hj = 399; hj >= 7; hj--) { var hd0 = new Date(); hd0.setDate(hd0.getDate() - hj); var hw = (hj * 7 + 3) % 10 < 6 ? 1 : 0, hs0 = 5200 + ((hj * 37) % 23) * 120 + [600, -400, 300, -1500, 200, 1800, 900][hd0.getDay()] + (hw ? 2400 : 0) + Math.round(900 * Math.sin(hj / 40)); hh0.push([ymd(hd0), hj % 53 === 0 ? null : hs0, hw]); }
+          hdays.forEach(function (x) { hh0.push([x.date, x.steps, x.walk ? 1 : 0]); });
+          return res({ ok: true, health: { days: hdays, stepGoal: 8000, walkGoal: 5, stepDays: 4, walks: 5, updated: ymd(new Date()) + ' 22:10', hist: hh0 } }); }
         if (a === 'photos') return res({ ok: true, photos: [] });
         if (a === 'photosBatch') return res({ ok: true, photos: {} });
         if (a === 'swapDuty') db.duties.forEach(function (x) { if (x.id !== p.id) return; if (p.take) { if (!x.orig) x.orig = x.who; x.who = 'とと'; if (x.orig === 'とと') x.orig = ''; } else if (x.orig) { x.who = x.orig; x.orig = ''; } });
