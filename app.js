@@ -2784,22 +2784,67 @@
     var goals = [{ id: 'all', label: 'すべて' }].concat(D.goals || []);
     /* 調べもの（人1だけ。見るだけ）：夜の調べものとテーマのニュースの「見出しと要点」。中身は research API（人1の鍵だけ）から読む。
        アクション（次の一手）のある物を上に出し、未読の印と下のタブの数字はそれだけに付ける。テーマの情報は下に小さく。8日より前は「過去の分」へ */
-    var R0 = st.research, rs = { ok: false, hasMsg: false, msg: '', updatedLabel: '', hasChips: false, chips: [], acts: [], infos: [], hasActs: false, hasInfos: false, hasUnread: false, unread: 0,
+    var R0 = st.research, rs = { ok: false, hasMsg: false, msg: '', updatedLabel: '', hasChips: false, chips: [], acts: [], infos: [], hasActs: false, hasInfos: false, hasUnread: false, unread: 0, asks: [], hasAsks: false, waiting: 0, askHead: '',
       infoMore: { show: false, label: '', go: function () {} }, past: { show: false, open: false, expanded: 'false', label: '', items: [], toggle: function () {}, more: { show: false, label: '', go: function () {} } }, reload: function () {}, readAll: function () {} };
     if (D.canResearch) {
       rs.reload = function () { if (!self._rsRun) self.loadResearch(true); USAGE.add('act:research_reload'); };
-      var rAll = (R0 && R0.data && R0.data.items) || [], rSeen = self.researchSeen(), rOpen = st.rsOpen || {};
+      /* 判断待ち（種類「判断」）：夜の見直しが出した「やる？」を、やる／やらない／保留＋一言で返す。ほかの一覧には混ぜない */
+      var rThemeLabel0 = function (t) { return String(t || '').replace(/^\s*\d+\s*/, '') || String(t || ''); };
+      var rRaw = (R0 && R0.data && R0.data.items) || [], rIsAsk = function (x) { return x.kind === '判断'; };
+      var rAll = rRaw.filter(function (x) { return !rIsAsk(x); }), rSeen = self.researchSeen(), rOpen = st.rsOpen || {};
       var rNow = new Date(), rCut = ymd(new Date(rNow.getFullYear(), rNow.getMonth(), rNow.getDate() - 7));
       var rRecent = function (x) { return !x.date || x.date >= rCut; };
       var rUnread = function (x) { return !!x.act && !rSeen[x.id]; };
       rs.ok = !!(R0 && R0.data);
       rs.unread = rAll.filter(rUnread).length;
+      /* 返事：GAS の answers に、送ったばかりの返事（rsAns）を重ねる */
+      var rAns = Object.assign({}, (R0 && R0.data && R0.data.answers) || {}, st.rsAns || {}), rEdit = st.rsAskEdit || {}, rNotes = st.rsAskNote || {};
+      var rAskCut = ymd(new Date(rNow.getFullYear(), rNow.getMonth(), rNow.getDate() - 13));
+      var rCanAns = !!(R0 && R0.data && R0.data.answers);   /* 古い GAS（API 38）は answers を返さない。その時は判断のボタンを出さない */
+      var rAsk = (rCanAns ? rRaw.filter(rIsAsk) : []).filter(function (x) { var an = rAns[x.id]; return an && an.a ? (an.at || '').slice(0, 10) >= rCut : (!x.date || x.date >= rAskCut); });
+      var rWait = rAsk.filter(function (x) { return !(rAns[x.id] && rAns[x.id].a); });
+      rs.waiting = rWait.length;
+      rAsk = rWait.concat(rAsk.filter(function (x) { return rAns[x.id] && rAns[x.id].a; }));
+      rs.asks = rAsk.map(function (x) {
+        var an = rAns[x.id] || {}, done = !!an.a && !rEdit[x.id], open = !!rOpen[x.id];
+        var md = x.date ? Number(x.date.slice(5, 7)) + '/' + Number(x.date.slice(8, 10)) : '';
+        var act = String(x.act || '').replace(/（AI案[^）]*）\s*$/, '');
+        var send = function (a) {
+          if (self.stale()) return;
+          var note = String((self.state.rsAskNote || {})[x.id] != null ? self.state.rsAskNote[x.id] : (an.note || '')).trim().slice(0, 200);
+          var prev = (self.state.rsAns || {})[x.id], m = Object.assign({}, self.state.rsAns || {}); m[x.id] = { a: a, note: note, at: ymd(new Date()) };
+          var e = Object.assign({}, self.state.rsAskEdit || {}); delete e[x.id];
+          self.setState({ rsAns: m, rsAskEdit: e });
+          /* 失敗したら、画面だけ戻さずシートから読み直してそろえる。成功したら GAS の返した中身で置き換える */
+          self.send('answerResearch', { id: x.id, date: x.date, kind: x.kind, theme: x.theme, title: x.title, answer: a, note: note }, function () {
+            var b = Object.assign({}, self.state.rsAns || {}); delete b[x.id]; self.setState({ rsAns: b }); if (!self._rsRun) self.loadResearch(true);
+          }).then(function (r) {
+            if (!r || !r.ok) return;
+            if (r.answer) { var b = Object.assign({}, self.state.rsAns || {}); b[x.id] = r.answer; self.setState({ rsAns: b }); }
+            if (r.exported === false && !self._rsExpWarned) { self._rsExpWarned = true; self.showToast(r.why === 'drive' ? '返事は保存しました。夜の見直しへのファイルに写せませんでした（次の返事の時にもう一度写します）' : '返事は保存しました。夜の見直しへの受け渡しはまだつながっていません（設定「判断の返事の共有先」）', null); }
+          });
+          USAGE.add('act:ask_' + ({ 'やる': 'do', 'やらない': 'no', '保留': 'hold' }[a] || 'x'));
+        };
+        var btn = function (a, main) { var on = an.a === a; return { label: a, go: function () { send(a); }, pressed: on ? 'true' : 'false',
+          style: 'flex: 1; min-height: 44px; border-radius: var(--r-btn); border: none; font-size: var(--t-sub); font-weight: 700; cursor: pointer; ' + (main ? 'background: var(--accent-bg); color: #FFFFFF' : 'background: var(--fill); color: var(--label)') }; };
+        return { id: x.id, title: x.title, meta: [rThemeLabel0(x.theme), md].filter(String).join('・'), act: act, hasAct: !!act, body: x.body, hasBody: !!x.body,
+          url: /^https:\/\//.test(x.url || '') ? x.url : '', hasUrl: /^https:\/\//.test(x.url || ''),
+          wait: !done, done: done, ansLabel: an.a ? an.a + (an.at ? '・' + Number(String(an.at).slice(5, 7)) + '/' + Number(String(an.at).slice(8, 10)) : '') : '', ansNote: an.note || '', hasAnsNote: !!an.note,
+          open: open, expanded: open ? 'true' : 'false', moreLabel: open ? '閉じる' : (x.body ? '詳細とひとこと' : 'ひとことを書く'),
+          more: function () { var o = Object.assign({}, self.state.rsOpen || {}); if (o[x.id]) delete o[x.id]; else o[x.id] = 1; self.setState({ rsOpen: o }); },
+          note: rNotes[x.id] != null ? rNotes[x.id] : (an.note || ''),
+          setNote: function (ev) { var n = Object.assign({}, self.state.rsAskNote || {}); n[x.id] = ev.target.value; self.setState({ rsAskNote: n }); },
+          change: function () { var e = Object.assign({}, self.state.rsAskEdit || {}); e[x.id] = 1; self.setState({ rsAskEdit: e }); USAGE.add('act:ask_change'); },
+          bDo: btn('やる', true), bNo: btn('やらない', false), bHold: btn('保留', false) };
+      });
+      rs.hasAsks = rs.asks.length > 0;
+      rs.askHead = rs.waiting ? '判断待ち ' + rs.waiting + '件' : '判断待ち（返事済み）';
       if (!R0) rs.msg = '読み込み中…';
       else if (R0.st === 'cfg') rs.msg = 'まだつながっていません。設定シートの「調べものシートのID」に、調べもののスプレッドシートのIDを入れると出ます。';
       else if (R0.st === 'err') rs.msg = R0.data ? '読み直せませんでした。前に読んだ物を出しています。' : R0.why === 'head' ? 'シートの1行目に「日付」と「見出し」の列が見つかりませんでした。列の名前を確かめてください。' : '読み込めませんでした。シートの共有と、設定のIDを確かめてください。右上のボタンで読み直せます。';
-      else if (!rAll.length) rs.msg = 'まだありません。夜の調べものが入ると、ここに出ます。';
+      else if (!rRaw.length) rs.msg = 'まだありません。夜の調べものが入ると、ここに出ます。';
       rs.hasMsg = !!rs.msg;
-      if (R0 && R0.okAt) { var rAt = new Date(R0.okAt); rs.updatedLabel = (rs.unread ? '未読 ' + rs.unread + '件・' : '') + rAt.getHours() + ':' + ('0' + rAt.getMinutes()).slice(-2) + ' 更新'; }
+      if (R0 && R0.okAt) { var rAt = new Date(R0.okAt); rs.updatedLabel = (rs.waiting ? '判断待ち ' + rs.waiting + '件・' : '') + (rs.unread ? '未読 ' + rs.unread + '件・' : '') + rAt.getHours() + ':' + ('0' + rAt.getMinutes()).slice(-2) + ' 更新'; }
       /* テーマの切り替え：シートにあるテーマだけ（頭の数字の順）。数は、過去の分を除いた件数 */
       var rLive = function (x) { return rRecent(x) || rUnread(x); };
       var rThemes = []; rAll.forEach(function (x) { if (x.theme && rThemes.indexOf(x.theme) < 0) rThemes.push(x.theme); });
@@ -3137,7 +3182,7 @@
       if (key === 'topics') { var nt = (D.topics || []).length; return nt ? nt + '件' : ''; }
       if (key === 'health') { var ht = st.health && st.health.data && st.health.data.days && st.health.data.days[6]; return ht && ht.steps != null ? '今日 ' + ht.steps.toLocaleString('ja-JP') + '歩' : ''; }
       if (key === 'news') { var nn = (D.news || []).length; return nn ? nn + '本' : ''; }
-      if (key === 'research') return rs.unread ? '未読のアクション ' + rs.unread + '件' : '';
+      if (key === 'research') return [rs.waiting ? '判断待ち ' + rs.waiting + '件' : '', rs.unread ? '未読のアクション ' + rs.unread + '件' : ''].filter(String).join('・');
       return '';
     };
     /* 落ち着いた見た目（UIデザイナーの見直し）：色は青1色。アイコンは小さな角丸の枠に。料理だけ同じ大きさの写真 */
@@ -3190,12 +3235,12 @@
     var appBadge = myUnread.length + newReplies.length + myTurnDecide;
     if (!DEMO && appBadge !== this.appBadge) { this.appBadge = appBadge; setTimeout(function () { try { if (appBadge && navigator.setAppBadge) navigator.setAppBadge(appBadge).catch(function () {}); else if (!appBadge && navigator.clearAppBadge) navigator.clearAppBadge().catch(function () {}); } catch (e) {} }, 0); }
     var navTabs = tabNames.map(function (t) {
-      var rsN = t === rsTab ? rs.unread : 0, turnN = t === twoTab ? myUnread.length + newReplies.length + myTurnDecide : 0;   /* 調べもの：未読のアクションの数（人1だけ） */
+      var rsN = t === rsTab ? rs.unread + rs.waiting : 0, turnN = t === twoTab ? myUnread.length + newReplies.length + myTurnDecide : 0;   /* 調べもの：未読のアクションの数（人1だけ） */
       var badge = turnN + rsN;
       var on = t === curTab;
       return {
         label: TAB_LABEL[t] || t, ic_today: TAB_ID[t] === 'today' || !TAB_ID[t], ic_two: TAB_ID[t] === 'two', ic_food: TAB_ID[t] === 'food', ic_plan: TAB_ID[t] === 'plan', ic_news: TAB_ID[t] === 'news', ic_health: TAB_ID[t] === 'health', current: on ? 'page' : 'false', badge: badge, hasBadge: badge > 0,
-        aria: (TAB_LABEL[t] || t) + (turnN ? '（あなたの番 ' + turnN + '件）' : '') + (rsN ? '（未読のアクション ' + rsN + '件）' : ''),
+        aria: (TAB_LABEL[t] || t) + (turnN ? '（あなたの番 ' + turnN + '件）' : '') + (t === rsTab && rs.waiting ? '（判断待ち ' + rs.waiting + '件）' : '') + (t === rsTab && rs.unread ? '（未読のアクション ' + rs.unread + '件）' : ''),
         go: function () {
           if (on) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
           USAGE.add('nav:' + (TAB_ID[t] || 'n' + tabNames.indexOf(t)));
@@ -3928,7 +3973,7 @@
     var self = this;
     this._rsRun = true;
     api('research', fresh ? { fresh: true } : {}).then(function (r) {
-      self.setState({ research: { st: 'ok', at: Date.now(), okAt: Date.now(), data: r.research, seen0: Object.assign({}, self.researchSeen()) } });
+      self.setState({ research: { st: 'ok', at: Date.now(), okAt: Date.now(), data: r.research, seen0: Object.assign({}, self.researchSeen()) }, rsAns: self.pending ? self.state.rsAns : {} });   /* 読み直したら、書き込み中でなければシートの返事を正にする */
     }).catch(function (err) {
       var code = err && err.code, prev = self.state.research || {};
       self.setState({ research: { st: code === 'not_configured' ? 'cfg' : 'err', why: err && err.why, at: Date.now(), okAt: prev.okAt, seen0: prev.seen0, data: code === 'not_configured' ? null : prev.data } });
@@ -4095,8 +4140,11 @@
             { id: 'rdemo3', date: rd(1), kind: '調べもの', theme: '7 自由時間', title: '見本：アクションだけの短いメモ', body: '', act: '見本：候補を1つ選ぶ', url: '', from: '' },
             { id: 'rdemo4', date: rd(0), kind: 'ニュース', theme: '1 健康', title: '見本：テーマの情報（アクションなし）', body: '見本の要点です。読むだけの情報。', act: '', url: 'https://example.com/research4', from: '見本通信' },
             { id: 'rdemo5', date: rd(2), kind: 'ニュース', theme: '4 仕事', title: '見本：もう1つのテーマの情報', body: '', act: '', url: '', from: '' },
-            { id: 'rdemo6', date: rd(12), kind: '調べもの', theme: '4 仕事', title: '見本：12日前の調べもの', body: '見本の要点です。', act: '', url: '', from: '夜の調べもの' }
-          ] } }); }
+            { id: 'rdemo6', date: rd(12), kind: '調べもの', theme: '4 仕事', title: '見本：12日前の調べもの', body: '見本の要点です。', act: '', url: '', from: '夜の調べもの' },
+            { id: 'rdemoask1aaa', date: rd(0), kind: '判断', theme: '1 健康', title: '見本：直す——夜の片づけの時刻を決める', body: 'なぜ今か：見本の理由です。\n事実と推測を分けて書く欄。', act: '見本：明日の朝、時刻を1つ決める（AI案）', url: '', from: '統括レビュー' },
+            { id: 'rdemoask2bbb', date: rd(0), kind: '判断', theme: '7 自由時間', title: '見本：広げる——近場の公園を1つ試す', body: '', act: '見本：週末の候補を1つ選ぶ（AI案）', url: '', from: '統括レビュー' },
+            { id: 'rdemoask3ccc', date: rd(1), kind: '判断', theme: '2 お金', title: '見本：返事済みの判断', body: '', act: '', url: '', from: '統括レビュー' }
+          ], answers: { rdemoask3ccc: { a: '保留', note: '見本：来週もう一度', at: rd(0) + ' 08:10' } } } }); }
         if (a === 'health') { if (db.me.who !== 'とと') return res({ ok: false, code: 'not_allowed' });   /* 見本（架空の数字）。人2には返さない */
           var hdays = [9120, 7450, 8300, 10010, 5600, 8050, 6240].map(function (n, i) { var hd = new Date(); hd.setDate(hd.getDate() - (6 - i)); return { date: ymd(hd), steps: n, walk: [1, 0, 1, 1, 0, 1, 1][i] === 1 }; });
           /* 長い期間の見本（架空。決まった式で作るので毎回同じ）：400日、曜日で差をつけ、散歩した日は多め */

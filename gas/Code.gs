@@ -18,7 +18,7 @@ var TZ = 'Asia/Tokyo';
 var DOWS = ['日', '月', '火', '水', '木', '金', '土'];
 var SESSION_DAYS = 180;
 var SNAP_SECONDS = 600;   // まとめたデータを覚えておく時間（予定・写真の更新の目安）
-var API_VERSION = 38;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
+var API_VERSION = 39;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
 var BACKUP_KEEP = 8;      // バックアップを何週分残すか
 
 /* 各シートの見出し（setupで足りない列を足すのに使う。並べ替えは自由） */
@@ -45,7 +45,8 @@ var SHEETS = {
   '_sessions': ['hash', 'email', '作成', '期限'],
   '返信': ['id', '対象', '誰', '日時', '本文', '返信先'],
   '_keys': ['hash', '誰', '作成', '状態', '最後に使った', '回数', '読める履歴'],
-  'Museの記録': ['日時', '誰', '操作', 'シート', 'id', '内容']
+  'Museの記録': ['日時', '誰', '操作', 'シート', 'id', '内容'],
+  '判断の返事': ['id', '日付', '種類', 'テーマ', '見出し', '返事', '一言', '返した日時']
 };
 
 /* 設定シートの行（setupで、無い行だけ足す） */
@@ -59,6 +60,7 @@ var SETTING_ROWS = [
   ['人2の色', '#A3355D', '色コード'],
   ['健康シートのID', '', '「健康」タブ（人1だけ）が歩数を読む、別のスプレッドシートのID。空なら健康タブは「まだつながっていません」と出す。ここ以外（コード・公開の場所）には書かない'],
   ['調べものシートのID', '', '「調べもの」（人1だけ）が読む、別のスプレッドシートのID（夜の調べものとテーマのニュースの見出しと要点）。空なら「まだつながっていません」と出す。ここ以外（コード・公開の場所）には書かない'],
+  ['判断の返事の共有先', '', '「調べもの」の判断待ち（人1だけ）への返事を、アプリが作るファイル「Futable_判断の返事」に写し、このGoogleアカウントに閲覧者で共有する（夜の見直しが読む）。空なら共有しない。ここ以外（コード・公開の場所）には書かない'],
   ['散歩とみなす10時までの歩数', '3000', '健康タブ（人1だけ）：歩数シートの「10時まで」がこの数以上の日を、散歩した日として数える（アプリでチェックした日と合わせて数える）。0なら自動では数えない'],
   ['人1の別名', '', 'カレンダーの予定名の頭（例「XX: 病院」）や誰の欄で、この人として扱う別の書き方。読点・カンマ区切りで複数'],
   ['人2の別名', '', '人2の別の書き方（人1の別名と同じ）'],
@@ -119,6 +121,7 @@ function doPost(e) {
       case 'boot': return out({ ok: true, data: bootFor(req, me) });
       case 'health': return out(healthFor(req, me));
       case 'research': return out(researchFor(req, me));   // 調べもの（人1だけ）。人1以外には何も返さない
+      case 'answerResearch': return out(withLock(function () { return answerResearch(req, me); }));   // 判断待ちへの返事（人1だけ）
       case 'plansMore': return out(plansMore(req));   // 予定の「その先の4週間」。読むだけ
       case 'ver': return out({ ok: true, v: ver() });   // 変わったかだけ確かめる（軽い）。変わっていたら画面が boot で読み直す
       case 'photos': return out({ ok: true, photos: photoList() });
@@ -1842,7 +1845,57 @@ function researchFor(req, me) {
     items = got.items;
     bigPut(rk, JSON.stringify(items), 90);
   }
-  return { ok: true, research: { items: items } };
+  return { ok: true, research: { items: items, answers: researchAnswers() } };
+}
+
+/* ---- 判断待ち（調べものの種類「判断」。人1だけ） ----
+   返事（やる／やらない／保留＋一言）は、このシートの「判断の返事」に置き、アプリが作ったファイル「Futable_判断の返事」（CSV）に写す。
+   ファイルは drive.file（アプリが作った物だけ触れる）で書き、設定「判断の返事の共有先」に閲覧者で共有する（夜の見直しは、そのアカウントのコネクターで読む）。
+   調べもののシート（人1の個人のシート）には書かない。スコープは増やさない */
+var ANSWER_KINDS = ['やる', 'やらない', '保留'];
+var ANSWER_KEEP_DAYS = 60;   // ファイルに写すのは、この日数の返事だけ（シートには全部残す）
+function researchAnswers() {
+  var m = {};
+  rowsOf('判断の返事').forEach(function (r) {
+    var id = text(r.id); if (!id) return;
+    m[id] = { a: text(r['返事']), note: text(r['一言']), at: text(r['返した日時']) };
+  });
+  return m;
+}
+function answerResearch(req, me) {
+  if (!healthOwner(me)) return { ok: false, code: 'not_allowed' };
+  var id = text(req.id), a = text(req.answer);
+  if (!/^r[\w-]{12}$/.test(id) || (a && ANSWER_KINDS.indexOf(a) < 0)) return { ok: false, code: 'bad_request' };
+  var obj = { id: id, '日付': text(req.date).slice(0, 10), '種類': text(req.kind).slice(0, 12), 'テーマ': text(req.theme).slice(0, 24), '見出し': text(req.title).slice(0, 120),
+    '返事': a, '一言': text(req.note).replace(/[\r\n]+/g, ' ').slice(0, 200), '返した日時': (function (n) { var h = Utilities.formatDate(n, TZ, 'H:mm'); return ymd(n) + ' ' + (h.length < 5 ? '0' + h : h); })(new Date()) };
+  if (!obj['見出し']) return { ok: false, code: 'bad_request' };
+  var hit = rowsOf('判断の返事').filter(function (r) { return text(r.id) === id; })[0];
+  if (hit) setCells('判断の返事', hit._row, obj); else appendObj('判断の返事', obj);
+  var shared = true, why = '';
+  try { shared = exportAnswers(); if (!shared) why = 'no_target'; } catch (e) { shared = false; why = 'drive'; console.warn('判断の返事を写せなかった: ' + (e && e.message)); }   /* ファイルに写せなくても、返事はシートに残す（次の返事の時に写し直す） */
+  var res = { ok: true, answer: { a: obj['返事'], note: obj['一言'], at: obj['返した日時'] }, exported: shared };
+  if (why) res.why = why;
+  return res;
+}
+function csvCell(v) { var t = String(v == null ? '' : v); if (/^[=+\-@]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; }
+function exportAnswers() {
+  var cut = ymd(new Date(Date.now() - ANSWER_KEEP_DAYS * 864e5));
+  var head = ['id', '返した日時', '日付', '種類', 'テーマ', '見出し', '返事', '一言'];   /* id＋返した日時で、新しい返事・直した返事を見分ける */
+  var rows = rowsOf('判断の返事').filter(function (r) { return text(r['返した日時']).slice(0, 10) >= cut; })
+    .sort(function (x, y) { return text(x['返した日時']) < text(y['返した日時']) ? 1 : -1; });
+  var csv = '\ufeff' + [head.map(csvCell).join(',')].concat(rows.map(function (r) { return head.map(function (h) { return csvCell(text(r[h])); }).join(','); })).join('\r\n') + '\r\n';
+  var props = PropertiesService.getScriptProperties(), fid = props.getProperty('answerFile');
+  if (fid) { try { if (Drive.Files.get(fid, { fields: 'id,trashed' }).trashed) fid = ''; } catch (e) { if (/not ?found|404/i.test(String(e && e.message))) fid = ''; else throw e; } }
+  var blob = Utilities.newBlob(csv, 'text/csv', 'Futable_判断の返事.csv');
+  if (fid) Drive.Files.update({}, fid, blob);
+  else { fid = Drive.Files.create({ name: 'Futable_判断の返事.csv', mimeType: 'text/csv', description: 'Futable の判断待ちへの返事（人1だけ）。アプリが上書きする' }, blob, { fields: 'id' }).id; props.setProperty('answerFile', fid); props.deleteProperty('answerShared'); }
+  var to = text(settings()['判断の返事の共有先']).toLowerCase();
+  if (!to) return false;
+  if (props.getProperty('answerShared') !== sha(to + '|' + fid)) {
+    Drive.Permissions.create({ type: 'user', role: 'reader', emailAddress: to }, fid, { sendNotificationEmail: false });
+    props.setProperty('answerShared', sha(to + '|' + fid));
+  }
+  return true;
 }
 
 /* 今の一覧（Museが重ならないように足したり、相談に使ったりする）。日記・写真・申し送りの他人宛ては出さない */

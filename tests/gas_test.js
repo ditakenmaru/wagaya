@@ -66,9 +66,9 @@ function makeEnv(sheets) {
       list: (q) => { env.counts.drive++; if (q && /in parents/.test(q.q || '') && env.backups) return { files: env.backups.filter(f => !f.trashed).slice().reverse() }; return { files: [] }; },
       create: (r, blob) => { env.created = env.created || []; env.created.push({ r, blob }); return { id: blob ? 'file_mock_id_' + env.created.length : 'folder' + (env.folders = (env.folders || 0) + 1) }; }, get: (id) => (env.driveFiles && env.driveFiles[id]) || ({ id, trashed: false }),
       copy: (r, id) => { env.backups = env.backups || []; env.backups.push({ id: 'b' + env.backups.length, name: r.name }); return { id: 'c' }; },
-      update: (r, id) => { (env.trashedIds = env.trashedIds || []).push(id); const f = (env.backups || []).find(x => x.id === id); if (f) f.trashed = true; return {}; }
-    } },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: k => (env.props || {})[k] || null, setProperty: (k, v) => { env.props = env.props || {}; env.props[k] = v; } }) },
+      update: (r, id, blob) => { if (blob) { env.updated = (env.updated || []).concat([{ id, blob }]); return {}; } (env.trashedIds = env.trashedIds || []).push(id); const f = (env.backups || []).find(x => x.id === id); if (f) f.trashed = true; return {}; }
+    }, Permissions: { create: (r, id, o) => { env.perms = (env.perms || []).concat([{ r, id, o }]); return {}; } } },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => (env.props || {})[k] || null, setProperty: (k, v) => { env.props = env.props || {}; env.props[k] = v; }, deleteProperty: k => { if (env.props) delete env.props[k]; } }) },
     Calendar: { Events: { list: () => { env.counts.cal++; return { items: env.calItems || [] }; } } },
     console
   };
@@ -476,7 +476,7 @@ env.ss.getSheetByName('ニュース').data.push(['nx', '', 'Web', 'x', '', '危�
 env.onEdit();
 b3 = post(env, { action: 'boot', session: S, today }).data;
 ok(b3.news.find(n => n.title === '危ないリンク').url === '', 'ニュース：https 以外のリンクは空に');
-ok(b3.api === 38 && b3.v, 'boot に api の版と、変わったかを見る版');
+ok(b3.api === 39 && b3.v, 'boot に api の版と、変わったかを見る版');
 // 日本語の長いデータでもキャッシュの1件100KBを超えない
 {
   const big = 'あ'.repeat(200000);
@@ -937,7 +937,7 @@ ok(b3.api === 38 && b3.v, 'boot に api の版と、変わったかを見る版'
   const log = (email, nonce) => { e.token = { iss: 'accounts.google.com', aud: 'cid', email, email_verified: 'true', exp: Date.now() / 1000 + 600, nonce }; return post(e, { action: 'login', idToken: 'x', nonce }).session; };
   const T = log('p1@example.com', 'a1'), M = log('p2@example.com', 'a2');
   const bt = post(e, { action: 'boot', session: T, today }).data;
-  ok(bt.api === 38 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
+  ok(bt.api === 39 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
   ok(!JSON.stringify(bt).includes(e.props.vapidPrivate), '通知: 秘密の鍵はbootに出さない');
   ok(post(e, { action: 'pushSub', session: M, sub: { endpoint: 'https://evil.example.com/x/12345678' } }).code === 'bad_request', '通知: 知らない届け先は断る');
   const epM = 'https://web.push.apple.com/QAbc-123_xyz456', epT = 'https://web.push.apple.com/QTto-999_abc000';
@@ -1249,7 +1249,7 @@ ok(b2.code === 'no_session', 'logout');
   // boot：旗は人1だけ。中身・IDは boot に入らない
   const bt = post(e, { action: 'boot', session: T, today: '2026-12-15' }).data, bm = post(e, { action: 'boot', session: M, today: '2026-12-15' }).data;
   ok(bt.canResearch === true && !('canResearch' in bm) && !/RSID_TEST|ひみつ/.test(JSON.stringify(bm)) && !/RSID_TEST|ひみつ/.test(JSON.stringify(bt)), '調べもの: boot の旗は人1だけ。ID・中身は boot に入らない');
-  ok(bt.api === 38, '調べもの: API の版は 38');
+  ok(bt.api === 39, '調べもの: API の版は 39');
   // 置いた物（90秒）と fresh
   { e.gviz = null; const c1 = R(T, true); ok(c1.ok && c1.research.items[0].title === 'ひみつの見出し' && e.gviz === null, '調べもの: 置いた物を使う時はシートを読まない');
     e.researchCsv = HEAD + '"2026-12-15","調べもの","2 お金","新しい見出し","","","",""\n';
@@ -1277,6 +1277,39 @@ ok(b2.code === 'no_session', 'logout');
   // 件数の上限
   e.researchCsv = HEAD + Array.from({ length: 230 }, (_, i) => '"2026-12-15","ニュース","","見本' + i + '","","","",""').join('\n') + '\n';
   { const rl = R(T).research.items; ok(rl.length === 200 && rl[0].title === '見本229', '調べもの: 新しい順に200件まで'); }
+}
+// 判断待ちへの返事（人1だけ）：シートに置き、アプリが作ったCSVに写し、設定の共有先に1回だけ共有する（中身は架空）
+{
+  const e = makeEnv({ '設定': [['項目', '値', '説明'], ['クライアントID', 'cid', ''], ['人1のメール', 'p1@example.com', ''], ['人2のメール', 'p2@example.com', '']] });
+  e.setup();
+  const log = (email, nonce) => { e.token = { iss: 'accounts.google.com', aud: 'cid', email, email_verified: 'true', exp: Date.now() / 1000 + 600, nonce }; return post(e, { action: 'login', idToken: 'x', nonce }).session; };
+  const T = log('p1@example.com', 'a1'), M = log('p2@example.com', 'a2');
+  const A = (sess, o) => post(e, Object.assign({ action: 'answerResearch', session: sess }, o));
+  const q = { id: 'rABCDEFGHIJKL', date: '2026-12-15', kind: '判断', theme: '1 健康', title: '見本の判断', answer: 'やる', note: '=見本の一言\n2行目' };
+  ok(JSON.stringify(A(M, q)) === JSON.stringify({ ok: false, code: 'not_allowed' }) && !e.ss.getSheetByName('判断の返事').data.slice(1).length, '判断: 人2は返せない（何も書かない）');
+  ok(A(T, Object.assign({}, q, { answer: 'たぶん' })).code === 'bad_request' && A(T, Object.assign({}, q, { id: 'x' })).code === 'bad_request' && A(T, Object.assign({}, q, { title: '' })).code === 'bad_request', '判断: 返事の種類・id・見出しを確かめる');
+  const r1 = A(T, q), sh = e.ss.getSheetByName('判断の返事');
+  ok(r1.ok && r1.answer.a === 'やる' && r1.answer.note === '=見本の一言 2行目' && r1.exported === false && r1.why === 'no_target', '判断: 返事を返す。共有先が空なら exported は false');
+  ok(sh.data.length === 2, '判断: シートに1行');
+  ok(e.created && e.created.some(c => c.r.name === 'Futable_判断の返事.csv' && c.r.mimeType === 'text/csv'), '判断: アプリがCSVのファイルを作る');
+  const csv1 = e.created.filter(c => c.r.name === 'Futable_判断の返事.csv')[0].blob.bytes;
+  ok(/見本の判断/.test(csv1) && /"'=見本の一言 2行目"/.test(csv1) && /^\ufeff"id","返した日時"/.test(csv1) && /"rABCDEFGHIJKL"/.test(csv1), '判断: CSVに写す（数式に化けない頭の記号）');
+  ok(!e.perms, '判断: 共有先が空なら共有しない');
+  // 同じ id は上書き。共有先を入れると1回だけ共有
+  const setSh = e.ss.getSheetByName('設定'), row = setSh.data.find(r => r[0] === '判断の返事の共有先'); ok(!!row, '判断: setup で設定の行ができる');
+  row[1] = ' p1@example.com '; e.onEdit(); e._cfg = null; e._tables = {}; [...e.store.keys()].forEach(k => { if (k.indexOf('cfg_') === 0) e.store.delete(k); });
+  const r2 = A(T, Object.assign({}, q, { answer: '保留', note: '' }));
+  ok(r2.ok && r2.exported === true && sh.data.length === 2, '判断: 同じ id は1行のまま上書き');
+  ok(e.updated && e.updated.length === 1 && /保留/.test(e.updated[0].blob.bytes), '判断: 2回目からはファイルを上書き');
+  ok(e.perms && e.perms.length === 1 && e.perms[0].r.emailAddress === 'p1@example.com' && e.perms[0].r.role === 'reader' && e.perms[0].o.sendNotificationEmail === false, '判断: 共有先に閲覧者で共有（通知メールなし）');
+  A(T, Object.assign({}, q, { answer: 'やらない' }));
+  ok(e.perms.length === 1, '判断: 共有は1回だけ');
+  // research が返事を一緒に返す（人1だけ）
+  const sv = setSh.data.find(r => r[0] === '調べものシートのID'); sv[1] = 'RSID'; e.onEdit(); e._cfg = null; e._tables = {}; [...e.store.keys()].forEach(k => { if (k.indexOf('cfg_') === 0) e.store.delete(k); });
+  e.researchCsv = '"日付","種類","テーマ","見出し"\n"2026-12-15","判断","1 健康","見本の判断"\n';
+  const rr = post(e, { action: 'research', session: T, fresh: true });
+  ok(rr.ok && rr.research.answers.rABCDEFGHIJKL.a === 'やらない', '判断: research に返事が入る');
+  ok(post(e, { action: 'research', session: M }).code === 'not_allowed', '判断: 人2には返事も返らない');
 }
 console.log(fails ? fails + ' NG' : 'ALL OK');
 process.exit(fails ? 1 : 0);

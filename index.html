@@ -1164,6 +1164,40 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
     </div>
     <sc-if value="{{rs.hasMsg}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 0 20px; font-size: var(--t-sub); color: var(--label2); line-height: 1.6">{{rs.msg}}</p></sc-if>
     <sc-if value="{{rs.ok}}" hint-placeholder-val="{{ false }}">
+      <sc-if value="{{rs.hasAsks}}" hint-placeholder-val="{{ false }}">
+        <h3 data-rs-askhead="1" style="margin: 0; padding: 0 20px; font-size: var(--t-sub); font-weight: 700">{{rs.askHead}}</h3>
+        <div style="padding: 0 16px; display: flex; flex-direction: column; gap: 8px">
+          <sc-for list="{{rs.asks}}" as="rk" hint-placeholder-count="2">
+            <article data-rs-ask="{{rk.id}}" style="background: var(--card); border-radius: var(--r-card); padding: 16px; display: flex; flex-direction: column; gap: 8px">
+              <span style="font-size: var(--t-cap); font-weight: 700; color: var(--label2)">{{rk.meta}}</span>
+              <span style="font-size: var(--t-body); font-weight: 700; line-height: 1.5; overflow-wrap: anywhere">{{rk.title}}</span>
+              <sc-if value="{{rk.wait}}" hint-placeholder-val="{{ true }}">
+                <sc-if value="{{rk.hasAct}}" hint-placeholder-val="{{ true }}"><span style="font-size: var(--t-sub); color: var(--label2); line-height: 1.5; overflow-wrap: anywhere">すること：{{rk.act}}</span></sc-if>
+                <sc-if value="{{rk.open}}" hint-placeholder-val="{{ false }}">
+                  <span style="display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid var(--sep)">
+                    <sc-if value="{{rk.hasBody}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-sub); line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere">{{rk.body}}</span></sc-if>
+                    <sc-if value="{{rk.hasUrl}}" hint-placeholder-val="{{ false }}"><a href="{{rk.url}}" target="_blank" rel="noopener noreferrer" style="align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; font-size: var(--t-sub); font-weight: 700">くわしく読む</a></sc-if>
+                    <input type="text" data-rs-asknote="1" aria-label="{{rk.title}}へのひとこと（任意）" value="{{rk.note}}" onInput="{{rk.setNote}}" maxlength="200" placeholder="ひとこと（任意）。下のボタンで一緒に送る" class="field" style="box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 12px">
+                  </span>
+                </sc-if>
+                <div role="group" aria-label="{{rk.title}}への返事" style="display: flex; gap: 8px">
+                  <button type="button" data-rs-ans="やる" aria-pressed="{{rk.bDo.pressed}}" onClick="{{rk.bDo.go}}" style="{{rk.bDo.style}}">{{rk.bDo.label}}</button>
+                  <button type="button" data-rs-ans="やらない" aria-pressed="{{rk.bNo.pressed}}" onClick="{{rk.bNo.go}}" style="{{rk.bNo.style}}">{{rk.bNo.label}}</button>
+                  <button type="button" data-rs-ans="保留" aria-pressed="{{rk.bHold.pressed}}" onClick="{{rk.bHold.go}}" style="{{rk.bHold.style}}">{{rk.bHold.label}}</button>
+                </div>
+                <button type="button" aria-expanded="{{rk.expanded}}" onClick="{{rk.more}}" class="btn-link" style="align-self: flex-start; min-height: 44px; padding: 0; font-size: var(--t-sub)">{{rk.moreLabel}}</button>
+              </sc-if>
+              <sc-if value="{{rk.done}}" hint-placeholder-val="{{ false }}">
+                <span style="display: flex; align-items: center; gap: 8px; min-height: 44px">
+                  <span data-rs-anslabel="1" style="font-size: var(--t-sub); font-weight: 700; color: var(--accent)">{{rk.ansLabel}}</span>
+                  <sc-if value="{{rk.hasAnsNote}}" hint-placeholder-val="{{ false }}"><span style="flex: 1; min-width: 0; font-size: var(--t-foot); color: var(--label2); overflow-wrap: anywhere">{{rk.ansNote}}</span></sc-if>
+                  <button type="button" onClick="{{rk.change}}" class="btn-link" style="margin-left: auto; min-height: 44px; padding: 0 0 0 16px; font-size: var(--t-sub)">変える</button>
+                </span>
+              </sc-if>
+            </article>
+          </sc-for>
+        </div>
+      </sc-if>
       <sc-if value="{{rs.hasChips}}" hint-placeholder-val="{{ false }}">
         <div class="strip" role="group" aria-label="テーマを選ぶ" style="display: flex; gap: 8px; overflow-x: auto; padding: 0 16px 4px; scrollbar-width: none">
           <sc-for list="{{rs.chips}}" as="rc" hint-placeholder-count="3">
@@ -1822,7 +1856,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=120"></script>
-<script src="app.js?v=120"></script>
+<script src="config.js?v=121"></script>
+<script src="app.js?v=121"></script>
 </body>
 </html>
