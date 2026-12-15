@@ -35,3 +35,6 @@ CLAUDE.md から移した仕様（中身は同じ）。この機能を直す時�
 - ログイン：Googleの id_token をリダイレクトで受け取り（ポップアップなし）、GASが tokeninfo で確かめ、設定の2人なら180日のセッションを発行（_sessionsにはハッシュだけ保存）
 - 手元からログインが消えた時：①同じ端末の Cache Storage `wagaya-auth` の控えから戻す ②だめなら Google に prompt=none（画面なし、login_hint 付き）で1回だけ確かめる ③それもだめならログイン画面。Googleから戻った直後とログアウト後（localStorage `loggedOut`）は自動で行かない。サーバーが断った時（no_session）は控えも消す
 - 調べるための記録（使われ方、回数だけ）：diag:lost_ls_only（localStorageだけ消えた）／lost_ls_and_auth／lost_all、restored、silent_ok／silent_ng、login_ok、persist_yes／no
+
+## 健康（人1だけ。API 34）
+`health` アクションと設定「健康シートのID」。仕様と手順は `docs/health.md`。
