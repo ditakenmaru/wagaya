@@ -18,7 +18,7 @@ var TZ = 'Asia/Tokyo';
 var DOWS = ['日', '月', '火', '水', '木', '金', '土'];
 var SESSION_DAYS = 180;
 var SNAP_SECONDS = 600;   // まとめたデータを覚えておく時間（予定・写真の更新の目安）
-var API_VERSION = 39;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
+var API_VERSION = 40;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
 var BACKUP_KEEP = 8;      // バックアップを何週分残すか
 
 /* 各シートの見出し（setupで足りない列を足すのに使う。並べ替えは自由） */
@@ -46,7 +46,8 @@ var SHEETS = {
   '返信': ['id', '対象', '誰', '日時', '本文', '返信先'],
   '_keys': ['hash', '誰', '作成', '状態', '最後に使った', '回数', '読める履歴'],
   'Museの記録': ['日時', '誰', '操作', 'シート', 'id', '内容'],
-  '判断の返事': ['id', '日付', '種類', 'テーマ', '見出し', '返事', '一言', '返した日時']
+  '判断の返事': ['id', '日付', '種類', 'テーマ', '見出し', '返事', '一言', '返した日時'],
+  'ライフイベント': ['id', '種類', '親', '年月', '内容', 'いつから', '担当', '済', '分類', '確かさ', '出どころ', 'メモ', '足した人']
 };
 
 /* 設定シートの行（setupで、無い行だけ足す） */
@@ -99,6 +100,7 @@ var SCREEN_ROWS = [
   ['shop', '買い物リスト', true, true, 6, 5, false, '', '', 'ごはん', 8],
   ['weekend', '今週末', true, true, 6.5, 7, false, '', 'お出かけの候補と決まったところ（「お出かけ」シート）', '予定', 10],
   ['plan', 'これからの予定', true, true, 7, 8, true, '', '人のタブでは、その人と家族の予定だけ', '予定', 3],
+  ['life', 'これから', true, true, 7.5, 8.5, false, '', '子どもの0〜18歳の行事・健診・入園入学と、その準備（「ライフイベント」シート）。2人とも足せる', '予定', 3.5],
   ['news', 'ピックアップニュース', true, true, 8, 12, false, '人1', '見る人を人1にすると、人1がログインした時だけ出る', 'ニュース', 6]
 ];
 
@@ -121,6 +123,9 @@ function doPost(e) {
       case 'boot': return out({ ok: true, data: bootFor(req, me) });
       case 'health': return out(healthFor(req, me));
       case 'research': return out(researchFor(req, me));   // 調べもの（人1だけ）。人1以外には何も返さない
+      case 'saveLife': return out(withLock(function () { return saveLife(req.item || {}, me); }));   // ライフイベントと準備（2人とも）
+      case 'doneLife': return out(withLock(function () { var r = findById('ライフイベント', req.id, ['種類', '年月', '内容']); if (!r) return { ok: false, code: 'not_found' }; setCells('ライフイベント', r._row, { '済': !!req.done }); lifeExportSafe(); return { ok: true }; }));
+      case 'deleteLife': return out(withLock(function () { return deleteLife(req.id); }));
       case 'answerResearch': return out(withLock(function () { return answerResearch(req, me); }));   // 判断待ちへの返事（人1だけ）
       case 'plansMore': return out(plansMore(req));   // 予定の「その先の4週間」。読むだけ
       case 'ver': return out({ ok: true, v: ver() });   // 変わったかだけ確かめる（軽い）。変わっていたら画面が boot で読み直す
@@ -495,6 +500,7 @@ function buildBoot(today) {
   var trip = tripRange(s['旅行の期間'], today);
   var ps = people();
   return {
+    lifeEvents: lifeRows(),
     topics: topics, topicsArchived: topicsArchived, decisions: decisions, deadlines: deadlines, outings: outings, outingsPast: outingsPast, notesPast: notesPast, streak: streak,
     weather: weatherFor(trip[0] && trip[1] && today >= trip[0] && today <= trip[1] && s['旅行先の天気の場所'] ? s['旅行先の天気の場所'] : s['天気の場所'], today),
     today: today, duties: duties, dutiesAll: dutiesAll, swapsAhead: swapsAhead, skipped: skipped, shopSuggest: shopSuggest(shop), done: done, checked: checked, notes: notes, diary: diary, diaryPast: diaryPast,
@@ -1871,10 +1877,13 @@ function answerResearch(req, me) {
   if (!obj['見出し']) return { ok: false, code: 'bad_request' };
   var hit = rowsOf('判断の返事').filter(function (r) { return text(r.id) === id; })[0];
   if (hit) setCells('判断の返事', hit._row, obj); else appendObj('判断の返事', obj);
+  var made = '';
+  if (a === 'やる' && /^準備：/.test(obj['見出し'])) made = lifeFromAnswer(id, obj['見出し'].replace(/^準備：\s*/, ''), text(req.from));
   var shared = true, why = '';
   try { shared = exportAnswers(); if (!shared) why = 'no_target'; } catch (e) { shared = false; why = 'drive'; console.warn('判断の返事を写せなかった: ' + (e && e.message)); }   /* ファイルに写せなくても、返事はシートに残す（次の返事の時に写し直す） */
   var res = { ok: true, answer: { a: obj['返事'], note: obj['一言'], at: obj['返した日時'] }, exported: shared };
   if (why) res.why = why;
+  if (made) res.life = made;
   return res;
 }
 function csvCell(v) { var t = String(v == null ? '' : v); if (/^[=+\-@]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; }
@@ -1884,18 +1893,103 @@ function exportAnswers() {
   var rows = rowsOf('判断の返事').filter(function (r) { return text(r['返した日時']).slice(0, 10) >= cut; })
     .sort(function (x, y) { return text(x['返した日時']) < text(y['返した日時']) ? 1 : -1; });
   var csv = '\ufeff' + [head.map(csvCell).join(',')].concat(rows.map(function (r) { return head.map(function (h) { return csvCell(text(r[h])); }).join(','); })).join('\r\n') + '\r\n';
-  var props = PropertiesService.getScriptProperties(), fid = props.getProperty('answerFile');
+  return shareCsv('answerFile', 'Futable_判断の返事.csv', 'Futable の判断待ちへの返事（人1だけ）。アプリが上書きする', csv);
+}
+/* アプリが作ったCSVのファイルを上書きし、設定「判断の返事の共有先」に閲覧者で1回だけ共有する（drive.file。スコープは増やさない） */
+function shareCsv(prop, name, desc, csv) {
+  var props = PropertiesService.getScriptProperties(), fid = props.getProperty(prop), sp = prop + 'Shared';
   if (fid) { try { if (Drive.Files.get(fid, { fields: 'id,trashed' }).trashed) fid = ''; } catch (e) { if (/not ?found|404/i.test(String(e && e.message))) fid = ''; else throw e; } }
-  var blob = Utilities.newBlob(csv, 'text/csv', 'Futable_判断の返事.csv');
+  var blob = Utilities.newBlob(csv, 'text/csv', name);
   if (fid) Drive.Files.update({}, fid, blob);
-  else { fid = Drive.Files.create({ name: 'Futable_判断の返事.csv', mimeType: 'text/csv', description: 'Futable の判断待ちへの返事（人1だけ）。アプリが上書きする' }, blob, { fields: 'id' }).id; props.setProperty('answerFile', fid); props.deleteProperty('answerShared'); }
+  else { fid = Drive.Files.create({ name: name, mimeType: 'text/csv', description: desc }, blob, { fields: 'id' }).id; props.setProperty(prop, fid); props.deleteProperty(sp); }
   var to = text(settings()['判断の返事の共有先']).toLowerCase();
   if (!to) return false;
-  if (props.getProperty('answerShared') !== sha(to + '|' + fid)) {
+  if (props.getProperty(sp) !== sha(to + '|' + fid)) {
     Drive.Permissions.create({ type: 'user', role: 'reader', emailAddress: to }, fid, { sendNotificationEmail: false });
-    props.setProperty('answerShared', sha(to + '|' + fid));
+    props.setProperty(sp, sha(to + '|' + fid));
   }
   return true;
+}
+
+/* ---- ライフイベント（2人とも。v122／API 40） ----
+   子どもの0〜18歳の行事・健診・入園入学（種類「イベント」）と、その準備（種類「準備」。親＝イベントのid）。年月は「YYYY-MM」。
+   2人とも足す・直す・済にする・消すができる。夜の見直しが読めるよう、変えるたびに「Futable_ライフイベント.csv」に写す（共有先は判断の返事と同じ）。
+   夜の見直しの案（判断待ちの「準備：」）に人1が「やる」と返すと、ここに準備として入る（出どころ「ライフイベント:親のid:YYYY-MM」）。 */
+var LIFE_KINDS = ['イベント', '準備'];
+function lifeRows() {
+  return rowsOf('ライフイベント').filter(function (r) { return text(r['内容']); }).map(function (r) {
+    return { id: idOf(r, ['種類', '年月', '内容']), kind: text(r['種類']) === '準備' ? '準備' : 'イベント', parent: text(r['親']), ym: lifeYm(r['年月']), what: text(r['内容']).slice(0, 200),
+      from: text(r['いつから']).slice(0, 40), who: text(r['担当']) ? whoOf(r['担当']) : '', done: truthy(r['済']), cat: text(r['分類']).slice(0, 20), sure: text(r['確かさ']).slice(0, 80),
+      src: safeUrl(r['出どころ']), note: text(r['メモ']).slice(0, 300), by: text(r['足した人']).slice(0, 20) };
+  }).sort(function (a, b) { return a.ym < b.ym ? -1 : a.ym > b.ym ? 1 : 0; });
+}
+function lifeYm(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, TZ, 'yyyy-MM');
+  var m = text(v).match(/^(\d{4})[-\/年](\d{1,2})/);
+  return m ? m[1] + '-' + pad(Number(m[2])) : '';
+}
+function saveLife(x, me) {
+  var what = String(x.what || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 200), ym = lifeYm(x.ym), kind = LIFE_KINDS.indexOf(x.kind) >= 0 ? x.kind : 'イベント';
+  if (!what || !ym || !/^[\w-]{1,40}$/.test(String(x.id || ''))) return { ok: false, code: 'bad_request' };
+  var parent = kind === '準備' ? String(x.parent || '') : '';
+  if (parent) {
+    if (parent === String(x.id)) return { ok: false, code: 'bad_request' };
+    var pr = findById('ライフイベント', parent, ['種類', '年月', '内容']);
+    if (!pr) return { ok: false, code: 'not_found' };
+    if (text(pr['種類']) === '準備') return { ok: false, code: 'bad_request' };   /* 親になれるのはイベントだけ */
+  }
+  var old0 = findById('ライフイベント', x.id, ['種類', '年月', '内容']);
+  if (old0 && (text(old0['種類']) === '準備' ? '準備' : 'イベント') !== kind) return { ok: false, code: 'bad_request' };   /* 種類は変えない（子を持ったまま準備になるのを防ぐ） */
+  var obj = { id: String(x.id), '種類': kind, '親': parent, '年月': ym, '内容': what, 'いつから': String(x.from || '').slice(0, 40), '担当': x.who ? whoOf(x.who) : '', 'メモ': String(x.note || '').slice(0, 300) };
+  if (old0) setCells('ライフイベント', old0._row, obj); else { obj['済'] = false; obj['足した人'] = me.who; appendObj('ライフイベント', obj); }
+  lifeExportSafe();
+  return { ok: true };
+}
+function deleteLife(id) {
+  var kids = rowsOf('ライフイベント').filter(function (r) { return text(r['親']) === String(id); });
+  if (kids.length) return { ok: false, code: 'has_children' };   /* 準備が残っているイベントは消さない（先に準備を消す） */
+  var r = deleteById('ライフイベント', id, ['種類', '年月', '内容']);
+  lifeExportSafe();
+  return r;
+}
+function lifeFromAnswer(rid, what, from) {
+  var m = from.match(/^ライフイベント:([\w-]{1,40}):(\d{4}-\d{2})$/);
+  if (!m || !what) return '';
+  var nid = 'la' + rid.slice(1);
+  if (findById('ライフイベント', nid, ['種類', '年月', '内容'])) return nid;   /* 同じ判断から2回は作らない */
+  if (!findById('ライフイベント', m[1], ['種類', '年月', '内容'])) return '';
+  appendObj('ライフイベント', { id: nid, '種類': '準備', '親': m[1], '年月': m[2], '内容': what.slice(0, 200), '担当': people().list[0].name, '済': false, '確かさ': '推測（AI案）', '足した人': '夜の見直し（人1が「やる」）' });
+  lifeExportSafe();
+  return nid;
+}
+function lifeExportSafe() { try { exportLife(); } catch (e) { console.warn('ライフイベントを写せなかった: ' + (e && e.message)); } }
+function exportLife() {
+  _tables['ライフイベント'] = null; delete _tables['ライフイベント'];
+  var head = ['id', '種類', '親', '年月', '内容', 'いつから', '担当', '済', '分類', '確かさ', 'メモ', '足した人'];
+  var rows = lifeRows().map(function (x) { return [x.id, x.kind, x.parent, x.ym, x.what, x.from, x.who, x.done ? '済' : '', x.cat, x.sure, x.note, x.by]; });
+  var csv = '\ufeff' + [head.map(csvCell).join(',')].concat(rows.map(function (r) { return r.map(csvCell).join(','); })).join('\r\n') + '\r\n';
+  return shareCsv('lifeFile', 'Futable_ライフイベント.csv', 'Futable のライフイベントと準備（2人で使う）。アプリが上書きする', csv);
+}
+/* 最初の取り込み（setup の時だけ）：シート「ライフイベント」が空で、調べもののシートに同じ名前のタブがあれば、そこから写す（中身はリポジトリに置かない） */
+function importLifeOnce() {
+  if (rowsOf('ライフイベント').some(function (r) { return text(r['内容']); })) return 0;
+  var id = text(settings()['調べものシートのID']); if (!id) return 0;
+  var res = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + encodeURIComponent(id) + '/gviz/tq?tqx=out:csv&headers=0&sheet=' + encodeURIComponent('ライフイベント'),
+    { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) return 0;
+  var rows = csvRows(res.getContentText()); if (!rows.length) return 0;
+  var head = rows[0].map(function (h) { return String(h || '').trim(); }), col = function (n) { return head.indexOf(n); };
+  if (col('年月') < 0 || col('内容') < 0 || col('種類') < 0) return 0;   /* 別のタブに落ちた時は写さない */
+  var out = [];
+  for (var i = 1; i < rows.length; i++) {
+    var r = rows[i], g = function (n, max) { var c = col(n); return c < 0 ? '' : String(r[c] == null ? '' : r[c]).trim().slice(0, max); };
+    var what = g('内容', 200), ym = lifeYm(g('年月', 10)); if (!what || !ym) continue;
+    out.push({ id: g('id', 40) || ('lf' + sha(ym + what).slice(0, 10)), '種類': g('種類', 8) === '準備' ? '準備' : 'イベント', '親': g('親', 40), '年月': ym, '内容': what, 'いつから': g('いつから', 40),
+      '担当': g('担当', 20), '済': false, '分類': g('分類', 20), '確かさ': g('確かさ', 80), '出どころ': safeUrl(g('出どころ', 500)), 'メモ': g('メモ', 300), '足した人': '取り込み' });
+  }
+  appendRows('ライフイベント', out);
+  console.log('ライフイベントを取り込んだ: ' + out.length + '行');
+  return out.length;
 }
 
 /* 今の一覧（Museが重ならないように足したり、相談に使ったりする）。日記・写真・申し送りの他人宛ては出さない */
@@ -2590,6 +2684,7 @@ function setup() {
     if (name === '画面') newCols = missing;
   });
   _tables = {};
+  try { var nLife = importLifeOnce(); if (nLife) { _tables = {}; lifeExportSafe(); } } catch (e) { console.warn('ライフイベントの取り込み: ' + (e && e.message)); }
 
   // 時刻は文字のまま扱う（Googleの時刻の型はずれやすいため）
   [['担当', '時刻'], ['日記', '時刻'], ['予定', '時刻']].forEach(function (x) {
