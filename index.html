@@ -1167,7 +1167,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
       <sc-if value="{{rs.hasChips}}" hint-placeholder-val="{{ false }}">
         <div class="strip" role="group" aria-label="テーマを選ぶ" style="display: flex; gap: 8px; overflow-x: auto; padding: 0 16px 4px; scrollbar-width: none">
           <sc-for list="{{rs.chips}}" as="rc" hint-placeholder-count="3">
-            <button type="button" data-rs-chip="1" aria-pressed="{{rc.pressed}}" onClick="{{rc.pick}}" style="{{rc.style}}">{{rc.label}}<span style="{{rc.countStyle}}">{{rc.count}}</span></button>
+            <button type="button" data-rs-chip="1" aria-pressed="{{rc.pressed}}" aria-label="{{rc.aria}}" onClick="{{rc.pick}}" style="{{rc.style}}">{{rc.label}}<sc-if value="{{rc.hasCount}}" hint-placeholder-val="{{ false }}"><span data-rs-count="1" style="{{rc.countStyle}}">{{rc.count}}</span></sc-if></button>
           </sc-for>
         </div>
       </sc-if>
@@ -1178,64 +1178,95 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
         </div>
         <div style="padding: 0 16px; display: flex; flex-direction: column; gap: 8px">
           <sc-for list="{{rs.acts}}" as="ra" hint-placeholder-count="2">
-            <article data-rs-act="1" style="background: var(--card); border-radius: var(--r-card); padding: 16px; display: flex; flex-direction: column; gap: 8px">
-              <span style="display: flex; align-items: center; gap: 8px">
+            <article data-rs-act="1" style="background: var(--card); border-radius: var(--r-card); padding: 16px 16px 4px; display: flex; flex-direction: column; gap: 8px">
+              <span style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
                 <sc-if value="{{ra.unread}}" hint-placeholder-val="{{ false }}"><span data-rs-dot="1" role="img" aria-label="未読" style="flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-bg)"></span></sc-if>
                 <span style="font-size: var(--t-cap); font-weight: 700; color: var(--label2)">{{ra.meta}}</span>
+                <sc-if value="{{ra.hasTag}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-cap); font-weight: 600; color: var(--label2); background: var(--fill); border-radius: var(--r-chip); padding: 2px 8px">{{ra.tag}}</span></sc-if>
+                <sc-if value="{{ra.ai}}" hint-placeholder-val="{{ false }}"><span data-rs-ai="1" style="font-size: var(--t-cap); font-weight: 600; color: var(--label2); background: var(--fill); border-radius: var(--r-chip); padding: 2px 8px">AI案</span></sc-if>
               </span>
-              <span style="font-size: var(--t-body); font-weight: 700; line-height: 1.45; overflow-wrap: anywhere">{{ra.title}}</span>
-              <span style="font-size: var(--t-sub); color: var(--accent); font-weight: 700; line-height: 1.5; overflow-wrap: anywhere">{{ra.act}}</span>
+              <span data-rs-acttext="1" style="{{ra.actStyle}}">{{ra.act}}</span>
+              <span style="font-size: var(--t-foot); color: var(--label2); line-height: 1.5; overflow-wrap: anywhere">{{ra.title}}</span>
               <sc-if value="{{ra.open}}" hint-placeholder-val="{{ false }}">
-                <span style="display: flex; flex-direction: column; gap: 8px; animation: rise .35s cubic-bezier(.2,.8,.2,1) both">
-                  <sc-if value="{{ra.hasBody}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-sub); line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere">{{ra.body}}</span></sc-if>
+                <span style="display: flex; flex-direction: column; gap: 8px; padding-top: 4px; border-top: 1px solid var(--sep); animation: rise .3s cubic-bezier(.2,.8,.2,1) both">
+                  <sc-if value="{{ra.hasBody}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-sub); line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; padding-top: 8px">{{ra.body}}</span></sc-if>
                   <sc-if value="{{ra.hasUrl}}" hint-placeholder-val="{{ false }}"><a href="{{ra.url}}" target="_blank" rel="noopener noreferrer" style="align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; font-size: var(--t-sub); font-weight: 700">くわしく読む</a></sc-if>
                 </span>
               </sc-if>
-              <sc-if value="{{ra.hasBtn}}" hint-placeholder-val="{{ true }}"><button type="button" aria-expanded="{{ra.expanded}}" onClick="{{ra.tap}}" class="btn btn-gray" style="align-self: flex-start; min-height: 44px; padding: 0 16px; font-size: var(--t-sub)">{{ra.btn}}</button></sc-if>
+              <span style="display: flex; align-items: center; min-height: 44px">
+                <sc-if value="{{ra.hasMore}}" hint-placeholder-val="{{ true }}"><button type="button" aria-expanded="{{ra.expanded}}" onClick="{{ra.tap}}" class="btn-link" style="min-height: 44px; padding: 0; font-size: var(--t-sub)">{{ra.btn}}</button></sc-if>
+                <sc-if value="{{ra.unread}}" hint-placeholder-val="{{ false }}"><button type="button" data-rs-read="1" onClick="{{ra.read}}" class="btn-link" style="margin-left: auto; min-height: 44px; padding: 0 0 0 16px; font-size: var(--t-sub); display: inline-flex; align-items: center; gap: 4px"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>読んだ</button></sc-if>
+              </span>
             </article>
           </sc-for>
         </div>
       </sc-if>
       <sc-if value="{{rs.hasInfos}}" hint-placeholder-val="{{ false }}">
         <h3 style="margin: 8px 0 0; padding: 0 20px; font-size: var(--t-sub); font-weight: 700; color: var(--label2)">テーマの情報</h3>
-        <div style="padding: 0 16px; display: flex; flex-direction: column; gap: 8px">
+        <div style="margin: 0 16px; background: var(--card); border-radius: var(--r-card); overflow: hidden">
           <sc-for list="{{rs.infos}}" as="ri" hint-placeholder-count="2">
-            <article data-rs-info="1" style="background: var(--card); border-radius: var(--r-card); padding: 12px 16px; display: flex; flex-direction: column; gap: 4px">
-              <span style="font-size: var(--t-cap); font-weight: 700; color: var(--label2)">{{ri.meta}}</span>
-              <span style="font-size: var(--t-sub); font-weight: 600; line-height: 1.5; overflow-wrap: anywhere">{{ri.title}}</span>
-              <sc-if value="{{ri.open}}" hint-placeholder-val="{{ false }}">
-                <span style="display: flex; flex-direction: column; gap: 4px">
+            <article data-rs-info="1" style="{{ri.rowStyle}}">
+              <sc-if value="{{ri.rowMore}}" hint-placeholder-val="{{ true }}">
+                <button type="button" aria-expanded="{{ri.rowExpanded}}" onClick="{{ri.tap}}" style="display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 12px 16px; border: none; background: transparent; text-align: left; cursor: pointer; color: var(--label); font: inherit">
+                  <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+                    <span style="font-size: var(--t-sub); font-weight: 600; line-height: 1.45; overflow-wrap: anywhere">{{ri.title}}</span>
+                    <span style="font-size: var(--t-cap); color: var(--label2)">{{ri.metaLine}}</span>
+                  </span>
+                  <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="{{ri.chevStyle}}"><path d="M6 9l6 6 6-6"></path></svg>
+                </button>
+              </sc-if>
+              <sc-if value="{{ri.rowPlain}}" hint-placeholder-val="{{ false }}">
+                <div style="padding: 12px 16px; display: flex; flex-direction: column; gap: 2px">
+                  <span style="font-size: var(--t-sub); font-weight: 600; line-height: 1.45; overflow-wrap: anywhere">{{ri.title}}</span>
+                  <span style="font-size: var(--t-cap); color: var(--label2)">{{ri.metaLine}}</span>
+                </div>
+              </sc-if>
+              <sc-if value="{{ri.rowOpen}}" hint-placeholder-val="{{ false }}">
+                <div style="padding: 0 16px 12px; display: flex; flex-direction: column; gap: 8px; animation: rise .3s cubic-bezier(.2,.8,.2,1) both">
+                  <sc-if value="{{ri.hasAct}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-sub); font-weight: 600; line-height: 1.6; overflow-wrap: anywhere">次の一手：{{ri.act}}</span></sc-if>
                   <sc-if value="{{ri.hasBody}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-sub); line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere">{{ri.body}}</span></sc-if>
                   <sc-if value="{{ri.hasUrl}}" hint-placeholder-val="{{ false }}"><a href="{{ri.url}}" target="_blank" rel="noopener noreferrer" style="align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; font-size: var(--t-sub); font-weight: 700">くわしく読む</a></sc-if>
-                </span>
+                </div>
               </sc-if>
-              <sc-if value="{{ri.hasBtn}}" hint-placeholder-val="{{ true }}"><button type="button" aria-expanded="{{ri.expanded}}" onClick="{{ri.tap}}" class="btn-link" style="align-self: flex-start; min-height: 44px; padding: 0; font-size: var(--t-sub)">{{ri.btn}}</button></sc-if>
             </article>
           </sc-for>
-          <sc-if value="{{rs.infoMore.show}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{rs.infoMore.go}}" class="btn-link" style="align-self: flex-start; min-height: 44px; padding: 0 4px; font-size: var(--t-sub)">{{rs.infoMore.label}}</button></sc-if>
         </div>
+        <sc-if value="{{rs.infoMore.show}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{rs.infoMore.go}}" class="btn-link" style="align-self: flex-start; min-height: 44px; margin: -4px 0 0 20px; padding: 0; font-size: var(--t-sub)">{{rs.infoMore.label}}</button></sc-if>
       </sc-if>
       <sc-if value="{{rs.empty}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 0 20px; font-size: var(--t-sub); color: var(--label2); line-height: 1.6">{{rs.emptyMsg}}</p></sc-if>
       <sc-if value="{{rs.past.show}}" hint-placeholder-val="{{ false }}">
-        <div style="padding: 0 16px; display: flex; flex-direction: column; gap: 8px">
-          <button type="button" data-rs-archive="1" aria-expanded="{{rs.past.expanded}}" onClick="{{rs.past.toggle}}" class="btn-link" style="align-self: flex-start; min-height: 44px; padding: 0 4px; font-size: var(--t-sub)">{{rs.past.label}}</button>
-          <sc-if value="{{rs.past.open}}" hint-placeholder-val="{{ false }}">
+        <button type="button" data-rs-archive="1" aria-expanded="{{rs.past.expanded}}" onClick="{{rs.past.toggle}}" class="btn-link" style="align-self: flex-start; min-height: 44px; margin-left: 20px; padding: 0; font-size: var(--t-sub)">{{rs.past.label}}</button>
+        <sc-if value="{{rs.past.open}}" hint-placeholder-val="{{ false }}">
+          <div style="margin: 0 16px; background: var(--card); border-radius: var(--r-card); overflow: hidden">
             <sc-for list="{{rs.past.items}}" as="rp" hint-placeholder-count="2">
-              <article data-rs-past="1" style="background: var(--card); border-radius: var(--r-card); padding: 12px 16px; display: flex; flex-direction: column; gap: 4px">
-                <span style="font-size: var(--t-cap); font-weight: 700; color: var(--label2)">{{rp.meta}}</span>
-                <span style="font-size: var(--t-sub); font-weight: 600; line-height: 1.5; overflow-wrap: anywhere">{{rp.title}}</span>
-                <sc-if value="{{rp.hasAct}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-foot); color: var(--label2); line-height: 1.5; overflow-wrap: anywhere">{{rp.act}}</span></sc-if>
-                <sc-if value="{{rp.open}}" hint-placeholder-val="{{ false }}">
-                  <span style="display: flex; flex-direction: column; gap: 4px">
-                    <sc-if value="{{rp.hasBody}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-sub); line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere">{{rp.body}}</span></sc-if>
-                    <sc-if value="{{rp.hasUrl}}" hint-placeholder-val="{{ false }}"><a href="{{rp.url}}" target="_blank" rel="noopener noreferrer" style="align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; font-size: var(--t-sub); font-weight: 700">くわしく読む</a></sc-if>
+            <article data-rs-past="1" style="{{rp.rowStyle}}">
+              <sc-if value="{{rp.rowMore}}" hint-placeholder-val="{{ true }}">
+                <button type="button" aria-expanded="{{rp.rowExpanded}}" onClick="{{rp.tap}}" style="display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 12px 16px; border: none; background: transparent; text-align: left; cursor: pointer; color: var(--label); font: inherit">
+                  <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+                    <span style="font-size: var(--t-sub); font-weight: 600; line-height: 1.45; overflow-wrap: anywhere">{{rp.title}}</span>
+                    <span style="font-size: var(--t-cap); color: var(--label2)">{{rp.metaLine}}</span>
                   </span>
-                </sc-if>
-                <sc-if value="{{rp.hasBtn}}" hint-placeholder-val="{{ true }}"><button type="button" aria-expanded="{{rp.expanded}}" onClick="{{rp.tap}}" class="btn-link" style="align-self: flex-start; min-height: 44px; padding: 0; font-size: var(--t-sub)">{{rp.btn}}</button></sc-if>
-              </article>
+                  <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="{{rp.chevStyle}}"><path d="M6 9l6 6 6-6"></path></svg>
+                </button>
+              </sc-if>
+              <sc-if value="{{rp.rowPlain}}" hint-placeholder-val="{{ false }}">
+                <div style="padding: 12px 16px; display: flex; flex-direction: column; gap: 2px">
+                  <span style="font-size: var(--t-sub); font-weight: 600; line-height: 1.45; overflow-wrap: anywhere">{{rp.title}}</span>
+                  <span style="font-size: var(--t-cap); color: var(--label2)">{{rp.metaLine}}</span>
+                </div>
+              </sc-if>
+              <sc-if value="{{rp.rowOpen}}" hint-placeholder-val="{{ false }}">
+                <div style="padding: 0 16px 12px; display: flex; flex-direction: column; gap: 8px; animation: rise .3s cubic-bezier(.2,.8,.2,1) both">
+                  <sc-if value="{{rp.hasAct}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-sub); font-weight: 600; line-height: 1.6; overflow-wrap: anywhere">次の一手：{{rp.act}}</span></sc-if>
+                  <sc-if value="{{rp.hasBody}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-sub); line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere">{{rp.body}}</span></sc-if>
+                  <sc-if value="{{rp.hasUrl}}" hint-placeholder-val="{{ false }}"><a href="{{rp.url}}" target="_blank" rel="noopener noreferrer" style="align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; font-size: var(--t-sub); font-weight: 700">くわしく読む</a></sc-if>
+                </div>
+              </sc-if>
+            </article>
             </sc-for>
-          </sc-if>
-        </div>
+          </div>
+          <sc-if value="{{rs.past.more.show}}" hint-placeholder-val="{{ false }}"><button type="button" data-rs-pastmore="1" onClick="{{rs.past.more.go}}" class="btn-link" style="align-self: flex-start; min-height: 44px; margin: -4px 0 0 20px; padding: 0; font-size: var(--t-sub)">{{rs.past.more.label}}</button></sc-if>
+        </sc-if>
       </sc-if>
     </sc-if>
   </section>
@@ -1791,7 +1822,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=119"></script>
-<script src="app.js?v=119"></script>
+<script src="config.js?v=120"></script>
+<script src="app.js?v=120"></script>
 </body>
 </html>
