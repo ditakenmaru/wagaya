@@ -2785,7 +2785,7 @@
     /* 調べもの（人1だけ。見るだけ）：夜の調べものとテーマのニュースの「見出しと要点」。中身は research API（人1の鍵だけ）から読む。
        アクション（次の一手）のある物を上に出し、未読の印と下のタブの数字はそれだけに付ける。テーマの情報は下に小さく。8日より前は「過去の分」へ */
     var R0 = st.research, rs = { ok: false, hasMsg: false, msg: '', updatedLabel: '', hasChips: false, chips: [], acts: [], infos: [], hasActs: false, hasInfos: false, hasUnread: false, unread: 0,
-      infoMore: { show: false, label: '', go: function () {} }, past: { show: false, open: false, expanded: 'false', label: '', items: [], toggle: function () {} }, reload: function () {}, readAll: function () {} };
+      infoMore: { show: false, label: '', go: function () {} }, past: { show: false, open: false, expanded: 'false', label: '', items: [], toggle: function () {}, more: { show: false, label: '', go: function () {} } }, reload: function () {}, readAll: function () {} };
     if (D.canResearch) {
       rs.reload = function () { if (!self._rsRun) self.loadResearch(true); USAGE.add('act:research_reload'); };
       var rAll = (R0 && R0.data && R0.data.items) || [], rSeen = self.researchSeen(), rOpen = st.rsOpen || {};
@@ -2799,37 +2799,50 @@
       else if (R0.st === 'err') rs.msg = R0.data ? '読み直せませんでした。前に読んだ物を出しています。' : R0.why === 'head' ? 'シートの1行目に「日付」と「見出し」の列が見つかりませんでした。列の名前を確かめてください。' : '読み込めませんでした。シートの共有と、設定のIDを確かめてください。右上のボタンで読み直せます。';
       else if (!rAll.length) rs.msg = 'まだありません。夜の調べものが入ると、ここに出ます。';
       rs.hasMsg = !!rs.msg;
-      if (R0 && R0.okAt) { var rAt = new Date(R0.okAt); rs.updatedLabel = rAt.getHours() + ':' + ('0' + rAt.getMinutes()).slice(-2) + ' 更新'; }
+      if (R0 && R0.okAt) { var rAt = new Date(R0.okAt); rs.updatedLabel = (rs.unread ? '未読 ' + rs.unread + '件・' : '') + rAt.getHours() + ':' + ('0' + rAt.getMinutes()).slice(-2) + ' 更新'; }
       /* テーマの切り替え：シートにあるテーマだけ（頭の数字の順）。数は、過去の分を除いた件数 */
       var rLive = function (x) { return rRecent(x) || rUnread(x); };
       var rThemes = []; rAll.forEach(function (x) { if (x.theme && rThemes.indexOf(x.theme) < 0) rThemes.push(x.theme); });
       var rNum = function (t) { var m = String(t).match(/^\s*(\d+)/); return m ? Number(m[1]) : 999; };
       rThemes.sort(function (a, b) { return (rNum(a) - rNum(b)) || (a < b ? -1 : a > b ? 1 : 0); });
       var rTheme = rThemes.indexOf(st.rsTheme) >= 0 ? st.rsTheme : 'all';
+      /* v120（デザイナー役の見直し）：札の名前は頭の数字を外す。数は「未読のアクション」だけ（0 は出さない）。この1週間の物が無いテーマは字を薄く */
+      var rThemeLabel = function (t) { return String(t || '').replace(/^\s*\d+\s*/, '') || String(t || ''); };
       rs.hasChips = rThemes.length > 1;
-      rs.chips = [{ id: 'all', label: 'すべて' }].concat(rThemes.map(function (t) { return { id: t, label: t }; })).map(function (c) {
-        var on = c.id === rTheme, cnt = rAll.filter(function (x) { return (c.id === 'all' || x.theme === c.id) && rLive(x); }).length;
-        return { label: c.label, count: cnt, pressed: on ? 'true' : 'false',
-          pick: function () { self.setState({ rsTheme: c.id, rsOpen: {}, rsInfoAll: false, rsPastOpen: false }); USAGE.add('act:research_theme'); },
-          style: 'flex-shrink: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: var(--r-chip); border: none; font-size: var(--t-sub); font-weight: 700; cursor: pointer; transition: background .2s, color .2s; ' + (on ? 'background: var(--accent-bg); color: #FFFFFF' : 'background: var(--card); color: var(--label)'),
-          countStyle: 'min-width: 20px; height: 20px; padding: 0 4px; box-sizing: border-box; border-radius: var(--r-btn); display: inline-flex; align-items: center; justify-content: center; font-size: var(--t-cap); ' + (on ? 'background: rgba(255,255,255,.2)' : 'background: var(--fill); color: var(--label2)') };
+      rs.chips = [{ id: 'all', label: 'すべて' }].concat(rThemes.map(function (t) { return { id: t, label: rThemeLabel(t) }; })).map(function (c) {
+        var on = c.id === rTheme, inT = function (x) { return c.id === 'all' || x.theme === c.id; };
+        var cnt = rAll.filter(function (x) { return inT(x) && rUnread(x); }).length, live = rAll.some(function (x) { return inT(x) && rLive(x); });
+        return { label: c.label, count: cnt, hasCount: cnt > 0, pressed: on ? 'true' : 'false', aria: c.label + (cnt ? '（未読 ' + cnt + '件）' : ''),
+          pick: function () { self.setState({ rsTheme: c.id, rsOpen: {}, rsInfoAll: false, rsPastOpen: false, rsPastAll: false }); USAGE.add('act:research_theme'); },
+          style: 'flex-shrink: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: var(--r-chip); border: none; font-size: var(--t-sub); font-weight: 700; cursor: pointer; transition: background .2s, color .2s; ' + (on ? 'background: var(--accent-bg); color: #FFFFFF' : 'background: var(--card); color: ' + (live ? 'var(--label)' : 'var(--label2)')),
+          countStyle: 'min-width: 20px; height: 20px; padding: 0 4px; box-sizing: border-box; border-radius: var(--r-btn); display: inline-flex; align-items: center; justify-content: center; font-size: var(--t-cap); ' + (on ? 'background: rgba(255,255,255,.2)' : 'background: var(--accent-soft); color: var(--accent)') };
       });
       var rFl = rTheme === 'all' ? rAll : rAll.filter(function (x) { return x.theme === rTheme; });
-      var rVM = function (x) {
+      /* カード（アクションあり）：主役は「次の一手」の文。もとの見出しは下に小さく。「（AI案）」は文の末尾から外して札にする。
+         行（テーマの情報・過去の分）：1枚の中に線で区切って並べ、行を押すと開く */
+      var rVM = function (x, i) {
         var url = /^https:\/\//.test(x.url || '') ? x.url : '';   /* GAS も https だけ返すが、画面でも確かめる */
         var more = !!(x.body || url), open = more && !!rOpen[x.id], un = rUnread(x);
+        var rowMore = more || !!x.act, rowOpen = rowMore && !!rOpen[x.id];
         var md = x.date ? Number(x.date.slice(5, 7)) + '/' + Number(x.date.slice(8, 10)) : '';
-        return { title: x.title, act: x.act ? '次の一手：' + x.act : '', hasAct: !!x.act, body: x.body, hasBody: !!x.body, url: url, hasUrl: !!url,
-          meta: [x.theme, x.kind, md].filter(String).join('・'), unread: un, open: open, expanded: more ? (open ? 'true' : 'false') : null,
-          hasBtn: more || un, btn: more ? (open ? '閉じる' : '詳細を見る') : '読んだ',
-          tap: function () {
-            var o = Object.assign({}, self.state.rsOpen || {}); if (more) { if (o[x.id]) delete o[x.id]; else o[x.id] = 1; }
-            if (x.act) self.markResearch([x.id]);   /* 開いた・「読んだ」を押した物は既読（端末に id だけ覚える） */
-            self.setState({ rsOpen: o, rsTick: (self.state.rsTick || 0) + 1 }); USAGE.add('act:research_open');
-          } };
+        var ai = /（AI案[^）]*）\s*$/.test(x.act || ''), act = String(x.act || '').replace(/（AI案[^）]*）\s*$/, '');
+        var kind = x.kind && x.kind !== '調べもの' ? x.kind : '', meta = [rThemeLabel(x.theme), md].filter(String).join('・');
+        var mark = function () { if (x.act) self.markResearch([x.id]); };   /* 既読は端末に id だけ覚える */
+        var flip = function () { var o = Object.assign({}, self.state.rsOpen || {}); if (o[x.id]) delete o[x.id]; else { o[x.id] = 1; mark(); } self.setState({ rsOpen: o, rsTick: (self.state.rsTick || 0) + 1 }); USAGE.add('act:research_open'); };
+        return { title: x.title, act: act, hasAct: !!x.act, ai: ai, tag: kind, hasTag: !!kind, body: x.body, hasBody: !!x.body, url: url, hasUrl: !!url,
+          meta: meta, metaLine: [meta, kind].filter(String).join('・'), unread: un,
+          hasMore: more, open: open, expanded: open ? 'true' : 'false', btn: open ? '閉じる' : '詳細を見る',
+          rowMore: rowMore, rowPlain: !rowMore, rowOpen: rowOpen, rowExpanded: rowOpen ? 'true' : 'false',
+          actStyle: 'font-size: var(--t-body); line-height: 1.5; overflow-wrap: anywhere; font-weight: ' + (un ? '700' : '400'),
+          rowStyle: 'display: flex; flex-direction: column' + (i > 0 ? '; border-top: 1px solid var(--sep)' : ''),
+          chevStyle: 'flex-shrink: 0; color: var(--label3); transition: transform .2s; transform: rotate(' + (rowOpen ? '180deg' : '0deg') + ')',
+          tap: flip,
+          read: function () { mark(); self.setState({ rsTick: (self.state.rsTick || 0) + 1 }); USAGE.add('act:research_read'); } };
       };
       var rActs = rFl.filter(function (x) { return x.act && rLive(x); });
-      rActs = rActs.filter(rUnread).concat(rActs.filter(function (x) { return !rUnread(x); }));   /* 未読を先に（それぞれ新しい順） */
+      /* 未読を先に（それぞれ新しい順）。並びは読み込んだ時の既読で決める（開いた・「読んだ」を押したカードが、その場で下へ動かないように） */
+      var rSeen0 = (R0 && R0.seen0) || rSeen, rUnread0 = function (x) { return !!x.act && !rSeen0[x.id]; };
+      rActs = rActs.filter(rUnread0).concat(rActs.filter(function (x) { return !rUnread0(x); }));
       var rInfos = rFl.filter(function (x) { return !x.act && rRecent(x); }), rPast = rFl.filter(function (x) { return !rLive(x); });
       rs.acts = rActs.map(rVM); rs.hasActs = rActs.length > 0;
       rs.hasUnread = rActs.some(rUnread);
@@ -2838,9 +2851,10 @@
       rs.infoMore = { show: !st.rsInfoAll && rInfos.length > 8, label: 'テーマの情報をすべて見る（' + rInfos.length + '件）', go: function () { self.setState({ rsInfoAll: true }); } };
       rs.empty = rs.ok && rAll.length > 0 && !rActs.length && !rInfos.length;
       rs.emptyMsg = rPast.length ? 'この1週間の新しい物はありません。' : 'このテーマの物は、まだありません。';
-      var rPastOpen = !!st.rsPastOpen;
+      var rPastOpen = !!st.rsPastOpen, rPastN = st.rsPastAll ? rPast.length : Math.min(rPast.length, 20);
       rs.past = { show: rPast.length > 0, open: rPastOpen, expanded: rPastOpen ? 'true' : 'false', label: rPastOpen ? '過去の分を閉じる ⌃' : '過去の分（' + rPast.length + '件）⌄',
-        toggle: function () { self.setState({ rsPastOpen: !self.state.rsPastOpen }); USAGE.add('act:research_archive'); }, items: rPastOpen ? rPast.map(rVM) : [] };   /* GAS が返すのは全部で200件までなので、切らずに出す */
+        toggle: function () { self.setState({ rsPastOpen: !self.state.rsPastOpen }); USAGE.add('act:research_archive'); }, items: rPastOpen ? rPast.slice(0, rPastN).map(rVM) : [],
+        more: { show: rPastOpen && rPast.length > rPastN, label: 'さらに見る（残り' + (rPast.length - rPastN) + '件）', go: function () { self.setState({ rsPastAll: true }); } } };   /* 過去の分は20件ずつ（長い一覧を一度に出さない） */
     }
     var newsRaw = D.news || [];
     var goalId = st.goal || 'all';
@@ -3914,10 +3928,10 @@
     var self = this;
     this._rsRun = true;
     api('research', fresh ? { fresh: true } : {}).then(function (r) {
-      self.setState({ research: { st: 'ok', at: Date.now(), okAt: Date.now(), data: r.research } });
+      self.setState({ research: { st: 'ok', at: Date.now(), okAt: Date.now(), data: r.research, seen0: Object.assign({}, self.researchSeen()) } });
     }).catch(function (err) {
       var code = err && err.code, prev = self.state.research || {};
-      self.setState({ research: { st: code === 'not_configured' ? 'cfg' : 'err', why: err && err.why, at: Date.now(), okAt: prev.okAt, data: code === 'not_configured' ? null : prev.data } });
+      self.setState({ research: { st: code === 'not_configured' ? 'cfg' : 'err', why: err && err.why, at: Date.now(), okAt: prev.okAt, seen0: prev.seen0, data: code === 'not_configured' ? null : prev.data } });
     }).then(function () { self._rsRun = false; });
   };
   /* 調べものの既読：端末に id（中身から作った短い印）だけを覚える。見出しや要点は保存しない。600件まで */
@@ -4076,7 +4090,7 @@
         if (a === 'research') { if (db.me.who !== 'とと') return res({ ok: false, code: 'not_allowed' });   /* 見本（架空の中身）。人2には返さない */
           var rd = function (n) { var x = new Date(); x.setDate(x.getDate() - n); return ymd(x); };
           return res({ ok: true, research: { items: [
-            { id: 'rdemo1', date: rd(0), kind: '調べもの', theme: '1 健康', title: '見本：朝の散歩を続けるコツ', body: '見本の要点です。\n時刻を決めると続きやすい、という話。', act: '見本：明日の朝の時刻を決める', url: 'https://example.com/research1', from: '夜の調べもの' },
+            { id: 'rdemo1', date: rd(0), kind: '調べもの', theme: '1 健康', title: '見本：朝の散歩を続けるコツ', body: '見本の要点です。\n時刻を決めると続きやすい、という話。', act: '見本：明日の朝の時刻を決める（AI案）', url: 'https://example.com/research1', from: '夜の調べもの' },
             { id: 'rdemo2', date: rd(1), kind: 'ニュース', theme: '4 仕事', title: '見本：仕事に使えそうなニュース', body: '見本の要点です。', act: '見本：来週の打ち合わせで試す', url: '', from: '見本通信' },
             { id: 'rdemo3', date: rd(1), kind: '調べもの', theme: '7 自由時間', title: '見本：アクションだけの短いメモ', body: '', act: '見本：候補を1つ選ぶ', url: '', from: '' },
             { id: 'rdemo4', date: rd(0), kind: 'ニュース', theme: '1 健康', title: '見本：テーマの情報（アクションなし）', body: '見本の要点です。読むだけの情報。', act: '', url: 'https://example.com/research4', from: '見本通信' },
