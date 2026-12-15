@@ -1,4 +1,4 @@
-"""健康タブ（v113。見本モード＝架空の数字）。人1にだけ出る・ホームには出ない・人2には出ない。python3 -m http.server 8765 を立ててから実行"""
+"""健康タブ（v114。見本モード＝架空の数字）。人1にだけ出る・ホームには出ない・人2には出ない。python3 -m http.server 8765 を立ててから実行"""
 import os
 from playwright.sync_api import sync_playwright
 PORT = os.environ.get('WAGAYA_PORT', '8765')
@@ -21,6 +21,7 @@ with sync_playwright() as p:
     ok('5/5' in t and '4/7' in t, '人1: 歩数の日数と散歩の回数のカード（%s）' % t.replace('\n', ' ')[:80])
     ok('夜に入ります' in t and '7日' in t, '人1: 7日分の歩数と、今日はまだの表示')
     ok(pg.locator('[data-sec="health"] [role=group]').count() == 7, '人1: 7日分の棒')
+    ok('ふりかえりと次の一手' in t and '昨日までの6日の平均は' in t and '散歩した日の平均' in t and '医療のアドバイスではありません' in t, '人1: 分析・今日・次の一手が出る（数字から決まる文）')
     ok(pg.locator('[data-sec="health"] input, [data-sec="health"] textarea').count() == 0, '入力欄は無い（見るだけ）')
     pg.screenshot(path='/tmp/health.png')
     ok(not errs, 'JSエラーなし ' + str(errs))
