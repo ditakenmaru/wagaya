@@ -24,6 +24,11 @@ with sync_playwright() as p:
     grp.get_by_role('button').first.click(); pg.wait_for_timeout(600)
     ok(pg.locator('[role=group][aria-label="今日キャンセルした担当"]').count() == 0, '「戻す」で戻る')
     ok(name in ' '.join(sec.locator('button[aria-pressed]').all_inner_texts()), '行に戻る')
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
+    other = sec.locator('button[aria-label^="担当：まま"]')
+    if other.count():
+        other.first.click(); pg.wait_for_timeout(500)
+        ok(pg.get_by_role('button', name='今日はキャンセル').count() == 0, '相手の担当は1人でキャンセルできない（片方で決めない）')
     ok(not errs, 'JSエラーなし ' + str(errs))
     b.close()
 print('NG %d' % fails if fails else 'ALL OK')

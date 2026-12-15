@@ -1036,7 +1036,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 16px">
         <sc-for list="{{hl.cards}}" as="hc" hint-placeholder-count="2">
           <div style="display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-card)">
-            <span style="font-size: var(--t-cap); font-weight: 700; color: var(--label2); white-space: nowrap">{{hc.label}}<span style="font-weight: 400">（7日）</span></span>
+            <span style="font-size: var(--t-cap); font-weight: 700; color: var(--label2)">{{hc.label}}<span style="font-weight: 400">（7日）</span></span>
             <div style="display: flex; align-items: center; gap: 12px">
               <div aria-hidden="true" style="{{hc.ring}}"><div style="{{hc.hole}}"><span style="font-size: var(--t-sub); font-weight: 700">{{hc.center}}</span></div></div>
               <span style="{{hc.stateStyle}}">{{hc.state}}</span>
@@ -1056,9 +1056,9 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
         </div>
         <img src="{{hl.chart.src}}" alt="{{hl.chart.alt}}" style="display: block; width: 100%; height: auto; animation: rise .4s cubic-bezier(.2,.8,.2,1) both">
         <div aria-hidden="true" style="display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--t-cap); color: var(--label2)">
-          <span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: var(--accent)"></span>8,000歩以上</span>
+          <span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: var(--accent)"></span>{{hl.legendHit}}</span>
           <span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 16px; height: 2.5px; border-radius: 2px; background: var(--label)"></span>{{hl.legendLine}}</span>
-          <span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 16px; border-top: 2px dashed var(--accent)"></span>目安</span>
+          <span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 16px; border-top: 2px dashed var(--label2)"></span>{{hl.legendGoal}}</span>
           <sc-if value="{{hl.dotsLegend}}" hint-placeholder-val="{{ true }}"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 7px; height: 7px; border-radius: 50%; background: var(--accent)"></span>散歩</span></sc-if>
         </div>
       </div>

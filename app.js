@@ -1226,9 +1226,11 @@
     var self = this, D = this.state.data || {}, row = (D.dutiesAll || []).filter(function (x) { return x.id === id; })[0];
     this.mutate(function (d) {
       d.skipped = d.skipped || {};
-      if (val) { d.skipped[id] = true; d.duties = (d.duties || []).filter(function (x) { return x.id !== id && x.parent !== id; }); }   /* 大項目を休むと小項目も出さない */
+      if (val) { d.skipKeep = d.skipKeep || {}; d.skipKeep[id] = (d.duties || []).filter(function (x) { return x.id === id || x.parent === id; }); d.skipped[id] = true; d.duties = (d.duties || []).filter(function (x) { return x.id !== id && x.parent !== id; }); }   /* 戻す時に今日の担当替え（who・orig）ごと戻せるよう、外した行を覚えておく */   /* 大項目を休むと小項目も出さない */
       else {
         delete d.skipped[id];
+        var kept = d.skipKeep && d.skipKeep[id];
+        if (kept && kept.length) { kept.forEach(function (k) { if (!(d.duties || []).some(function (x) { return x.id === k.id; })) d.duties.push(k); }); delete d.skipKeep[id]; return; }
         var today = parseYmd(d.today || ymd(new Date()));
         var onDay = row && (row.date ? row.date === (d.today || ymd(new Date())) : dayMatch(row.rule, today.getDay()));   /* その日だけの担当も、今日の分なら戻せる */
         if (onDay && !(d.duties || []).some(function (x) { return x.id === id; })) d.duties.push({ id: id, t: row.t, task: row.task, who: row.who, once: !!row.date });
@@ -2161,7 +2163,7 @@
     var mine = duties.filter(function (d) { return whoSel === 'all' || d.who === whoSel || d.who === '家族'; });
     /* 今日キャンセルした担当（チェックの種類「休み」）。今日の流れの下に、線を引いて並べ、「戻す」で戻せる */
     var skDay = D.today || ymd(now), skDow = parseYmd(skDay).getDay();
-    var flowSkip = (D.dutiesAll || []).filter(function (x) { return !x.parent && D.skipped && D.skipped[x.id] && (x.date ? x.date === skDay : dayMatch(x.rule, skDow)) && (whoSel === 'all' || x.who === whoSel || x.who === '家族'); })
+    var flowSkip = (D.dutiesAll || []).filter(function (x) { return !x.parent && D.skipped && D.skipped[x.id] && (x.date ? x.date === skDay : dayMatch(x.rule, skDow)) && (function (w) { return whoSel === 'all' || w === whoSel || w === '家族'; })((((D.skipKeep || {})[x.id] || [])[0] || x).who); })
       .sort(function (a, b) { return tOrd(a) - tOrd(b); })
       .map(function (x) { return { time: hm(x.t), task: x.task, aria: '「' + x.task + '」を今日もやることに戻す', undo: function () { self.skipToday(x.id, false); } }; });
 
@@ -2646,7 +2648,7 @@
             else if (wd.who === me0 && askedOk) acts.push({ label: '戻してもらえる？と頼む', sub: '頼まれて引き受けた担当です。' + wd.orig + 'に申し送りで頼みます', go: function () { self.askBack(wd.id, (self.state.data || {}).today, wd.task, wd.orig); } });
             else if (!doneT) acts.push({ label: 'いつもの担当に戻す', sub: '今日の入れ替えをやめて、' + wd.orig + 'に戻します', go: function () { self.swapToMe(wd, false); } });
           }
-          if (!((self.state.data || {}).done || {})[wd.id]) acts.push({ label: '今日はキャンセル', sub: '雨などで今日はやらない時に。今日の流れの下に移り、「戻す」で戻せます（くり返しはそのまま）', go: function () { self.skipToday(wd.id, true); } });
+          if (!((self.state.data || {}).done || {})[wd.id] && (wd.who === me0 || wd.who === '家族')) acts.push({ label: '今日はキャンセル', sub: '雨などで今日はやらない時に。今日の流れの下に移り、「戻す」で戻せます（くり返しはそのまま）', go: function () { self.skipToday(wd.id, true); } });
           acts.push({ label: 'いつもの担当を変える', sub: 'くり返しの決まりを変えます（明日からも）', go: function () { var x = wd; self.setState({ editor: null }); setTimeout(function () { self.openDuty(x); }, 0); } });
         } else { ed.whoNow = '今日はこの担当の日ではありません'; }
         var row0 = self.dutyRow(E.dutyId);
@@ -2769,7 +2771,12 @@
       var HD = H0 && H0.data;
       hl.msg = !H0 ? '読み込み中…' : H0.st === 'cfg' ? 'まだ歩数のシートにつながっていません。' : H0.st === 'err' ? '読み込めませんでした。右上の「更新」でもう一度。' : '';
       hl.hasMsg = !!hl.msg;
-      if (HD && HD.days && H0.st !== 'cfg') { hl = Object.assign(hl, self.healthView(HD)); hl.ok = true; }
+      if (HD && HD.days && H0.st !== 'cfg') {
+        /* 計算と図づくりは、中身・期間・ダークかどうか・時（文の切り替え）が変わった時だけ（描き直しのたびに作らない） */
+        var hvKey = [H0.at, st.hlRange, window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches, new Date().getHours(), ymd(new Date())].join('|');
+        if (self._hvKey !== hvKey || !self._hv) { self._hv = self.healthView(HD); self._hvKey = hvKey; }
+        hl = Object.assign(hl, self._hv); hl.ok = true;
+      }
     }
 
     /* ピックアップニュース */
@@ -3595,7 +3602,7 @@
     var mean = function (a) { return a.length ? a.reduce(function (t, v) { return t + v; }, 0) / a.length : null; };
     var yest = addD(todayS, -1);
     var css = function (k, dflt) { try { var v = getComputedStyle(document.documentElement).getPropertyValue(k).trim(); return v || dflt; } catch (e) { return dflt; } };
-    var C = { accent: css('--accent', '#0066D6'), label: css('--label', '#000000'), label2: css('--label2', '#6C6C70'), bar: 'rgba(142,142,147,.45)', grid: 'rgba(142,142,147,.22)' };
+    var C = { accent: css('--accent', '#0066D6'), label: css('--label', '#000000'), label2: css('--label2', '#6C6C70'), card: css('--card', '#FFFFFF'), bar: 'rgba(142,142,147,.45)', grid: 'rgba(142,142,147,.22)' };
     var o = {};
 
     /* 今日の輪（一番目立たせるのはここだけ）と、週の目標の小さな輪 */
@@ -3604,13 +3611,13 @@
     var avg30 = mean(vals(datesBack(yest, 30)));
     o.hero = { ring: tr.ring, hole: tr.hole, pct: tS == null ? '—' : tPct + '%', big: tS == null ? 'まだありません' : tS.toLocaleString('ja-JP') + '歩',
       sub: tS == null ? 'iPhoneでアプリを開くと送られます' : tS >= G ? nf(G) + '歩に届きました' : 'あと ' + nf(G - tS) + '歩で' + nf(G) + '歩',
-      avg: avg30 == null ? '' : '30日の平均 ' + nf(avg30) + '歩', hasAvg: avg30 != null };
+      hasAvg: false };
     var mini = function (label, n, goal, unit) { var r = ring(n / goal * 100, 72), hit = n >= goal; return { label: label, ring: r.ring, hole: r.hole, center: n + '/' + goal, state: hit ? '達成' : 'あと' + (goal - n) + unit, stateStyle: 'font-size: var(--t-cap); font-weight: 700; color: ' + (hit ? 'var(--accent)' : 'var(--label2)') }; };
     o.cards = [mini(nf(G) + '歩の日', HD.stepDays, 7, '日'), mini('犬の散歩', HD.walks, WG, '回')];
 
     /* 期間を切り替える図 */
-    var rg = HL_RANGES.some(function (r) { return r[0] === st.hlRange; }) ? st.hlRange : 'W';
-    o.ranges = HL_RANGES.map(function (r) {
+    var rgList = HD.hist ? HL_RANGES : HL_RANGES.slice(0, 1), rg = rgList.some(function (r) { return r[0] === st.hlRange; }) ? st.hlRange : 'W';   /* hist の無い古い GAS では「週」だけ */
+    o.ranges = rgList.map(function (r) {
       var on = r[0] === rg;
       return { label: r[1], pressed: on ? 'true' : 'false', pick: function () { self.setState({ hlRange: r[0] }); },
         style: 'flex: 1 1 0; min-height: 36px; border: none; border-radius: 8px; font-size: var(--t-foot); font-weight: 600; cursor: pointer; font-family: inherit; transition: background-color .2s, box-shadow .2s; ' + (on ? 'background: var(--card); color: var(--label); box-shadow: 0 1px 4px rgba(0,0,0,.14)' : 'background: transparent; color: var(--label2)') };
@@ -3626,8 +3633,8 @@
         else if ((n - 1 - i) % 7 === 0) lab = (dd.getMonth() + 1) + '/' + dd.getDate();
         return { v: v, hit: v != null && v >= G, faint: d === todayS, label: lab, strong: d === todayS, dot: !!(M[d] && M[d].w), line: d === todayS ? null : ma7(d) };
       });
-      curVals = vals(ds); prevAvg = (function () { var a = vals(datesBack(addD(todayS, -n), n)); return a.length >= Math.max(3, n * 0.4) ? mean(a) : null; })();
-      rangeLabel = md(ds[0]) + '〜' + (rg === 'W' ? '今日' : md(todayS));
+      curVals = vals(datesBack(yest, n)); prevAvg = (function () { var a = vals(datesBack(addD(yest, -n), n)); return a.length >= Math.max(3, n * 0.4) ? mean(a) : null; })();   /* 平均は昨日までのn日（今日の輪の「30日の平均」と同じ数になる） */
+      rangeLabel = md(addD(yest, -(n - 1))) + '〜' + md(yest) + '（今日は途中なので除く）';
     } else if (rg === '6M') {
       /* 26週（月曜はじまり）。棒は週の1日平均、線は4週の移動平均 */
       var t0 = parseYmd(todayS), mon = addD(todayS, -((t0.getDay() + 6) % 7)), wks = [];
@@ -3666,8 +3673,8 @@
       o.cmp = (pc > 0 ? '▲ ' : pc < 0 ? '▼ ' : '') + (pc === 0 ? '前の期間と同じ' : '前の期間より' + Math.abs(pc) + '%' + (pc > 0 ? '多い' : '少ない'));
       o.cmpStyle = 'align-self: flex-start; padding: 3px 10px; border-radius: var(--r-chip); font-size: var(--t-cap); font-weight: 700; ' + (pc > 0 ? 'background: var(--accent-soft); color: var(--accent)' : 'background: var(--fill); color: var(--label2)');
     }
-    o.legendLine = lineName;
-    o.chart = { src: this.healthSvg(bars, G, C, dots), alt: (rg === 'W' ? 'この7日' : rg === 'M' ? 'この30日' : rg === '6M' ? 'この6か月' : 'この1年') + 'の歩数。1日平均 ' + (cur == null ? 'なし' : nf(cur) + '歩') + '。' + bars.filter(function (b) { return b.v != null; }).map(function (b) { return (b.label || '') + ' ' + nf(b.v); }).slice(-7).join('、') };
+    o.legendLine = lineName; o.legendHit = nf(G) + '歩以上'; o.legendGoal = '目安 ' + nf(G) + '歩';
+    o.chart = { src: this.healthSvg(bars, G, C, dots), alt: (rg === 'W' ? 'この7日' : rg === 'M' ? 'この30日' : rg === '6M' ? 'この6か月' : 'この1年') + 'の歩数。1日平均 ' + (cur == null ? 'なし' : nf(cur) + '歩') + '。' + bars.filter(function (b) { return b.v != null && b.label; }).map(function (b) { return b.label + ' ' + nf(b.v); }).slice(-7).join('、') };
     o.dotsLegend = dots;
 
     /* 記録（昨日まで）：最高の日・8,000歩の最長連続・直近30日の達成率 */
@@ -3694,8 +3701,8 @@
       o.weekday = wkAvg.map(function (x) {
         var low = x === weak;
         return { label: wdN[x.dw], val: (x.v / 1000).toFixed(1) + 'k', aria: wdN[x.dw] + '曜の平均 ' + nf(x.v) + '歩' + (low ? '（いちばん少ない）' : ''),
-          bar: 'width: 100%; max-width: 26px; height: ' + Math.max(4, Math.round(x.v / mx * 72)) + 'px; border-radius: 6px 6px 3px 3px; background: ' + (low ? 'var(--accent)' : C.bar),
-          valStyle: 'font-size: 11px; font-weight: 700; margin-bottom: 4px; color: ' + (low ? 'var(--accent)' : 'var(--label2)') };
+          bar: 'width: 100%; max-width: 26px; height: ' + Math.max(4, Math.round(x.v / mx * 72)) + 'px; border-radius: 6px 6px 3px 3px; background: ' + (low ? 'var(--label2)' : C.bar),
+          valStyle: 'font-size: 11px; font-weight: 700; margin-bottom: 4px; color: ' + (low ? 'var(--label)' : 'var(--label3)') };
       });
       o.goalLineWk = 'position: absolute; left: 0; right: 0; bottom: ' + Math.round(G / mx * 72) + 'px; border-top: 1.5px dashed var(--label3); opacity: .7';
       o.weekdayNote = wdN[weak.dw] + '曜がいちばん少なく、平均 ' + nf(weak.v) + '歩です。';
@@ -3731,7 +3738,7 @@
     else if (tS >= G) items.push({ label: '今日', text: '今日は' + nf(G) + '歩に届きました。明日も同じ時刻に歩き出せると、続きます。' });
     else if (hh >= 21) items.push({ label: '今日', text: '今日はここまで。夜遅い運動は翌日に響くので、明日の朝の散歩で取り戻しましょう。' });
     else items.push({ label: '今日', text: nf(G) + '歩まであと ' + nf(G - tS) + '歩。早歩き（約100歩/分）なら約' + Math.ceil((G - tS) / 100) + '分です。' + (hh < 17 ? '17〜18時の空き時間がおすすめです。' : '') });
-    if (HD.walks < WG) items.push({ label: '次', text: '散歩は直近7日で ' + HD.walks + '回。あと ' + (WG - HD.walks) + '回で週' + WG + '回です。' + (walkGain > 500 ? '散歩した日は1日約' + nf(walkGain) + '歩多いので、いちばん効く手です。' : '時刻を決めて出ると続きやすくなります。') });
+    if (HD.walks < WG) items.push({ label: '次', text: '散歩は直近7日で ' + HD.walks + '回。あと ' + (WG - HD.walks) + '回で週' + WG + '回です。' + (walkGain > 500 ? '散歩した日は、1日約' + nf(walkGain) + '歩多く歩けています。' : '') + '時刻を決めて出ると続きやすくなります。' });
     else if (HD.stepDays >= 5) items.push({ label: '次', text: '歩数も散歩も目標に届いています。次の段階は、ガイドにある筋トレ週2〜3日です（始めたら、記録をここに足せます）。' });
     else items.push({ label: '次', text: '散歩は週' + WG + '回に届いています。次は、早歩きの時間を少し延ばして、' + nf(G) + '歩の日を増やしましょう。' });
     o.insight = items;
@@ -3763,7 +3770,7 @@
       if (dots && b.dot) out.push('<circle cx="' + cx.toFixed(1) + '" cy="' + (pt + ch + 28) + '" r="' + (n > 20 ? 2.4 : 3.4) + '" fill="' + C.accent + '"/>');
     });
     /* 目標の点線 */
-    out.push('<line x1="' + pl + '" x2="' + (pl + cw) + '" y1="' + y(G).toFixed(1) + '" y2="' + y(G).toFixed(1) + '" stroke="' + C.accent + '" stroke-width="1.5" stroke-dasharray="4 4" opacity=".7"/>');
+    out.push('<line x1="' + pl + '" x2="' + (pl + cw) + '" y1="' + y(G).toFixed(1) + '" y2="' + y(G).toFixed(1) + '" stroke="' + C.label2 + '" stroke-width="1.5" stroke-dasharray="4 4" opacity=".8"/>');
     /* 移動平均の線（途切れた所は切る） */
     var seg = [], segs = [];
     bars.forEach(function (b, i) { if (b.line == null) { if (seg.length) segs.push(seg); seg = []; } else seg.push([pl + slot * (i + 0.5), y(b.line)]); });
@@ -3773,7 +3780,7 @@
       out.push('<polyline points="' + s.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + '" fill="none" stroke="' + C.label + '" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".85"/>');
     });
     var lastSeg = segs[segs.length - 1];
-    if (lastSeg) { var lp = lastSeg[lastSeg.length - 1]; out.push('<circle cx="' + lp[0].toFixed(1) + '" cy="' + lp[1].toFixed(1) + '" r="3.6" fill="' + C.label + '" stroke="#FFFFFF" stroke-width="1.5"/>'); }
+    if (lastSeg) { var lp = lastSeg[lastSeg.length - 1]; out.push('<circle cx="' + lp[0].toFixed(1) + '" cy="' + lp[1].toFixed(1) + '" r="3.6" fill="' + C.label + '" stroke="' + C.card + '" stroke-width="1.5"/>'); }
     out.push('</svg>');
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(out.join(''));
   };
