@@ -85,6 +85,12 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 .brand{display:flex;align-items:center;gap:8px;min-width:0;padding:0;border:none;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:44px}
 .barbtns{display:flex;align-items:center;gap:2px;flex-shrink:0}
 .lnrow+.lnrow{border-top:1px solid var(--sep)}
+.sumrow{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 16px 8px 0;border:none;background:none;color:var(--label);text-align:left;cursor:pointer;font:inherit;width:100%;box-sizing:border-box}
+.sumrow+.sumrow{border-top:1px solid var(--sep)}
+.sumtxt{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.sumt{font-size:var(--t-sub);font-weight:700}
+.sums{font-size:var(--t-foot);color:var(--label2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sumch{font-size:var(--t-title);color:var(--label3)}
 .topbtn{position:relative;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border:none;background:none;border-radius:50%;cursor:pointer}
 .topdot{position:absolute;top:9px;right:9px;width:8px;height:8px;border-radius:50%;background:#FF3B30;box-shadow:0 0 0 2px var(--bg)}
 .logomark{width:32px;height:32px;flex-shrink:0;border-radius:9px;background:linear-gradient(140deg,#2EE88A 0%,#00C2A0 55%,#0090C8 100%);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,160,170,.3)}
@@ -411,15 +417,22 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
         <button type="button" aria-pressed="{{t.pressed}}" onClick="{{t.pick}}">{{t.label}}</button>
       </sc-for>
     </div>
-  <sc-if value="{{notesInHero}}" hint-placeholder-val="{{ false }}">
-    <button type="button" onClick="{{openNotes}}" aria-label="{{notesNavLabel}}" style="{{notesCardStyle}}">
-      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="{{notesIconColor}}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14v10H9l-4 4z"></path></svg>
-      <span style="display: flex; flex-direction: column; gap: 2px; flex: 1">
-        <span style="font-size: var(--t-body); font-weight: 700">申し送り</span>
-        <span style="font-size: var(--t-foot); color: var(--label2)">{{notesCardText}}</span>
-      </span>
-      <span aria-hidden="true" style="font-size: var(--t-title); color: var(--label2)">›</span>
-    </button>
+  <sc-if value="{{sumInHero}}" hint-placeholder-val="{{ false }}">
+    <div data-home-sum="1" style="margin: 0 16px 16px; border-radius: var(--r-card); background: var(--card); padding: 0 0 0 16px; display: flex; flex-direction: column">
+      <sc-if value="{{sumNotes}}" hint-placeholder-val="{{ true }}">
+        <button type="button" class="sumrow" onClick="{{openNotes}}" aria-label="{{notesNavLabel}}">
+          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="{{notesIconColor}}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14v10H9l-4 4z"></path></svg>
+          <span class="sumtxt"><span class="sumt">申し送り</span><span class="sums">{{notesCardText}}</span></span><span aria-hidden="true" class="sumch">›</span>
+        </button>
+      </sc-if>
+      <sc-for list="{{homeLinks}}" as="hl" hint-placeholder-count="2">
+        <button type="button" class="sumrow" data-home-link="{{hl.key}}" onClick="{{hl.go}}">
+          <sc-if value="{{hl.ic_life}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="var(--label2)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M12 5h6.5l2 2.5-2 2.5H12M12 12H5.5l-2 2.5 2 2.5H12"></path></svg></sc-if>
+          <sc-if value="{{hl.ic_goal}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="var(--label2)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"></circle><circle cx="12" cy="10" r="3"></circle><path d="M6.8 18.2c1.2-2 3-3 5.2-3s4 1 5.2 3"></path></svg></sc-if>
+          <span class="sumtxt"><span class="sumt">{{hl.title}}</span><span class="sums">{{hl.text}}</span></span><span aria-hidden="true" class="sumch">›</span>
+        </button>
+      </sc-for>
+    </div>
   </sc-if>
     <sc-if value="{{orderBanner.inHero}}" hint-placeholder-val="{{ false }}"><div role="status" style="{{orderBanner.style}}">
     <span style="flex: 1">{{orderBanner.text}}</span>
@@ -2014,7 +2027,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=125"></script>
-<script src="app.js?v=125"></script>
+<script src="config.js?v=126"></script>
+<script src="app.js?v=126"></script>
 </body>
 </html>
