@@ -1156,6 +1156,35 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
   </div></sc-if>
 
+  <sc-if value="{{sec.is_life}}" hint-placeholder-val="{{ false }}"><div data-sec="{{sec.key}}" style="{{sec.wrapStyle}}">
+  <section aria-labelledby="sec-life" style="padding: 24px 16px 8px; display: flex; flex-direction: column; gap: 8px">
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px">
+      <h2 id="sec-life" style="margin: 0; font-size: var(--t-title); font-weight: 700">{{title.life}}</h2>
+      <button type="button" data-life-add="1" onClick="{{life.add}}" aria-label="イベントを足す" class="btn btn-tint" style="flex-shrink: 0; white-space: nowrap; min-height: 44px; padding: 0 16px; font-size: var(--t-foot)">＋ イベント</button>
+    </div>
+    <sc-for list="{{life.groups}}" as="lg" hint-placeholder-count="2">
+      <article data-life-event="1" style="background: var(--card); border-radius: var(--r-card); padding: 4px 12px 4px 16px; display: flex; flex-direction: column">
+        <button type="button" onClick="{{lg.edit}}" style="display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 0 8px; border: none; background: transparent; text-align: left; color: inherit; cursor: pointer; font: inherit">
+          <span style="font-size: var(--t-cap); font-weight: 700; color: var(--accent)">{{lg.ym}}<sc-if value="{{lg.hasPreps}}" hint-placeholder-val="{{ false }}"><span style="color: var(--label2); font-weight: 600">　{{lg.prepCount}}</span></sc-if></span>
+          <span style="font-size: var(--t-body); font-weight: 700; line-height: 1.45; overflow-wrap: anywhere">{{lg.what}}</span>
+        </button>
+        <sc-for list="{{lg.preps}}" as="lp" hint-placeholder-count="2">
+          <div data-life-prep="1" style="display: flex; align-items: center; gap: 8px; min-height: 52px; border-top: 1px solid var(--sep)">
+            <button type="button" aria-pressed="{{lp.done}}" aria-label="済にする" onClick="{{lp.toggle}}" style="width: 44px; height: 44px; flex-shrink: 0; margin-left: -10px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0"><span style="{{lp.boxStyle}}"><sc-if value="{{lp.done}}" hint-placeholder-val="{{ false }}"><svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7.5l3 3 6-7" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-if></span></button>
+            <button type="button" onClick="{{lp.edit}}" style="flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 0; border: none; background: transparent; text-align: left; color: inherit; cursor: pointer; font: inherit"><span style="{{lp.ymStyle}}">{{lp.ym}}</span><span style="{{lp.textStyle}}">{{lp.what}}</span></button>
+            <sc-if value="{{lp.hasWho}}" hint-placeholder-val="{{ false }}"><span style="{{lp.badgeStyle}}">{{lp.who}}</span></sc-if>
+          </div>
+        </sc-for>
+        <button type="button" data-life-addprep="1" onClick="{{lg.addPrep}}" aria-label="{{lg.addLabel}}" class="btn-link" style="align-self: flex-start; min-height: 44px; padding: 0; border: none; background: transparent; color: var(--accent); font-size: var(--t-sub); font-weight: 600; cursor: pointer">＋ 準備</button>
+      </article>
+    </sc-for>
+    <sc-if value="{{life.empty}}" hint-placeholder-val="{{ false }}"><p style="margin: 4px 4px 0; font-size: var(--t-sub); color: var(--label2); line-height: 1.6">この1年のイベントはありません。七五三・入園・入学などを「＋ イベント」で足すと、月の順に並びます。</p></sc-if>
+    <sc-if value="{{life.more.show}}" hint-placeholder-val="{{ false }}">
+      <button type="button" data-life-more="1" aria-expanded="{{life.more.expanded}}" onClick="{{life.more.go}}" class="btn-link" style="align-self: flex-start; min-height: 44px; padding: 0 4px; border: none; background: transparent; color: var(--accent); font-size: var(--t-sub); font-weight: 600; cursor: pointer">{{life.more.label}}</button>
+    </sc-if>
+  </section>
+  </div></sc-if>
+
   <sc-if value="{{sec.is_research}}" hint-placeholder-val="{{ false }}"><div data-sec="{{sec.key}}" style="{{sec.wrapStyle}}">
   <section aria-labelledby="sec-research" style="padding: 16px 0 24px; display: flex; flex-direction: column; gap: 12px">
     <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 20px">
@@ -1745,6 +1774,23 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
       <label for="ed-dnote" class="lbl">メモ</label>
       <input id="ed-dnote" type="text" value="{{ed.note}}" onInput="{{ed.set.note}}" class="field" style="box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 12px">
     </sc-if>
+    <sc-if value="{{ed.life}}" hint-placeholder-val="{{ false }}">
+      <sc-if value="{{ed.hasLifeParent}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-foot); color: var(--label2)">{{ed.lifeParent}}</span></sc-if>
+      <label for="ed-lwhat" class="lbl">内容</label>
+      <input id="ed-lwhat" type="text" maxlength="200" value="{{ed.what}}" onInput="{{ed.set.what}}" placeholder="例：写真館を予約する" class="field" style="box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 12px">
+      <label for="ed-lym" class="lbl">年月</label>
+      <input id="ed-lym" type="month" value="{{ed.ym}}" onInput="{{ed.set.ym}}" onCommit="{{ed.set.ym}}" class="field" style="box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 12px">
+      <sc-if value="{{ed.lifePrep}}" hint-placeholder-val="{{ false }}">
+        <span class="lbl">担当</span>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap"><sc-for list="{{ed.whoChips}}" as="c" hint-placeholder-count="3"><button type="button" aria-pressed="{{c.pressed}}" onClick="{{c.pick}}" style="{{c.style}}">{{c.label}}</button></sc-for></div>
+      </sc-if>
+      <sc-if value="{{ed.lifeEvent}}" hint-placeholder-val="{{ true }}">
+        <label for="ed-lfrom" class="lbl">いつから動くか（あれば）</label>
+        <input id="ed-lfrom" type="text" maxlength="40" value="{{ed.from}}" onInput="{{ed.set.from}}" placeholder="例：半年前から" class="field" style="box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 12px">
+      </sc-if>
+      <label for="ed-lnote" class="lbl">メモ</label>
+      <input id="ed-lnote" type="text" maxlength="300" value="{{ed.note}}" onInput="{{ed.set.note}}" class="field" style="box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 12px">
+    </sc-if>
     <sc-if value="{{ed.menu}}" hint-placeholder-val="{{ false }}">
       <label for="ed-dish" style="font-size: 13px; font-weight: 700; color: #55605A">料理</label>
       <input id="ed-dish" type="text" value="{{ed.dish}}" onInput="{{ed.set.dish}}" placeholder="例：鶏と大根の煮物" style="box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 12px; border-radius: 14px; border: 1.5px solid #C9D0C6; background: #FAFBF9; font-family: inherit; font-size: 16px; color: #17201B">
@@ -1856,7 +1902,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=121"></script>
-<script src="app.js?v=121"></script>
+<script src="config.js?v=122"></script>
+<script src="app.js?v=122"></script>
 </body>
 </html>

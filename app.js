@@ -876,7 +876,7 @@
   var TAB_ID = { '今日': 'today', 'ふたりで': 'two', 'ごはん': 'food', '予定': 'plan', 'ニュース': 'news', '健康': 'health' };
   /* ホーム以外のタブでは、そのタブの主役から決まった順で並べる（時刻の並びはホームだけ） */
   var TAB_SEQ = { two: ['decide', 'deadline'], food: ['week', 'shop'], plan: ['plan', 'weekend', 'topics'], news: ['research', 'news'] };   /* 調べもの（人1だけ）はニュースの上 */
-  var DEF_TAB = { photos: '今日', hero: '今日', flow: '今日', diary: '今日', decide: 'ふたりで', deadline: 'ふたりで', week: 'ごはん', shop: 'ごはん', topics: '予定', weekend: '予定', plan: '予定', news: 'ニュース' };
+  var DEF_TAB = { photos: '今日', hero: '今日', flow: '今日', diary: '今日', decide: 'ふたりで', deadline: 'ふたりで', week: 'ごはん', shop: 'ごはん', topics: '予定', weekend: '予定', plan: '予定', life: '予定', news: 'ニュース' };
 
   /* 2人の呼び名と色は、スプレッドシートの「設定」から届く */
   var DEFAULT_PEOPLE = [{ name: 'とと', ink: '#3046A6' }, { name: 'まま', ink: '#A3355D' }];
@@ -1924,6 +1924,42 @@
     this.showToast(v ? '「' + x.what + '」を済にしました' : '「' + x.what + '」を戻しました', function () { self.toggleDeadline(Object.assign({}, x, { done: v })); self.setState({ toast: null }); });
   };
 
+  /* ---------- これから（ライフイベント。2人とも） ---------- */
+  App.prototype.openLife = function (x, kind, parent) {
+    var D = this.state.data || {}, t = new Date(), nm = ymd(new Date(t.getFullYear(), t.getMonth() + 1, 1)).slice(0, 7);
+    kind = x ? x.kind : (kind || 'イベント');
+    this.setState({ editor: { kind: 'life', lkind: kind, isNew: !x, id: x ? x.id : uid('lf'), what: x ? x.what : '', ym: x ? x.ym : (parent ? (parent.ym > ymd(t).slice(0, 7) ? ymd(t).slice(0, 7) : parent.ym) : nm),
+      who: x ? x.who : (kind === '準備' ? this.meWho() : ''), note: x ? x.note : '', from: x ? x.from : '', parent: x ? x.parent : (parent ? parent.id : ''), parentWhat: parent ? parent.what : (x && x.parent ? ((D.lifeEvents || []).filter(function (y) { return y.id === x.parent; })[0] || {}).what || '' : '') } });
+  };
+  App.prototype.saveLife = function () {
+    var e = this.state.editor, what = (e.what || '').trim(), ym = String(e.ym || '').slice(0, 7);
+    if (!what) { this.showToast('内容を入力してください', null); return; }
+    if (!/^\d{4}-\d{2}$/.test(ym)) { this.showToast('年月を選んでください', null); return; }
+    var item = { id: e.id, kind: e.lkind, parent: e.lkind === '準備' ? e.parent : '', ym: ym, what: what, who: e.lkind === '準備' ? (e.who || '') : '', note: (e.note || '').trim(), from: (e.from || '').trim() };
+    this.mutate(function (d) {
+      var list = d.lifeEvents || [], old = list.filter(function (x) { return x.id === item.id; })[0];
+      if (old) Object.assign(old, item); else list.push(Object.assign({ done: false, sure: '', src: '', cat: '', by: '' }, item));
+      d.lifeEvents = list;
+    });
+    this.setState({ editor: null });
+    this.send('saveLife', { item: item }, this.snapshot());
+    this.showToast(e.isNew ? (e.lkind === '準備' ? '準備を足しました' : 'イベントを足しました') : '直しました', null);
+  };
+  App.prototype.deleteLife = function () {
+    var e = this.state.editor, kids = ((this.state.data || {}).lifeEvents || []).filter(function (x) { return x.parent === e.id; });
+    if (kids.length) { this.showToast('準備が' + kids.length + '件あるので消せません。先に準備を消してください', null); return; }
+    this.mutate(function (d) { d.lifeEvents = (d.lifeEvents || []).filter(function (x) { return x.id !== e.id; }); });
+    this.setState({ editor: null });
+    this.send('deleteLife', { id: e.id }, this.snapshot());
+    this.showToast('消しました', null);
+  };
+  App.prototype.toggleLife = function (x) {
+    var self = this, v = !x.done;
+    this.mutate(function (d) { (d.lifeEvents || []).forEach(function (y) { if (y.id === x.id) y.done = v; }); });
+    this.send('doneLife', { id: x.id, done: v }, this.snapshot());
+    this.showToast(v ? '「' + x.what + '」を済にしました' : '「' + x.what + '」を戻しました', function () { self.toggleLife(Object.assign({}, x, { done: v })); self.setState({ toast: null }); });
+  };
+
   /* ---------- 今週末（お出かけ） ---------- */
   App.prototype.openOuting = function (x) {
     this.setState({ editor: { kind: 'outing', isNew: !x, id: x ? x.id : uid('o'), name: x ? x.name : '', okind: x ? x.kind : '公園', date: x ? x.date : '', place: x ? x.place : '', url: x ? x.url : '', note: x ? x.note : '' } });
@@ -2563,11 +2599,11 @@
 
     /* 編集シート（担当・買い物・話題） */
     var E = st.editor;
-    var ed = { open: !!E, showSave: !(E && E.kind === 'who'), whoSheet: !!E && E.kind === 'who', duty: !!E && E.kind === 'duty', depart: !!E && E.kind === 'depart', shop: !!E && E.kind === 'shop', topic: !!E && E.kind === 'topic', decide: !!E && E.kind === 'decide', deadline: !!E && E.kind === 'deadline', outing: !!E && E.kind === 'outing', menu: !!E && E.kind === 'menu', toshop: !!E && E.kind === 'toShop', textEdit: !!E && (E.kind === 'reply' || E.kind === 'diary' || E.kind === 'verbal'), isNew: !!(E && E.isNew), canDelete: !!(E && !E.isNew && E.kind !== 'depart' && E.kind !== 'who' && E.kind !== 'reply' && E.kind !== 'diary' && E.kind !== 'verbal'), saveLabel: '保存する' };
+    var ed = { open: !!E, showSave: !(E && E.kind === 'who'), whoSheet: !!E && E.kind === 'who', duty: !!E && E.kind === 'duty', depart: !!E && E.kind === 'depart', shop: !!E && E.kind === 'shop', topic: !!E && E.kind === 'topic', decide: !!E && E.kind === 'decide', deadline: !!E && E.kind === 'deadline', life: !!E && E.kind === 'life', outing: !!E && E.kind === 'outing', menu: !!E && E.kind === 'menu', toshop: !!E && E.kind === 'toShop', textEdit: !!E && (E.kind === 'reply' || E.kind === 'diary' || E.kind === 'verbal'), isNew: !!(E && E.isNew), canDelete: !!(E && !E.isNew && E.kind !== 'depart' && E.kind !== 'who' && E.kind !== 'reply' && E.kind !== 'diary' && E.kind !== 'verbal'), saveLabel: '保存する' };
     if (E) {
-      var HEAD = { who: ['担当を替える・キャンセル', '担当を替える・キャンセル'], depart: ['家を出る時刻', '家を出る時刻'], duty: ['担当を足す', '担当を直す'], shop: ['買い物を直す', '買い物を直す'], topic: ['話題を足す', '話題を直す'], decide: ['相談を足す', '相談を直す'], deadline: ['期限を足す', '期限を直す'], outing: ['お出かけの候補を足す', 'お出かけの候補を直す'], menu: ['献立を入れる', '献立を直す'], toShop: ['材料を買い物リストへ', '材料を買い物リストへ'], verbal: ['口頭で決まったこと', '口頭で決まったこと'], reply: ['コメントを直す', 'コメントを直す'], diary: ['日記を直す', '日記を直す'] };
+      var HEAD = { who: ['担当を替える・キャンセル', '担当を替える・キャンセル'], depart: ['家を出る時刻', '家を出る時刻'], duty: ['担当を足す', '担当を直す'], shop: ['買い物を直す', '買い物を直す'], topic: ['話題を足す', '話題を直す'], decide: ['相談を足す', '相談を直す'], deadline: ['期限を足す', '期限を直す'], life: ['イベントを足す', 'イベントを直す'], outing: ['お出かけの候補を足す', 'お出かけの候補を直す'], menu: ['献立を入れる', '献立を直す'], toShop: ['材料を買い物リストへ', '材料を買い物リストへ'], verbal: ['口頭で決まったこと', '口頭で決まったこと'], reply: ['コメントを直す', 'コメントを直す'], diary: ['日記を直す', '日記を直す'] };
       ed.heading = HEAD[E.kind][E.isNew ? 0 : 1];
-      var FIELDS = ['task', 'time', 'rel', 'name', 'qty', 'title', 'url', 'note', 'q', 'options', 'due', 'what', 'place', 'date', 'dish', 'ings', 'how', 'servings'];
+      var FIELDS = ['task', 'time', 'rel', 'name', 'qty', 'title', 'url', 'note', 'q', 'options', 'due', 'what', 'place', 'date', 'dish', 'ings', 'how', 'servings', 'ym', 'from'];
       FIELDS.forEach(function (k) { ed[k] = E[k] || ''; });
       ed.set = {};
       FIELDS.forEach(function (k) { ed.set[k] = function (ev) { self.editSet(k, ev.target.value); }; });
@@ -2696,6 +2732,12 @@
         (function () { var q0 = String(E.q || ''), m = q0.match(/[\n　。]| {1,}/); ed.canSplit = q0.length > 24 && !!m && m.index > 0 && m.index < q0.length - 1 && !String(E.note || '').trim(); ed.splitQ = function () { var q1 = String(self.state.editor.q || ''), m1 = q1.match(/[\n　。]| {1,}/); if (!m1) return; var cut = m1[0] === '。' ? m1.index + 1 : m1.index; self.setState({ editor: Object.assign({}, self.state.editor, { q: q1.slice(0, cut).trim(), note: q1.slice(cut + (m1[0] === '。' ? 0 : m1[0].length)).trim() }) }); }; })();
         ed.resetHint = !E.isNew && ((self.state.data || {}).decisions || []).some(function (x) { return x.id === E.id && (x.a1 || x.a2 || x.state === '決まった'); }); ed.attachOk = self.attachOk(); ed.files = self.attachVM(E.files); ed.canAddFile = (E.files || []).length < self.attachMax() && !E.uploading; ed.attachLabel = '参考の画像・PDF（' + self.attachMax() + 'つまで）'; ed.uploading = !!E.uploading;
         ed.files.forEach(function (ef) { ef.removeLabel = (ef.name || '') + 'を外す'; }); ed.pickFile = function () { self.pickAttach(); };
+      } else if (E.kind === 'life') {
+        var lPrepEd = E.lkind === '準備';
+        if (lPrepEd) ed.heading = E.isNew ? '準備を足す' : '準備を直す';
+        ed.lifePrep = lPrepEd; ed.lifeEvent = !lPrepEd; ed.lifeParent = E.parentWhat ? '「' + E.parentWhat + '」の準備' : ''; ed.hasLifeParent = !!E.parentWhat;
+        ed.whoChips = names.concat(['家族']).map(function (n) { var on = E.who === n; return { label: n, pressed: on ? 'true' : 'false', style: pill(on, self.person(n).ink), pick: function () { self.editSet('who', n); } }; });
+        ed.save = function () { self.saveLife(); }; ed.del = function () { self.deleteLife(); };
       } else if (E.kind === 'deadline') {
         ed.whoChips = names.concat(['家族']).map(function (n) { var on = E.who === n; return { label: n, pressed: on ? 'true' : 'false', style: pill(on, self.person(n).ink), pick: function () { self.editSet('who', n); } }; });
         ed.save = function () { self.saveDeadline(); }; ed.del = function () { self.deleteDeadline(); };
@@ -2816,11 +2858,12 @@
           var e = Object.assign({}, self.state.rsAskEdit || {}); delete e[x.id];
           self.setState({ rsAns: m, rsAskEdit: e });
           /* 失敗したら、画面だけ戻さずシートから読み直してそろえる。成功したら GAS の返した中身で置き換える */
-          self.send('answerResearch', { id: x.id, date: x.date, kind: x.kind, theme: x.theme, title: x.title, answer: a, note: note }, function () {
+          self.send('answerResearch', { id: x.id, date: x.date, kind: x.kind, theme: x.theme, title: x.title, from: x.from, answer: a, note: note }, function () {
             var b = Object.assign({}, self.state.rsAns || {}); delete b[x.id]; self.setState({ rsAns: b }); if (!self._rsRun) self.loadResearch(true);
           }).then(function (r) {
             if (!r || !r.ok) return;
             if (r.answer) { var b = Object.assign({}, self.state.rsAns || {}); b[x.id] = r.answer; self.setState({ rsAns: b }); }
+            if (r.life) { self.refresh(true); self.showToast('「これから」に準備として入れました', null); }   /* 「準備：」に「やる」：ライフイベントに準備が入った */
             if (r.exported === false && !self._rsExpWarned) { self._rsExpWarned = true; self.showToast(r.why === 'drive' ? '返事は保存しました。夜の見直しへのファイルに写せませんでした（次の返事の時にもう一度写します）' : '返事は保存しました。夜の見直しへの受け渡しはまだつながっていません（設定「判断の返事の共有先」）', null); }
           });
           USAGE.add('act:ask_' + ({ 'やる': 'do', 'やらない': 'no', '保留': 'hold' }[a] || 'x'));
@@ -2900,6 +2943,36 @@
       rs.past = { show: rPast.length > 0, open: rPastOpen, expanded: rPastOpen ? 'true' : 'false', label: rPastOpen ? '過去の分を閉じる ⌃' : '過去の分（' + rPast.length + '件）⌄',
         toggle: function () { self.setState({ rsPastOpen: !self.state.rsPastOpen }); USAGE.add('act:research_archive'); }, items: rPastOpen ? rPast.slice(0, rPastN).map(rVM) : [],
         more: { show: rPastOpen && rPast.length > rPastN, label: 'さらに見る（残り' + (rPast.length - rPastN) + '件）', go: function () { self.setState({ rsPastAll: true }); } } };   /* 過去の分は20件ずつ（長い一覧を一度に出さない） */
+    }
+    /* これから（ライフイベント。2人とも）：今月から12か月のイベントと、その準備。過ぎた月でも済んでいない準備があるイベントは残す。もっと先は「もっと先」で */
+    var lifeAll = D.lifeEvents, life = { has: Array.isArray(lifeAll), groups: [], empty: false, more: { show: false, label: '', go: function () {} }, add: function () { self.openLife(null, 'イベント'); } };
+    if (life.has) {
+      var lNow = todayStr0.slice(0, 7), lEnd = (function () { var d0 = parseYmd(todayStr0); return ymd(new Date(d0.getFullYear() + 1, d0.getMonth(), 1)).slice(0, 7); })();
+      var lYm = function (ym) { var m = String(ym || '').match(/^(\d{4})-(\d{2})$/); return m ? m[1] + '年' + Number(m[2]) + '月' : ''; };
+      var lEv = lifeAll.filter(function (x) { return x.kind !== '準備'; }).sort(function (a, b) { return a.ym < b.ym ? -1 : a.ym > b.ym ? 1 : 0; }), lKids = {}, lIds = {};
+      lEv.forEach(function (x) { lIds[x.id] = 1; });
+      lifeAll.filter(function (x) { return x.kind === '準備'; }).forEach(function (x) { var k = lIds[x.parent] ? x.parent : '_'; (lKids[k] = lKids[k] || []).push(x); });
+      var lPrep = function (x) {
+        return { what: x.what, ym: lYm(x.ym), who: x.who, hasWho: !!x.who, done: !!x.done, badgeStyle: self.badge(x.who || '家族'),
+          late: !x.done && !!x.ym && x.ym < lNow, toggle: function () { self.toggleLife(x); }, edit: function () { self.openLife(x); },
+          ymStyle: 'font-size: var(--t-cap); font-weight: 700; color: ' + (!x.done && x.ym && x.ym < lNow ? 'var(--danger)' : 'var(--label2)'),
+          boxStyle: 'width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 2px solid ' + (x.done ? 'var(--done)' : 'var(--label3)') + '; background: ' + (x.done ? 'var(--done)' : 'transparent'),
+          textStyle: 'font-size: var(--t-sub); font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; ' + (x.done ? 'text-decoration: line-through; color: var(--label2)' : '') };
+      };
+      var lOpen = function (x) { return (lKids[x.id] || []).some(function (k) { return !k.done && k.ym < lEnd; }); };   /* 先のイベントでも、1年以内の済んでいない準備があれば出す */
+      var lNear = lEv.filter(function (x) { return (x.ym >= lNow && x.ym < lEnd) || (x.ym < lEnd && lOpen(x)) || (x.ym < lNow && !x.done && x.ym >= ymd(new Date(parseYmd(todayStr0).getFullYear(), parseYmd(todayStr0).getMonth() - 1, 1)).slice(0, 7)); });
+      var lFar = lEv.filter(function (x) { return lNear.indexOf(x) < 0 && x.ym >= lEnd; });
+      var lShow = st.lifeAll ? lNear.concat(lFar) : lNear;
+      life.groups = lShow.map(function (x) {
+        var kids = (lKids[x.id] || []).slice().sort(function (a, b) { return (a.done - b.done) || (a.ym < b.ym ? -1 : a.ym > b.ym ? 1 : 0); });
+        var nOpen = kids.filter(function (k) { return !k.done; }).length;
+        return { what: x.what, ym: lYm(x.ym), from: x.from, hasFrom: !!x.from, preps: kids.map(lPrep), hasPreps: kids.length > 0,
+          prepCount: kids.length ? '準備 ' + (kids.length - nOpen) + '/' + kids.length : '', edit: function () { self.openLife(x); }, addPrep: function () { self.openLife(null, '準備', x); },
+          addLabel: x.what + 'の準備を足す' };
+      });
+      if (lKids._ && lKids._.length) life.groups.push({ what: 'そのほかの準備', ym: '', from: '', hasFrom: false, preps: lKids._.map(lPrep), hasPreps: true, prepCount: '', edit: function () {}, addPrep: function () { self.openLife(null, '準備'); }, addLabel: '準備を足す' });
+      life.empty = life.groups.length === 0;
+      life.more = { show: lFar.length > 0, label: st.lifeAll ? 'もっと先を閉じる ⌃' : 'もっと先（' + lFar.length + '件。18歳まで）⌄', expanded: st.lifeAll ? 'true' : 'false', go: function () { self.setState({ lifeAll: !self.state.lifeAll }); } };
     }
     var newsRaw = D.news || [];
     var goalId = st.goal || 'all';
@@ -3073,7 +3146,7 @@
     var nb = /^\d{4}-\d{2}-\d{2}$/.test(ui.kidsBirth || '') ? parseYmd(ui.kidsBirth) : null;
 
     /* セクションの見出し・表示・順番（スプレッドシートの「画面」） */
-    var SEC_DEF = [['photos', '写真'], ['hero', 'つぎの担当'], ['flow', '今日の流れ'], ['decide', 'ふたりで決めること'], ['deadline', '期限があるもの'], ['topics', '話題'], ['diary', '今日の日記'], ['week', '今週のごはん'], ['shop', '買い物リスト'], ['weekend', '今週末'], ['plan', 'これからの予定'], ['news', 'ピックアップニュース']];
+    var SEC_DEF = [['photos', '写真'], ['hero', 'つぎの担当'], ['flow', '今日の流れ'], ['decide', 'ふたりで決めること'], ['deadline', '期限があるもの'], ['topics', '話題'], ['diary', '今日の日記'], ['week', '今週のごはん'], ['shop', '買い物リスト'], ['weekend', '今週末'], ['plan', 'これからの予定'], ['life', 'これから'], ['news', 'ピックアップニュース']];
     var todayStr = ymd(now);
     var travel = !!(ui.tripFrom && ui.tripTo && todayStr >= ui.tripFrom && todayStr <= ui.tripTo);
     /* 時刻で並びを変える：朝（朝の並びにする時刻〜終える時刻）・日中（ふだんの順番）・夜（夜の並びにする時刻〜）。
@@ -3218,7 +3291,7 @@
       var ra = seq0 ? (seq0.indexOf(a[0]) < 0 ? 50 : seq0.indexOf(a[0])) : 0, rb = seq0 ? (seq0.indexOf(b[0]) < 0 ? 50 : seq0.indexOf(b[0])) : 0;
       return (ra - rb) || (a[1] - b[1]);
     }).forEach(function (a, i) { rankOf[a[0]] = i; });
-    var visOf = {}; shown.forEach(function (x) { visOf[x.c.key] = x.vis && ((isHome && x.c.key !== 'health' && x.c.key !== 'research') || (tabOf(x.c) === curTab && !(isHome && x.c.key === 'research'))); });   /* 健康はホームには出さず、自分のタブだけ */
+    var visOf = {}; shown.forEach(function (x) { visOf[x.c.key] = x.vis && !(x.c.key === 'life' && !life.has) && ((isHome && x.c.key !== 'health' && x.c.key !== 'research' && x.c.key !== 'life') || (tabOf(x.c) === curTab && !(isHome && x.c.key === 'research'))); });   /* 健康はホームには出さず、自分のタブだけ */
     SEC_DEF.map(function (d) { return d[0]; }).concat(shown.map(function (x) { return x.c.key; }).filter(function (k) { return !SEC_DEF.some(function (d) { return d[0] === k; }); })).forEach(function (k) {
       if (!(k in visOf)) return;
       var o2 = { key: k, vis: !!visOf[k], wrapStyle: visOf[k] ? 'order: ' + rankOf[k] : 'display: none' };
@@ -3321,6 +3394,7 @@
       travelText: travel ? '旅行中なので、旅行に関係するところだけ出しています（' + (function (t) { var x = parseYmd(t); return (x.getMonth() + 1) + '/' + x.getDate(); })(ui.tripTo) + 'まで）' : '',
       decisions: decisions, decisionsEmpty: decisions.length === 0, decArchive: decArchive, addDecision: function () { self.openDecision(null); },
       deadlines: deadlines, deadlinesEmpty: deadlines.length === 0, addDeadline: function () { self.openDeadline(null); },
+      life: life,
       outings: outings, outingsPast: outingsPastVM, outingsEmpty: outings.length === 0, addOuting: function () { self.openOuting(null); },
       menuToShop: function () { self.menuToShop({ dish: dayMenu.dish, date: dmDate, ingredients: dayMenu.ingredients }); },
       editMenu: function () { self.openMenu(dmDate, dmReal); }, editMenuLabel: dmReal ? '献立を直す' : '献立を入れる', hasMenu: !!dmReal, hasIngredients: dayMenu.ingredients.length > 0 && dmDate >= todayStrM,   /* 過ぎた日の材料は送らない */
@@ -4106,6 +4180,12 @@
         decisions: [{ id: 'q0', q: '見本：夏の旅行はどこにする？', options: ['見本：海', '見本：山'], due: '', state: '決まった', a1: '見本：海', a2: '見本：海', decided: '見本：海', note: '' },
           { id: 'q1', q: '見本：週末の朝ごはん、どうする？', options: ['見本：A案', '見本：B案', '話したい'], due: dd(5), state: '相談中', a1: '見本：A案', a2: '', decided: '', note: '' },
           { id: 'q2', q: '見本：来年の旅行、どう思う？', options: [], type: 'write', due: '', state: '相談中', a1: '', a2: '見本：2人で行きたいな', decided: '', note: '', n1: '', n2: '' }],
+        lifeEvents: (function () { var t0 = new Date(), ym = function (n) { return ymd(new Date(t0.getFullYear(), t0.getMonth() + n, 1)).slice(0, 7); };
+          return [{ id: 'lev1', kind: 'イベント', parent: '', ym: ym(5), what: '見本：七五三', from: '半年前から', who: '', done: false, cat: '行事', sure: '', src: '', note: '', by: '' },
+            { id: 'lpr1', kind: '準備', parent: 'lev1', ym: ym(0), what: '見本：写真館を比べて予約する', from: '', who: 'とと', done: false, cat: '', sure: '', src: '', note: '', by: '' },
+            { id: 'lpr2', kind: '準備', parent: 'lev1', ym: ym(1), what: '見本：当日の衣装を予約する', from: '', who: 'まま', done: false, cat: '', sure: '', src: '', note: '', by: '' },
+            { id: 'lev2', kind: 'イベント', parent: '', ym: ym(8), what: '見本：幼稚園の願書', from: '', who: '', done: false, cat: '教育', sure: '', src: '', note: '', by: '' },
+            { id: 'lev3', kind: 'イベント', parent: '', ym: ym(30), what: '見本：小学校の入学', from: '', who: '', done: false, cat: '教育', sure: '', src: '', note: '', by: '' }]; })(),
         deadlines: [{ id: 'k1', what: '見本：保育園の書類を出す', due: ymd(t), who: 'まま', done: false, url: '', note: '' }, { id: 'k2', what: '見本：ペットホテルの予約', due: dd(9), who: 'とと', done: false, url: '', note: '' }],
         outings: [{ id: 'o1', name: '見本：近くの公園', kind: '公園', date: '', place: '', url: '', note: '芝生が広い', like1: false, like2: true, state: '候補', go: '' }],
         weather: { place: '', code: 1, now: 15, max: 18, min: 9, pop: 20 }, streak: 3,
