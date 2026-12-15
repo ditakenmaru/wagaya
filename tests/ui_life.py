@@ -18,17 +18,20 @@ with sync_playwright() as p:
         ok(pg.locator('#sec-life').is_visible(), who + ': タブ「これから」に出る')
         ok(sec.locator('[data-life-event]').count() == 2, who + ': 12か月以内のイベントが2件（%d）' % sec.locator('[data-life-event]').count())
         ok(sec.locator('[data-life-prep]').count() == 2 and '準備 0/2' in sec.inner_text(), who + ': 準備が2件と数')
+        ok(sec.locator('[data-life-nextrow]').count() == 2, who + ': 一番上に「次にやること」')
         if who == '人1':
             pg.screenshot(path='/tmp/life.png', full_page=False)
             sec.locator('[data-life-prep] button[aria-label="済にする"]').first.click(); pg.wait_for_timeout(400)
-            ok('準備 1/2' in sec.inner_text(), '済にすると数が変わる')
+            ok('準備 1/2' in sec.inner_text() and sec.locator('[data-life-event]').first.locator('[data-life-prep]').count() == 1 and sec.locator('[data-life-done]').count() == 1, '済にすると数が変わり、済みはたたむ')
+            ok(sec.locator('[data-life-nextrow]').count() == 1, '次にやることから済んだ物が消える')
+            ok('2〜3歳' in sec.inner_text() and 'あと' in sec.inner_text(), '年の区切りに双子の年齢、行事に「あと○か月」')
             sec.locator('[data-life-more]').click(); pg.wait_for_timeout(300)
             ok(sec.locator('[data-life-event]').count() == 3 and '見本：小学校の入学' in sec.inner_text(), '「もっと先」で先のイベントも出る')
         # 準備を足す（2人とも）
         sec.locator('[data-life-addprep]').first.click(); pg.wait_for_timeout(400)
         pg.locator('#ed-lwhat').fill('見本：ビデオを頼むか決める'); pg.wait_for_timeout(100)
         pg.get_by_role('button', name='保存する').click(); pg.wait_for_timeout(500)
-        ok('見本：ビデオを頼むか決める' in sec.inner_text() and sec.locator('[data-life-event]').first.locator('[data-life-prep]').count() == 3, who + ': 準備を足せる')
+        ok('見本：ビデオを頼むか決める' in sec.inner_text() and sec.locator('[data-life-event]').first.locator('[data-life-prep]').count() == (2 if who == '人1' else 3), who + ': 準備を足せる')
         # イベントを足す
         sec.locator('[data-life-add]').click(); pg.wait_for_timeout(400)
         pg.locator('#ed-lwhat').fill('見本：運動会'); pg.wait_for_timeout(100)

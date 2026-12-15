@@ -2951,7 +2951,7 @@
         more: { show: rPastOpen && rPast.length > rPastN, label: 'さらに見る（残り' + (rPast.length - rPastN) + '件）', go: function () { self.setState({ rsPastAll: true }); } } };   /* 過去の分は20件ずつ（長い一覧を一度に出さない） */
     }
     /* これから（ライフイベント。2人とも）：今月から12か月のイベントと、その準備。過ぎた月でも済んでいない準備があるイベントは残す。もっと先は「もっと先」で */
-    var lifeAll = D.lifeEvents, life = { has: Array.isArray(lifeAll), groups: [], empty: false, more: { show: false, label: '', go: function () {} }, add: function () { self.openLife(null, 'イベント'); } };
+    var lifeAll = D.lifeEvents, life = { has: Array.isArray(lifeAll), years: [], next: { items: [], has: false, none: true, more: '', hasMore: false }, empty: false, add: function () { self.openLife(null, 'イベント'); } };
     if (life.has) {
       var lNow = todayStr0.slice(0, 7), lEnd = (function () { var d0 = parseYmd(todayStr0); return ymd(new Date(d0.getFullYear() + 1, d0.getMonth(), 1)).slice(0, 7); })();
       var lYm = function (ym) { var m = String(ym || '').match(/^(\d{4})-(\d{2})$/); return m ? m[1] + '年' + Number(m[2]) + '月' : ''; };
@@ -2968,17 +2968,69 @@
       var lOpen = function (x) { return (lKids[x.id] || []).some(function (k) { return !k.done && k.ym < lEnd; }); };   /* 先のイベントでも、1年以内の済んでいない準備があれば出す */
       var lNear = lEv.filter(function (x) { return (x.ym >= lNow && x.ym < lEnd) || (x.ym < lEnd && lOpen(x)) || (x.ym < lNow && !x.done && x.ym >= ymd(new Date(parseYmd(todayStr0).getFullYear(), parseYmd(todayStr0).getMonth() - 1, 1)).slice(0, 7)); });
       var lFar = lEv.filter(function (x) { return lNear.indexOf(x) < 0 && x.ym >= lEnd; });
-      var lShow = st.lifeAll ? lNear.concat(lFar) : lNear;
-      life.groups = lShow.map(function (x) {
-        var kids = (lKids[x.id] || []).slice().sort(function (a, b) { return (a.done - b.done) || (a.ym < b.ym ? -1 : a.ym > b.ym ? 1 : 0); });
-        var nOpen = kids.filter(function (k) { return !k.done; }).length;
-        return { what: x.what, ym: lYm(x.ym), from: x.from, hasFrom: !!x.from, preps: kids.map(lPrep), hasPreps: kids.length > 0,
-          prepCount: kids.length ? '準備 ' + (kids.length - nOpen) + '/' + kids.length : '', edit: function () { self.openLife(x); }, addPrep: function () { self.openLife(null, '準備', x); },
-          addLabel: x.what + 'の準備を足す' };
+      /* v124 見直し（UIデザイナーの案）：一番上に「次にやること」（強調はここだけ）。下は年ごとの区切り＋双子の年齢。担当は文字。済みはたたむ。先の年はたたむ */
+      var lMon = function (ym) { var m = String(ym || '').match(/^(\d{4})-(\d{2})$/); return m ? Number(m[1]) * 12 + Number(m[2]) - 1 : null; };
+      var lNowM = lMon(lNow);
+      var lSpan = function (n) { return n >= 12 ? Math.floor(n / 12) + '年' + (n % 12 ? n % 12 + 'か月' : '') : n + 'か月'; };
+      var lDue = function (ym) { var d = lMon(ym); if (d == null) return ''; d -= lNowM; return d === 0 ? '今月まで' : d > 0 ? 'あと' + lSpan(d) : lSpan(-d) + '過ぎ'; };
+      var lAway = function (ym) { var d = lMon(ym); if (d == null) return ''; d -= lNowM; return d === 0 ? '今月' : d > 0 ? 'あと' + lSpan(d) : lSpan(-d) + '前'; };
+      var lWhoOn = whoSel === 'all';   /* 人で絞っている時は担当を書かない（言わなくても分かる） */
+      var lMine = function (x) { return whoSel === 'all' || !x.who || x.who === whoSel; };
+      var lEvOf = {}; lEv.forEach(function (x) { lEvOf[x.id] = x; });
+      var lSubStyle = function (x) { var d = lMon(x.ym), late = !x.done && d != null && d < lNowM, now0 = !x.done && d === lNowM;
+        return 'font-size: var(--t-foot); font-weight: ' + (late || now0 ? 700 : 400) + '; color: ' + (late ? '#FF3B30' : now0 ? 'var(--accent)' : 'var(--label2)'); };
+      var lRow = function (x, withEvent) {
+        var parts = [];
+        if (withEvent && lEvOf[x.parent]) parts.push(lEvOf[x.parent].what.replace(/^見本：/, ''));
+        parts.push(x.done ? '済み' : (lYm(x.ym) ? lDue(x.ym) : ''));
+        if (lWhoOn && x.who) parts.push(x.who);
+        return { what: x.what, sub: parts.filter(String).join(' · '), subStyle: lSubStyle(x), done: !!x.done,
+          toggle: function () { self.toggleLife(x); }, edit: function () { self.openLife(x); },
+          boxStyle: 'width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 2px solid ' + (x.done ? 'var(--done)' : 'var(--label3)') + '; background: ' + (x.done ? 'var(--done)' : 'transparent'),
+          textStyle: 'font-size: var(--t-sub); font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; color: ' + (x.done ? 'var(--label2)' : 'var(--label)') };
+      };
+      /* 次にやること：済んでいない準備を、過ぎた物→今月→近い順に3件まで（行事をまたぐ。人で絞った時は同じ条件で） */
+      var lOpenAll = lifeAll.filter(function (x) { return x.kind === '準備' && !x.done && lMine(x); }).sort(function (a, b) {
+        return (a.ym || '9999') < (b.ym || '9999') ? -1 : (a.ym || '9999') > (b.ym || '9999') ? 1 : ((lEvOf[a.parent] || {}).ym || '') < ((lEvOf[b.parent] || {}).ym || '') ? -1 : 1; });
+      life.next = { items: lOpenAll.slice(0, 3).map(function (x) { return lRow(x, true); }), more: lOpenAll.length > 3 ? 'ほか ' + (lOpenAll.length - 3) + '件' : '' };
+      life.next.has = life.next.items.length > 0; life.next.none = !life.next.has; life.next.hasMore = !!life.next.more;
+      /* 年ごとの区切り。双子の年齢（その年の1月と12月の時点） */
+      var lBirth = /^\d{4}-\d{2}-\d{2}$/.test(ui.kidsBirth || '') ? parseYmd(ui.kidsBirth) : null;
+      var lAge = function (y) {
+        var nb = lBirth; if (!nb) return '';
+        var by = nb.getFullYear(), bm = nb.getMonth() + 1, a = function (m) { return y - by - (m < bm ? 1 : 0); }, a1 = Math.max(0, a(1)), a2 = a(12);
+        return a2 < 0 ? '' : a1 === a2 ? a1 + '歳' : a1 + '〜' + a2 + '歳';
+      };
+      var lOpenY = st.lifeYears || {};
+      var lEvent = function (x) {
+        var kids = (lKids[x.id] || []).slice().sort(function (a, b) { return a.ym < b.ym ? -1 : a.ym > b.ym ? 1 : 0; });
+        var open = kids.filter(function (k) { return !k.done; }), done = kids.filter(function (k) { return k.done; }), dOpen = !!(st.lifeDoneOpen || {})[x.id];
+        var m = String(x.ym || '').match(/^\d{4}-(\d{2})$/);
+        return { what: x.what, mon: m ? Number(m[1]) + '月' : '', away: lAway(x.ym), info: kids.length ? '準備 ' + done.length + '/' + kids.length : '', hasInfo: kids.length > 0,
+          allDone: kids.length > 0 && !open.length, preps: open.map(function (k) { return lRow(k, false); }).concat(dOpen ? done.map(function (k) { return lRow(k, false); }) : []),
+          hasDone: done.length > 0, doneLabel: dOpen ? '済みをたたむ' : '済み ' + done.length + '件 ›', doneExpanded: dOpen ? 'true' : 'false',
+          toggleDone: function () { var o = Object.assign({}, self.state.lifeDoneOpen || {}); if (o[x.id]) delete o[x.id]; else o[x.id] = 1; self.setState({ lifeDoneOpen: o }); },
+          edit: function () { self.openLife(x); }, addPrep: function () { self.openLife(null, '準備', x); },
+          addText: kids.length ? '準備を足す' : '準備はまだ · 足す', addLabel: x.what + 'の準備を足す' };
+      };
+      var lYears = [], lYi = {};
+      var lPush = function (x, far) {
+        var y = Number(String(x.ym).slice(0, 4)) || 0, k = y + (far ? 'f' : 'n');
+        if (lYi[k] == null) { lYi[k] = lYears.length; lYears.push({ y: y, far: far, list: [] }); }
+        lYears[lYi[k]].list.push(x);
+      };
+      lNear.forEach(function (x) { lPush(x, false); });
+      lFar.forEach(function (x) { lPush(x, true); });
+      life.years = lYears.map(function (g) {
+        var open = !g.far || !!lOpenY[g.y];
+        return { label: g.y + '年', age: lAge(g.y), hasAge: !!lAge(g.y), far: g.far, open: open, events: open ? g.list.map(lEvent) : [],
+          countLabel: g.list.length + '件 ' + (open ? '⌃' : '›'), expanded: open ? 'true' : 'false', fold: g.far, plain: !g.far,
+          toggle: function () { var o = Object.assign({}, self.state.lifeYears || {}); if (o[g.y]) delete o[g.y]; else o[g.y] = 1; self.setState({ lifeYears: o }); } };
       });
-      if (lKids._ && lKids._.length) life.groups.push({ what: 'そのほかの準備', ym: '', from: '', hasFrom: false, preps: lKids._.map(lPrep), hasPreps: true, prepCount: '', edit: function () {}, addPrep: function () { self.openLife(null, '準備'); }, addLabel: '準備を足す' });
-      life.empty = life.groups.length === 0;
-      life.more = { show: lFar.length > 0, label: st.lifeAll ? 'もっと先を閉じる ⌃' : 'もっと先（' + lFar.length + '件。18歳まで）⌄', expanded: st.lifeAll ? 'true' : 'false', go: function () { self.setState({ lifeAll: !self.state.lifeAll }); } };
+      if (lKids._ && lKids._.length) life.years.push({ label: 'そのほかの準備', age: '', hasAge: false, far: false, open: true, fold: false, plain: true, countLabel: '', expanded: 'true', toggle: function () {},
+        events: [{ what: '行事に結びついていない準備', mon: '', away: '', info: '', hasInfo: false, allDone: false, preps: lKids._.map(function (k) { return lRow(k, false); }), hasDone: false, doneLabel: '', doneExpanded: 'false', toggleDone: function () {},
+          edit: function () {}, addPrep: function () { self.openLife(null, '準備'); }, addText: '準備を足す', addLabel: '準備を足す' }] });
+      life.empty = lEv.length === 0 && !(lKids._ && lKids._.length);
     }
     /* 今年の目標（人1だけ。v123）：大目標1つ・小目標・週の振り返り（日曜の3つの問い） */
     var G0 = st.goals, gl = { noBig: false, ok: !!(G0 && G0.data), loading: !G0 || (!G0.data && G0.st !== 'err'), err: !!(G0 && G0.st === 'err' && !G0.data), big: null, hasBig: false, smalls: [], hasSmalls: false, canAddSmall: true,
@@ -3257,7 +3309,7 @@
     secAll.forEach(function (c) { var t = tabOf(c); if (tabHas[t] && tabNames.indexOf(t) < 0) tabNames.push(t); });
     var curTab = tabNames.indexOf(st.nav) >= 0 ? st.nav : tabNames[0];
     var isHome = curTab === tabNames[0];
-    if (curTab === 'これから') title.life = '行事と準備';   /* タブの名前と同じ見出しを2回出さない（v124） */   /* ホーム（最初のタブ）は全部のセクションを出し、長い一覧は少しだけ */
+    if (curTab === 'これから') title.life = '次にやること';   /* タブの名前と同じ見出しを2回出さない（v124） */   /* ホーム（最初のタブ）は全部のセクションを出し、長い一覧は少しだけ */
     /* 健康のタブを開いている時だけ health を読む（最初と、5分たった後。失敗した時は「更新」ボタンで） */
     if (D.canHealth && curTab === '健康' && !this._healthRun && (!st.health || (st.health.st === 'ok' && Date.now() - st.health.at > (this._healthSeen ? 300000 : 60000)))) { this._healthRun = true; this._healthSeen = true; setTimeout(function () { self.loadHealth(); }, 0); }   /* 先に読んだ物が1分より古ければ、タブを開いた時に読み直す（今日の歩数が古く出ないように） */
     else if (D.canHealth && curTab === '健康') this._healthSeen = true;

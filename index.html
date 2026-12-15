@@ -84,6 +84,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 .collapsed .appbar{border-bottom-color:var(--glass-line)}
 .brand{display:flex;align-items:center;gap:8px;min-width:0;padding:0;border:none;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:44px}
 .barbtns{display:flex;align-items:center;gap:2px;flex-shrink:0}
+.lnrow+.lnrow{border-top:1px solid var(--sep)}
 .topbtn{position:relative;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border:none;background:none;border-radius:50%;cursor:pointer}
 .topdot{position:absolute;top:9px;right:9px;width:8px;height:8px;border-radius:50%;background:#FF3B30;box-shadow:0 0 0 2px var(--bg)}
 .logomark{width:32px;height:32px;flex-shrink:0;border-radius:9px;background:linear-gradient(140deg,#2EE88A 0%,#00C2A0 55%,#0090C8 100%);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,160,170,.3)}
@@ -1185,28 +1186,49 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   <section aria-labelledby="sec-life" style="padding: 24px 16px 8px; display: flex; flex-direction: column; gap: 8px">
     <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px">
       <h2 id="sec-life" style="margin: 0; font-size: var(--t-title); font-weight: 700">{{title.life}}</h2>
-      <button type="button" data-life-add="1" onClick="{{life.add}}" aria-label="イベントを足す" class="btn btn-tint" style="flex-shrink: 0; white-space: nowrap; min-height: 44px; padding: 0 16px; font-size: var(--t-foot)">＋ イベント</button>
+      <button type="button" data-life-add="1" onClick="{{life.add}}" aria-label="行事を足す" class="btn-link" style="flex-shrink: 0; white-space: nowrap; min-height: 44px; padding: 0 4px; border: none; background: transparent; color: var(--accent); font-size: var(--t-sub); font-weight: 600; cursor: pointer">＋ 行事</button>
     </div>
-    <sc-for list="{{life.groups}}" as="lg" hint-placeholder-count="2">
-      <article data-life-event="1" style="background: var(--card); border-radius: var(--r-card); padding: 4px 12px 4px 16px; display: flex; flex-direction: column">
-        <button type="button" onClick="{{lg.edit}}" style="display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 0 8px; border: none; background: transparent; text-align: left; color: inherit; cursor: pointer; font: inherit">
-          <span style="font-size: var(--t-cap); font-weight: 700; color: var(--accent)">{{lg.ym}}<sc-if value="{{lg.hasPreps}}" hint-placeholder-val="{{ false }}"><span style="color: var(--label2); font-weight: 600">　{{lg.prepCount}}</span></sc-if></span>
-          <span style="font-size: var(--t-body); font-weight: 700; line-height: 1.45; overflow-wrap: anywhere">{{lg.what}}</span>
-        </button>
-        <sc-for list="{{lg.preps}}" as="lp" hint-placeholder-count="2">
-          <div data-life-prep="1" style="display: flex; align-items: center; gap: 8px; min-height: 52px; border-top: 1px solid var(--sep)">
-            <button type="button" aria-pressed="{{lp.done}}" aria-label="済にする" onClick="{{lp.toggle}}" style="width: 44px; height: 44px; flex-shrink: 0; margin-left: -10px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0"><span style="{{lp.boxStyle}}"><sc-if value="{{lp.done}}" hint-placeholder-val="{{ false }}"><svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7.5l3 3 6-7" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-if></span></button>
-            <button type="button" onClick="{{lp.edit}}" style="flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 0; border: none; background: transparent; text-align: left; color: inherit; cursor: pointer; font: inherit"><span style="{{lp.ymStyle}}">{{lp.ym}}</span><span style="{{lp.textStyle}}">{{lp.what}}</span></button>
-            <sc-if value="{{lp.hasWho}}" hint-placeholder-val="{{ false }}"><span style="{{lp.badgeStyle}}">{{lp.who}}</span></sc-if>
-          </div>
+    <div data-life-next="1" style="background: var(--card); border-radius: var(--r-card); padding: 4px 12px 4px 16px; display: flex; flex-direction: column">
+      <sc-for list="{{life.next.items}}" as="ln" hint-placeholder-count="3">
+        <div data-life-nextrow="1" class="lnrow" style="display: flex; align-items: center; gap: 8px; min-height: 60px">
+          <button type="button" aria-pressed="{{ln.done}}" aria-label="済にする" onClick="{{ln.toggle}}" style="width: 44px; height: 44px; flex-shrink: 0; margin-left: -10px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0"><span style="{{ln.boxStyle}}"></span></button>
+          <button type="button" onClick="{{ln.edit}}" style="flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 0; border: none; background: transparent; text-align: left; color: inherit; cursor: pointer; font: inherit"><span style="font-size: var(--t-body); font-weight: 700; line-height: 1.4; overflow-wrap: anywhere">{{ln.what}}</span><span style="{{ln.subStyle}}">{{ln.sub}}</span></button>
+        </div>
+      </sc-for>
+      <sc-if value="{{life.next.hasMore}}" hint-placeholder-val="{{ false }}"><span style="padding: 12px 0; font-size: var(--t-sub); color: var(--label2)">{{life.next.more}}（下の一覧に）</span></sc-if>
+      <sc-if value="{{life.next.none}}" hint-placeholder-val="{{ false }}"><span style="padding: 14px 0; font-size: var(--t-sub); color: var(--label2)">近い準備はありません</span></sc-if>
+    </div>
+    <sc-for list="{{life.years}}" as="ly" hint-placeholder-count="2">
+      <div data-life-year="1" style="display: flex; flex-direction: column; gap: 12px; margin-top: 24px">
+        <sc-if value="{{ly.fold}}" hint-placeholder-val="{{ false }}">
+          <button type="button" data-life-more="1" aria-expanded="{{ly.expanded}}" onClick="{{ly.toggle}}" style="display: flex; align-items: baseline; gap: 8px; min-height: 44px; padding: 0 4px; border: none; background: transparent; color: var(--label); text-align: left; cursor: pointer; font: inherit">
+            <span style="font-size: var(--t-title); font-weight: 700">{{ly.label}}</span><sc-if value="{{ly.hasAge}}" hint-placeholder-val="{{ true }}"><span style="font-size: var(--t-sub); color: var(--label2)">{{ly.age}}</span></sc-if>
+            <span style="margin-left: auto; font-size: var(--t-sub); color: var(--label2)">{{ly.countLabel}}</span>
+          </button>
+        </sc-if>
+        <sc-if value="{{ly.plain}}" hint-placeholder-val="{{ true }}">
+          <h3 style="display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 0 4px; font-size: var(--t-title); font-weight: 700">{{ly.label}}<sc-if value="{{ly.hasAge}}" hint-placeholder-val="{{ true }}"><span style="font-size: var(--t-sub); font-weight: 400; color: var(--label2)">{{ly.age}}</span></sc-if></h3>
+        </sc-if>
+        <sc-for list="{{ly.events}}" as="lg" hint-placeholder-count="2">
+          <article data-life-event="1" style="background: var(--card); border-radius: var(--r-card); padding: 4px 16px; display: flex; flex-direction: column">
+            <button type="button" onClick="{{lg.edit}}" style="display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border: none; background: transparent; text-align: left; color: inherit; cursor: pointer; font: inherit">
+              <span style="width: 56px; flex-shrink: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: var(--t-body); font-weight: 700">{{lg.mon}}</span><span style="font-size: var(--t-cap); color: var(--label2)">{{lg.away}}</span></span>
+              <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: var(--t-body); font-weight: 700; line-height: 1.4; overflow-wrap: anywhere">{{lg.what}}</span><sc-if value="{{lg.hasInfo}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-foot); color: var(--label2)">{{lg.info}}</span></sc-if></span>
+              <sc-if value="{{lg.allDone}}" hint-placeholder-val="{{ false }}"><span aria-label="準備は済み" style="color: var(--done); font-weight: 700">✓</span></sc-if>
+            </button>
+            <sc-for list="{{lg.preps}}" as="lp" hint-placeholder-count="2">
+              <div data-life-prep="1" style="display: flex; align-items: center; gap: 8px; min-height: 52px; border-top: 1px solid var(--sep)">
+                <button type="button" aria-pressed="{{lp.done}}" aria-label="済にする" onClick="{{lp.toggle}}" style="width: 44px; height: 44px; flex-shrink: 0; margin-left: -10px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0"><span style="{{lp.boxStyle}}"><sc-if value="{{lp.done}}" hint-placeholder-val="{{ false }}"><svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7.5l3 3 6-7" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-if></span></button>
+                <button type="button" onClick="{{lp.edit}}" style="flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 0; border: none; background: transparent; text-align: left; color: inherit; cursor: pointer; font: inherit"><span style="{{lp.textStyle}}">{{lp.what}}</span><span style="{{lp.subStyle}}">{{lp.sub}}</span></button>
+              </div>
+            </sc-for>
+            <sc-if value="{{lg.hasDone}}" hint-placeholder-val="{{ false }}"><button type="button" data-life-done="1" aria-expanded="{{lg.doneExpanded}}" onClick="{{lg.toggleDone}}" style="align-self: stretch; min-height: 44px; padding: 0; border: none; border-top: 1px solid var(--sep); background: transparent; color: var(--label2); font-size: var(--t-sub); text-align: left; cursor: pointer">{{lg.doneLabel}}</button></sc-if>
+            <button type="button" data-life-addprep="1" onClick="{{lg.addPrep}}" aria-label="{{lg.addLabel}}" style="align-self: stretch; min-height: 44px; padding: 0; border: none; border-top: 1px solid var(--sep); background: transparent; color: var(--label2); font-size: var(--t-sub); text-align: left; cursor: pointer">{{lg.addText}}</button>
+          </article>
         </sc-for>
-        <button type="button" data-life-addprep="1" onClick="{{lg.addPrep}}" aria-label="{{lg.addLabel}}" class="btn-link" style="align-self: flex-start; min-height: 44px; padding: 0; border: none; background: transparent; color: var(--accent); font-size: var(--t-sub); font-weight: 600; cursor: pointer">＋ 準備</button>
-      </article>
+      </div>
     </sc-for>
-    <sc-if value="{{life.empty}}" hint-placeholder-val="{{ false }}"><p style="margin: 4px 4px 0; font-size: var(--t-sub); color: var(--label2); line-height: 1.6">この1年のイベントはありません。七五三・入園・入学などを「＋ イベント」で足すと、月の順に並びます。</p></sc-if>
-    <sc-if value="{{life.more.show}}" hint-placeholder-val="{{ false }}">
-      <button type="button" data-life-more="1" aria-expanded="{{life.more.expanded}}" onClick="{{life.more.go}}" class="btn-link" style="align-self: flex-start; min-height: 44px; padding: 0 4px; border: none; background: transparent; color: var(--accent); font-size: var(--t-sub); font-weight: 600; cursor: pointer">{{life.more.label}}</button>
-    </sc-if>
+    <sc-if value="{{life.empty}}" hint-placeholder-val="{{ false }}"><p style="margin: 4px 4px 0; font-size: var(--t-sub); color: var(--label2); line-height: 1.6">まだ行事がありません。七五三・入園・入学などを「＋ 行事」で足すと、年ごとに並びます。</p></sc-if>
   </section>
   </div></sc-if>
 
@@ -1992,7 +2014,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=124"></script>
-<script src="app.js?v=124"></script>
+<script src="config.js?v=125"></script>
+<script src="app.js?v=125"></script>
 </body>
 </html>
