@@ -16,12 +16,14 @@ async def main():
         await page.goto(URL)
         await page.wait_for_timeout(1500)
 
-        # 下のタブ：今日／ふたりで／ごはん／予定／ニュース（見本は とと でログイン）
+        # 下のタブ：ホーム／相談・連絡／ごはん／予定／これから（ニュースは上のバー）（見本は とと でログイン）
         nav = page.locator('nav[aria-label=画面の切り替え] button')
         labels = [ (await nav.nth(i).inner_text()).strip() for i in range(await nav.count()) ]
         print('nav tabs:', labels)
-        async def go(name):
-            await page.locator('nav[aria-label=画面の切り替え] button', has_text=name).click(); await page.wait_for_timeout(500)
+        async def go(name):   # v124：ニュース・じぶんは上のバーのアイコン
+            if name in ('ニュース', 'じぶん'): await page.locator('.topbtn[data-topbtn="%s"]' % name).click()
+            else: await page.locator('nav[aria-label=画面の切り替え] button', has_text=name).click()
+            await page.wait_for_timeout(500)
         print('home shows hero and shop:', await page.locator('[data-sec=hero]').is_visible() and await page.locator('[data-sec=shop]').is_visible())
         await page.screenshot(path='/tmp/s_nav_today.png')
         await go('相談・連絡')

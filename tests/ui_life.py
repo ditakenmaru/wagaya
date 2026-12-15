@@ -1,4 +1,4 @@
-"""これから（ライフイベント。v122。見本モード＝架空の中身）。2人とも見えて足せる。予定のタブだけ（ホームには出さない）。python3 -m http.server 8765 を立ててから実行"""
+"""これから（ライフイベント。v122。見本モード＝架空の中身）。2人とも見えて足せる。v124から専用のタブ「これから」（ホームには出さない）。python3 -m http.server 8765 を立ててから実行"""
 import os
 from playwright.sync_api import sync_playwright
 PORT = os.environ.get('WAGAYA_PORT', '8765')
@@ -13,9 +13,9 @@ with sync_playwright() as p:
         pg = b.new_page(viewport={'width': 390, 'height': 844}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.goto('http://localhost:%s/index.html?demo=1%s' % (PORT, q)); pg.wait_for_timeout(1800)
         ok(not pg.locator('#sec-life').is_visible(), who + ': ホームには出さない')
-        pg.locator('button[aria-label^="予定"]').first.click(); pg.wait_for_timeout(900)
+        pg.locator('nav.tabbar button[aria-label^="これから"]').first.click(); pg.wait_for_timeout(900)
         sec = pg.locator('[data-sec="life"]')
-        ok(pg.locator('#sec-life').is_visible(), who + ': 予定のタブに「これから」が出る')
+        ok(pg.locator('#sec-life').is_visible(), who + ': タブ「これから」に出る')
         ok(sec.locator('[data-life-event]').count() == 2, who + ': 12か月以内のイベントが2件（%d）' % sec.locator('[data-life-event]').count())
         ok(sec.locator('[data-life-prep]').count() == 2 and '準備 0/2' in sec.inner_text(), who + ': 準備が2件と数')
         if who == '人1':
