@@ -2768,8 +2768,8 @@
         var ring = function (pct, size, inner) { var deg = Math.round(Math.min(100, pct) * 3.6); return { ring: 'width: ' + size + 'px; height: ' + size + 'px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: conic-gradient(var(--accent) ' + deg + 'deg, var(--fill) 0)', hole: 'width: ' + (size - 20) + 'px; height: ' + (size - 20) + 'px; border-radius: 50%; background: var(--card); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center' }; };
         /* 一番目立たせるのは「今日の歩数」の大きな輪だけ。週の目標は小さな輪 */
         var td = HD.days[HD.days.length - 1], tS = td.steps, tPct = tS == null ? 0 : Math.round(tS / G * 100), tr = ring(tPct, 120);
-        hl.hero = { ring: tr.ring, hole: tr.hole, pct: tS == null ? '—' : tPct + '%', big: tS == null ? '夜に入ります' : tS.toLocaleString('ja-JP') + '歩',
-          sub: tS == null ? '歩数は寝る前に送ります' : tS >= G ? '8,000歩に届きました' : 'あと ' + (G - tS).toLocaleString('ja-JP') + '歩で8,000歩', reached: tS != null && tS >= G };
+        hl.hero = { ring: tr.ring, hole: tr.hole, pct: tS == null ? '—' : tPct + '%', big: tS == null ? 'まだありません' : tS.toLocaleString('ja-JP') + '歩',
+          sub: tS == null ? 'iPhoneでアプリを開くと送られます' : tS >= G ? '8,000歩に届きました' : 'あと ' + (G - tS).toLocaleString('ja-JP') + '歩で8,000歩', reached: tS != null && tS >= G };
         var mini = function (label, n, goal, unit, hit) { var r = ring(n / goal * 100, 72); return { label: label, ring: r.ring, hole: r.hole, center: n + '/' + goal, unit: unit, hit: hit, state: hit ? '達成' : 'あと' + (goal - n) + unit, stateStyle: 'font-size: var(--t-cap); font-weight: 700; color: ' + (hit ? 'var(--accent)' : 'var(--label2)') }; };
         hl.cards = [mini('8,000歩の日', HD.stepDays, 7, '日', HD.stepDays >= 7), mini('犬の散歩', HD.walks, HD.walkGoal, '回', okW)];
         /* 7日の棒グラフ：点線が8,000歩。棒の上に歩数、下に曜日と散歩の点 */
@@ -2792,7 +2792,7 @@
         var past = HD.days.slice(0, -1).filter(function (x) { return x.steps != null; }), nf = function (n) { return Math.round(n).toLocaleString('ja-JP'); };
         var avgOf = function (a) { return a.length ? a.reduce(function (t, x) { return t + x.steps; }, 0) / a.length : 0; };
         var items = [], hh = new Date().getHours(), tWalk = td.walk;
-        if (!past.length) items.push({ label: '分析', text: 'まだ昨日までの歩数がたまっていません。寝る前に送ると、平均や散歩との関係がここに出ます。' });
+        if (!past.length) items.push({ label: '分析', text: 'まだ昨日までの歩数がたまっていません。歩数がたまると、平均や散歩との関係がここに出ます。' });
         else {
           var best = past.reduce(function (m, x) { return x.steps > m.steps ? x : m; }, past[0]), hitN = past.filter(function (x) { return x.steps >= G; }).length, streak = 0;
           for (var k = HD.days.length - 2; k >= 0 && HD.days[k].steps != null && HD.days[k].steps >= G; k--) streak++;
@@ -2801,17 +2801,17 @@
           if (wk.length >= 2 && nw.length >= 2) t1 += ' 散歩した日の平均は ' + nf(avgOf(wk)) + '歩、しなかった日は ' + nf(avgOf(nw)) + '歩。';
           items.push({ label: '分析', text: t1 });
         }
-        if (tS == null) items.push({ label: '今日', text: '今日の歩数は、送ると出ます。' });
+        if (tS == null) items.push({ label: '今日', text: '今日の歩数は、iPhoneでアプリを開くと送られて、ここに出ます。' });
         else if (tS >= G) items.push({ label: '今日', text: '今日は8,000歩に届きました。明日も同じ時刻に歩き出せると、続きます。' });
         else if (hh >= 21) items.push({ label: '今日', text: '今日はここまで。夜遅い運動は翌日に響くので、明日の朝の散歩で取り戻しましょう。' });
         else items.push({ label: '今日', text: '8,000歩まであと ' + nf(G - tS) + '歩。ふつうより少し速い歩き（約100歩/分）なら約' + Math.ceil((G - tS) / 100) + '分で届きます。' + (hh < 17 ? '17〜18時の空き時間に歩くのがおすすめです。' : '') });
-        if (HD.walks < HD.walkGoal) items.push({ label: '次', text: '散歩は直近7日で ' + HD.walks + '回。あと ' + (HD.walkGoal - HD.walks) + '回で週' + HD.walkGoal + '回です。時刻を決めて出ると続きやすくなります。' });
+        if (HD.walks < HD.walkGoal) items.push({ label: '次', text: '散歩は直近7日で ' + HD.walks + '回' + (HD.walkAuto ? '（うち ' + HD.walkAuto + '回は、10時までに' + nf(HD.walkTh) + '歩以上で自動判定）' : '') + '。あと ' + (HD.walkGoal - HD.walks) + '回で週' + HD.walkGoal + '回です。時刻を決めて出ると続きやすくなります。' });
         else if (HD.stepDays >= 5) items.push({ label: '次', text: '歩数も散歩も目標に届いています。次の段階は、ガイドにある筋トレ週2〜3日です（始めたら、来店の記録をここに足せます）。' });
         else items.push({ label: '次', text: '散歩は週' + HD.walkGoal + '回に届いています。次は、早歩きの時間を少し延ばして、8,000歩の日を増やしましょう。' });
         hl.insight = items;
         hl.insightSrc = '目安は厚労省「健康づくりのための身体活動・運動ガイド2023」。数字から決まる機械的なひとことで、医療のアドバイスではありません。運動は主治医の方針に沿って。';
         var um = String(HD.updated || '').match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})/);
-        hl.note = '歩数は寝る前に送った値です。' + (um ? '最後の更新：' + Number(um[2]) + '/' + Number(um[3]) + ' ' + um[4] + ':' + um[5] : '');
+        hl.note = '歩数はiPhoneでアプリを開いた時に送られ、同じ日は最新の値になります。' + (um ? '最後の更新：' + Number(um[2]) + '/' + Number(um[3]) + ' ' + um[4] + ':' + um[5] : '');
       }
     }
 
