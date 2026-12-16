@@ -21,7 +21,7 @@ async def main():
         labels = [ (await nav.nth(i).inner_text()).strip() for i in range(await nav.count()) ]
         print('nav tabs:', labels)
         async def go(name):   # v124：ニュース・じぶんは上のバーのアイコン
-            if name in ('ニュース', 'じぶん'): await page.locator('.topbtn[data-topbtn="%s"]' % name).click()
+            if name in ('ニュース', 'じぶん', '健康'): await page.locator('.topbtn[data-topbtn="%s"]' % name).click()
             else: await page.locator('nav[aria-label=画面の切り替え] button', has_text=name).click()
             await page.wait_for_timeout(500)
         print('home shows hero and shop:', await page.locator('[data-sec=hero]').is_visible() and await page.locator('[data-sec=shop]').is_visible())

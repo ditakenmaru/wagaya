@@ -12,8 +12,8 @@ with sync_playwright() as p:
     # 人1
     pg = b.new_page(viewport={'width': 390, 'height': 844}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto('http://localhost:%s/index.html?demo=1' % PORT); pg.wait_for_timeout(1500)
-    tab = pg.locator('button[aria-label^="じぶん"]')
-    ok(tab.count() == 1, '人1: 下のタブに「じぶん」が出る')
+    tab = pg.locator(".topbtn[data-topbtn=\"健康\"]")
+    ok(tab.count() == 1, '人1: 上のバーに「健康」が出る')
     ok(pg.locator('#sec-health').count() == 1 and not pg.locator('#sec-health').is_visible(), '人1: ホームには健康の中身を出さない')
     tab.first.click(); pg.wait_for_timeout(1200)
     ok(pg.locator('#sec-health').is_visible(), '人1: タブを開くと健康が出る')
@@ -40,7 +40,7 @@ with sync_playwright() as p:
     # 人2（見本の妻の表示）
     pg2 = b.new_page(viewport={'width': 390, 'height': 844}); errs2 = []; pg2.on('pageerror', lambda e: errs2.append(str(e)))
     pg2.goto('http://localhost:%s/index.html?demo=1&wife=1' % PORT); pg2.wait_for_timeout(1500)
-    ok(pg2.locator('button[aria-label^="じぶん"]').count() == 0, '人2: 下のタブに健康が出ない')
+    ok(pg2.locator(".topbtn[data-topbtn=\"健康\"]").count() == 0, '人2: 下のタブに健康が出ない')
     ok(pg2.locator('#sec-health').count() == 0, '人2: 健康の見出しも無い')
     ok(not errs2, '人2: JSエラーなし ' + str(errs2))
     b.close()
