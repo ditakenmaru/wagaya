@@ -1367,6 +1367,21 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
                 <span style="display: flex; flex-direction: column; gap: 8px; padding-top: 4px; border-top: 1px solid var(--sep); animation: rise .3s cubic-bezier(.2,.8,.2,1) both">
                   <sc-if value="{{ra.hasBody}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-sub); line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; padding-top: 8px">{{ra.body}}</span></sc-if>
                   <sc-if value="{{ra.hasUrl}}" hint-placeholder-val="{{ false }}"><a href="{{ra.url}}" target="_blank" rel="noopener noreferrer" style="align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; font-size: var(--t-sub); font-weight: 700">くわしく読む</a></sc-if>
+                  <sc-if value="{{ra.canTake}}" hint-placeholder-val="{{ false }}">
+                  <div data-rs-take="1" style="display: flex; flex-direction: column; gap: 8px; padding-top: 4px">
+                    <sc-if value="{{ra.notTaken}}" hint-placeholder-val="{{ true }}">
+                      <input type="text" data-rs-takenote="1" aria-label="{{ra.noteAria}}" value="{{ra.note}}" onInput="{{ra.setNote}}" maxlength="200" placeholder="どう使いたいか（ひとこと・なくてもよい）" class="field" style="box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 12px">
+                      <button type="button" data-rs-takebtn="1" onClick="{{ra.take}}" style="align-self: flex-start; min-height: 44px; padding: 0 20px; border-radius: var(--r-btn); border: none; background: var(--accent-bg); color: #FFFFFF; font-size: var(--t-sub); font-weight: 700; cursor: pointer">取り込む</button>
+                    </sc-if>
+                    <sc-if value="{{ra.took}}" hint-placeholder-val="{{ false }}">
+                      <span data-rs-took="1" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 44px">
+                        <span style="font-size: var(--t-sub); font-weight: 700; color: var(--accent)">✓ {{ra.tookLabel}}</span>
+                        <button type="button" data-rs-untake="1" onClick="{{ra.untake}}" class="btn-link" style="margin-left: auto; min-height: 44px; padding: 0 4px; font-size: var(--t-sub)">取り消す</button>
+                      </span>
+                      <sc-if value="{{ra.hasTookNote}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-foot); color: var(--label2); line-height: 1.5; overflow-wrap: anywhere">ひとこと：{{ra.tookNote}}</span></sc-if>
+                    </sc-if>
+                  </div>
+                  </sc-if>
                 </span>
               </sc-if>
               <span style="display: flex; align-items: center; min-height: 44px">
@@ -1402,6 +1417,21 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
                   <sc-if value="{{ri.hasAct}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-sub); font-weight: 600; line-height: 1.6; overflow-wrap: anywhere">次の一手：{{ri.act}}</span></sc-if>
                   <sc-if value="{{ri.hasBody}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-sub); line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere">{{ri.body}}</span></sc-if>
                   <sc-if value="{{ri.hasUrl}}" hint-placeholder-val="{{ false }}"><a href="{{ri.url}}" target="_blank" rel="noopener noreferrer" style="align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; font-size: var(--t-sub); font-weight: 700">くわしく読む</a></sc-if>
+                  <sc-if value="{{ri.canTake}}" hint-placeholder-val="{{ false }}">
+                  <div data-rs-take="1" style="display: flex; flex-direction: column; gap: 8px; padding-top: 4px">
+                    <sc-if value="{{ri.notTaken}}" hint-placeholder-val="{{ true }}">
+                      <input type="text" data-rs-takenote="1" aria-label="{{ri.noteAria}}" value="{{ri.note}}" onInput="{{ri.setNote}}" maxlength="200" placeholder="どう使いたいか（ひとこと・なくてもよい）" class="field" style="box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 12px">
+                      <button type="button" data-rs-takebtn="1" onClick="{{ri.take}}" style="align-self: flex-start; min-height: 44px; padding: 0 20px; border-radius: var(--r-btn); border: none; background: var(--accent-bg); color: #FFFFFF; font-size: var(--t-sub); font-weight: 700; cursor: pointer">取り込む</button>
+                    </sc-if>
+                    <sc-if value="{{ri.took}}" hint-placeholder-val="{{ false }}">
+                      <span data-rs-took="1" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 44px">
+                        <span style="font-size: var(--t-sub); font-weight: 700; color: var(--accent)">✓ {{ri.tookLabel}}</span>
+                        <button type="button" data-rs-untake="1" onClick="{{ri.untake}}" class="btn-link" style="margin-left: auto; min-height: 44px; padding: 0 4px; font-size: var(--t-sub)">取り消す</button>
+                      </span>
+                      <sc-if value="{{ri.hasTookNote}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-foot); color: var(--label2); line-height: 1.5; overflow-wrap: anywhere">ひとこと：{{ri.tookNote}}</span></sc-if>
+                    </sc-if>
+                  </div>
+                  </sc-if>
                 </div>
               </sc-if>
             </article>
@@ -1436,6 +1466,21 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
                   <sc-if value="{{rp.hasAct}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-sub); font-weight: 600; line-height: 1.6; overflow-wrap: anywhere">次の一手：{{rp.act}}</span></sc-if>
                   <sc-if value="{{rp.hasBody}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-sub); line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere">{{rp.body}}</span></sc-if>
                   <sc-if value="{{rp.hasUrl}}" hint-placeholder-val="{{ false }}"><a href="{{rp.url}}" target="_blank" rel="noopener noreferrer" style="align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; font-size: var(--t-sub); font-weight: 700">くわしく読む</a></sc-if>
+                  <sc-if value="{{rp.canTake}}" hint-placeholder-val="{{ false }}">
+                  <div data-rs-take="1" style="display: flex; flex-direction: column; gap: 8px; padding-top: 4px">
+                    <sc-if value="{{rp.notTaken}}" hint-placeholder-val="{{ true }}">
+                      <input type="text" data-rs-takenote="1" aria-label="{{rp.noteAria}}" value="{{rp.note}}" onInput="{{rp.setNote}}" maxlength="200" placeholder="どう使いたいか（ひとこと・なくてもよい）" class="field" style="box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 12px">
+                      <button type="button" data-rs-takebtn="1" onClick="{{rp.take}}" style="align-self: flex-start; min-height: 44px; padding: 0 20px; border-radius: var(--r-btn); border: none; background: var(--accent-bg); color: #FFFFFF; font-size: var(--t-sub); font-weight: 700; cursor: pointer">取り込む</button>
+                    </sc-if>
+                    <sc-if value="{{rp.took}}" hint-placeholder-val="{{ false }}">
+                      <span data-rs-took="1" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 44px">
+                        <span style="font-size: var(--t-sub); font-weight: 700; color: var(--accent)">✓ {{rp.tookLabel}}</span>
+                        <button type="button" data-rs-untake="1" onClick="{{rp.untake}}" class="btn-link" style="margin-left: auto; min-height: 44px; padding: 0 4px; font-size: var(--t-sub)">取り消す</button>
+                      </span>
+                      <sc-if value="{{rp.hasTookNote}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-foot); color: var(--label2); line-height: 1.5; overflow-wrap: anywhere">ひとこと：{{rp.tookNote}}</span></sc-if>
+                    </sc-if>
+                  </div>
+                  </sc-if>
                 </div>
               </sc-if>
             </article>
@@ -2028,7 +2073,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=127"></script>
-<script src="app.js?v=127"></script>
+<script src="config.js?v=128"></script>
+<script src="app.js?v=128"></script>
 </body>
 </html>

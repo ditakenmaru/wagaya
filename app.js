@@ -2916,14 +2916,38 @@
          行（テーマの情報・過去の分）：1枚の中に線で区切って並べ、行を押すと開く */
       var rVM = function (x, i) {
         var url = /^https:\/\//.test(x.url || '') ? x.url : '';   /* GAS も https だけ返すが、画面でも確かめる */
-        var more = !!(x.body || url), open = more && !!rOpen[x.id], un = rUnread(x);
-        var rowMore = more || !!x.act, rowOpen = rowMore && !!rOpen[x.id];
+        var more = !!(x.body || url) || rCanAns, open = more && !!rOpen[x.id], un = rUnread(x);
+        var rowMore = more || !!x.act || rCanAns, rowOpen = rowMore && !!rOpen[x.id];   /* 取り込むボタンは開いた中にあるので、中身が無い行も開ける */
         var md = x.date ? Number(x.date.slice(5, 7)) + '/' + Number(x.date.slice(8, 10)) : '';
         var ai = /（AI案[^）]*）\s*$/.test(x.act || ''), act = String(x.act || '').replace(/（AI案[^）]*）\s*$/, '');
         var kind = x.kind && x.kind !== '調べもの' ? x.kind : '', meta = [rThemeLabel(x.theme), md].filter(String).join('・');
         var mark = function () { if (x.act) self.markResearch([x.id]); };   /* 既読は端末に id だけ覚える */
         var flip = function () { var o = Object.assign({}, self.state.rsOpen || {}); if (o[x.id]) delete o[x.id]; else { o[x.id] = 1; mark(); } self.setState({ rsOpen: o, rsTick: (self.state.rsTick || 0) + 1 }); USAGE.add('act:research_open'); };
-        return { title: x.title, act: act, hasAct: !!x.act, ai: ai, tag: kind, hasTag: !!kind, body: x.body, hasBody: !!x.body, url: url, hasUrl: !!url,
+        /* 取り込む（v128。2026-12-17 持ち主の決定）：いいと思った案を、返事「やる」＋ひとことで判断の返事に入れる（GAS は変えない）。
+           毎晩2:31の取り込みが、種類が「判断」でない「やる」を、そのテーマの受け取り箱へ届ける。取り消しは返事を空にする */
+        var tan = rAns[x.id] || {}, took = tan.a === 'やる';
+        var tSend = function (a2) {
+          if (self.stale()) return;
+          var note = a2 ? String((self.state.rsAskNote || {})[x.id] != null ? self.state.rsAskNote[x.id] : (tan.note || '')).trim().slice(0, 200) : '';
+          var m = Object.assign({}, self.state.rsAns || {}); m[x.id] = { a: a2, note: note, at: ymd(new Date()) };
+          self.setState({ rsAns: m });
+          if (a2) mark();
+          self.send('answerResearch', { id: x.id, date: x.date, kind: x.kind || '調べもの', theme: x.theme, title: x.title, from: x.from, answer: a2, note: note }, function () {
+            var b = Object.assign({}, self.state.rsAns || {}); delete b[x.id]; self.setState({ rsAns: b }); if (!self._rsRun) self.loadResearch(true);
+          }).then(function (r) {
+            if (!r || !r.ok) return;
+            if (r.answer) { var b = Object.assign({}, self.state.rsAns || {}); b[x.id] = r.answer; self.setState({ rsAns: b }); }
+            if (r.exported === false && !self._rsExpWarned) { self._rsExpWarned = true; self.showToast('保存しました。夜の見直しへの受け渡しに写せませんでした（次の時にもう一度写します）', null); }
+            else if (a2) self.showToast('取り込みました。今夜、テーマの受け取り箱に入ります', null);
+          });
+          USAGE.add(a2 ? 'act:research_take' : 'act:research_untake');
+        };
+        var tAt = took && tan.at ? Number(String(tan.at).slice(5, 7)) + '/' + Number(String(tan.at).slice(8, 10)) : '';
+        var takeVM = { canTake: rCanAns, notTaken: rCanAns && !took, took: rCanAns && took, tookLabel: '取り込み済み' + (tAt ? '・' + tAt : ''), tookNote: took ? (tan.note || '') : '', hasTookNote: took && !!tan.note,
+          note: rNotes[x.id] != null ? rNotes[x.id] : '', noteAria: x.title + '：どう使いたいか（任意）',
+          setNote: function (ev) { var n = Object.assign({}, self.state.rsAskNote || {}); n[x.id] = ev.target.value; self.setState({ rsAskNote: n }); },
+          take: function () { tSend('やる'); }, untake: function () { tSend(''); } };
+        return Object.assign(takeVM, { title: x.title, act: act, hasAct: !!x.act, ai: ai, tag: kind, hasTag: !!kind, body: x.body, hasBody: !!x.body, url: url, hasUrl: !!url,
           meta: meta, metaLine: [meta, kind].filter(String).join('・'), unread: un,
           hasMore: more, open: open, expanded: open ? 'true' : 'false', btn: open ? '閉じる' : '詳細を見る',
           rowMore: rowMore, rowPlain: !rowMore, rowOpen: rowOpen, rowExpanded: rowOpen ? 'true' : 'false',
@@ -2931,7 +2955,7 @@
           rowStyle: 'display: flex; flex-direction: column' + (i > 0 ? '; border-top: 1px solid var(--sep)' : ''),
           chevStyle: 'flex-shrink: 0; color: var(--label3); transition: transform .2s; transform: rotate(' + (rowOpen ? '180deg' : '0deg') + ')',
           tap: flip,
-          read: function () { mark(); self.setState({ rsTick: (self.state.rsTick || 0) + 1 }); USAGE.add('act:research_read'); } };
+          read: function () { mark(); self.setState({ rsTick: (self.state.rsTick || 0) + 1 }); USAGE.add('act:research_read'); } });
       };
       var rActs = rFl.filter(function (x) { return x.act && rLive(x); });
       /* 未読を先に（それぞれ新しい順）。並びは読み込んだ時の既読で決める（開いた・「読んだ」を押したカードが、その場で下へ動かないように） */
