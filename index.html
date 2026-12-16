@@ -251,10 +251,11 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
       <span class="brandtext"><span class="wordmark">FUTABLE</span><span class="bartitle" aria-hidden="true">{{hdr.barTitle}}</span></span>
     </button>
     <div class="barbtns">
-    <sc-for list="{{topBtns}}" as="b" hint-placeholder-count="2">
+    <sc-for list="{{topBtns}}" as="b" hint-placeholder-count="3">
       <button type="button" class="topbtn" data-topbtn="{{b.label}}" aria-label="{{b.aria}}" aria-current="{{b.current}}" onClick="{{b.go}}" style="{{b.style}}">
         <sc-if value="{{b.ic_news}}" hint-placeholder-val="{{ true }}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="13" height="14" rx="2"></rect><path d="M16.5 9H20v8a2 2 0 0 1-2 2h-1.5M7 9h6M7 12.5h6M7 16h4"></path></svg></sc-if>
-        <sc-if value="{{b.ic_health}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"></circle><circle cx="12" cy="10" r="3"></circle><path d="M6.8 18.2c1.2-2 3-3 5.2-3s4 1 5.2 3"></path></svg></sc-if>
+        <sc-if value="{{b.ic_me}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"></circle><circle cx="12" cy="10" r="3"></circle><path d="M6.8 18.2c1.2-2 3-3 5.2-3s4 1 5.2 3"></path></svg></sc-if>
+        <sc-if value="{{b.ic_health}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-5 4 10 2-5h6"></path></svg></sc-if>
         <sc-if value="{{b.dot}}" hint-placeholder-val="{{ false }}"><span class="topdot" aria-hidden="true"></span></sc-if>
       </button>
     </sc-for>
@@ -2027,7 +2028,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=126"></script>
-<script src="app.js?v=126"></script>
+<script src="config.js?v=127"></script>
+<script src="app.js?v=127"></script>
 </body>
 </html>

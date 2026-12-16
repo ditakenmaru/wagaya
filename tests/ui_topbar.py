@@ -16,7 +16,7 @@ with sync_playwright() as p:
         labs = [a.split('（')[0] for a in pg.locator('nav.tabbar button').evaluate_all('e=>e.map(x=>x.getAttribute("aria-label"))')]
         ok(labs == TABS, who + ': 下のタブは5つ %s' % labs)
         top = [a.split('（')[0] for a in pg.locator('.topbtn').evaluate_all('e=>e.map(x=>x.getAttribute("aria-label"))')]
-        ok(top == (['ニュース', 'じぶん'] if who == '人1' else ['ニュース']), who + ': 上のバーの右 %s' % top)
+        ok(top == (['ニュース', 'じぶん', '健康'] if who == '人1' else ['ニュース']), who + ': 上のバーの右 %s' % top)
         pg.locator('.topbtn[data-topbtn="ニュース"]').click(); pg.wait_for_timeout(800)
         ok(pg.locator('.topbtn[data-topbtn="ニュース"]').get_attribute('aria-current') == 'page' and pg.locator('nav.tabbar button[aria-current="page"]').count() == 0, who + ': ニュースを開くと上のアイコンが選ばれた状態')
         pg.locator('.brand').click(); pg.wait_for_timeout(800)
