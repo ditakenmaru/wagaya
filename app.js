@@ -4050,7 +4050,7 @@
     R.planNav.show = R.planNav.can;
     /* 並びの帯：写真が見出しの時は写真の下に、それ以外は上に */
     R.orderBanner = Object.assign({}, R.orderBanner, { top: !!R.orderBanner.show && !R.hdr.inPhoto, inHero: !!R.orderBanner.show && !!R.hdr.inPhoto });
-    R.homeLinks = isHome ? (R.homeLinksAll || []) : []; R.hasHomeLinks = R.homeLinks.length > 0 && !R.hdr.inPhoto;   /* ホームの入口（じぶん・これから）はホームだけ。写真がある時は、写真の下の「今日のまとめ」の1枚に入れる（v126） */
+    R.homeLinks = [];   /* v130：じぶん・これからは上のバーとタブから見られるので、ホームには出さない（持ち主の判断）。 */ R.hasHomeLinks = R.homeLinks.length > 0 && !R.hdr.inPhoto;   /* ホームの入口（じぶん・これから）はホームだけ。写真がある時は、写真の下の「今日のまとめ」の1枚に入れる（v126） */
     R.sumInHero = !!R.hdr.inPhoto && (R.notesHere || R.homeLinks.length > 0); R.sumNotes = !!R.notesHere;
     R.notesTop = R.notesHere && !R.hdr.inPhoto; R.notesInHero = R.notesHere && !!R.hdr.inPhoto;   /* 申し送りの入口も写真の下へ */
     /* 見出しの「新着」は、いま画面に出ているものだけ数える（今日でない担当や、しぼって隠れた分は数えない） */
