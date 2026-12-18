@@ -939,6 +939,28 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
     <sc-if value="{{more.shop.show}}" hint-placeholder-val="{{ false }}">
       <button type="button" onClick="{{more.shop.go}}" style="{{more.shop.style}}">{{more.shop.label}}</button>
     </sc-if>
+    <sc-if value="{{stockOn}}" hint-placeholder-val="{{ false }}">
+      <div data-stock="1" style="display: flex; flex-direction: column; gap: 4px; margin-top: 16px; padding: 12px 16px; border-radius: 16px; background: var(--card)">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+          <span style="display: flex; flex-direction: column; gap: 2px"><h3 style="margin: 0; font-size: 17px; font-weight: 700">家にあるか</h3><sc-if value="{{stockCount}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: var(--label2)">{{stockCount}}</span></sc-if></span>
+          <button type="button" onClick="{{addStock}}" class="btn-link" style="min-height: 44px; padding: 0 4px; font-size: 15px">＋ 足す</button>
+        </div>
+        <sc-for list="{{stock}}" as="k" hint-placeholder-count="3">
+          <div style="display: flex; align-items: center; gap: 8px; min-height: 56px; border-top: 1px solid var(--sep)">
+            <button type="button" aria-label="{{k.editAria}}" onClick="{{k.edit}}" style="flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 4px; min-height: 56px; padding: 8px 0; border: none; background: transparent; text-align: left; cursor: pointer; color: inherit; font-family: inherit">
+              <span style="font-size: 17px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere">{{k.name}}</span>
+              <sc-if value="{{k.sub}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: var(--label2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{k.sub}}</span></sc-if>
+            </button>
+            <div role="group" aria-label="{{k.name}}" style="display: flex; flex-shrink: 0; gap: 2px; padding: 2px; border-radius: 9px; background: var(--fill)">
+              <sc-for list="{{k.seg}}" as="sg2" hint-placeholder-count="3"><button type="button" aria-pressed="{{sg2.pressed}}" aria-label="{{sg2.aria}}" onClick="{{sg2.pick}}" style="{{sg2.style}}">{{sg2.label}}</button></sc-for>
+            </div>
+          </div>
+        </sc-for>
+        <sc-if value="{{stockEmpty}}" hint-placeholder-val="{{ false }}">
+          <p style="margin: 4px 0; font-size: 14px; line-height: 1.6; color: var(--label2)">洗剤やトイレットペーパーなど、切らしたくない物を足すと、「ない」を押すだけで買い物リストに入ります。Museにも「洗剤ある？」と聞けます。</p>
+        </sc-if>
+      </div>
+    </sc-if>
   </section>
   </sc-if>
   </div>
@@ -1054,6 +1076,35 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
     </sc-if>
     <sc-if value="{{planNav.show}}" hint-placeholder-val="{{ false }}">
       <sc-if value="{{planNav.bottom}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{planNav.next}}" class="btn-link" style="align-self: flex-start; min-height: 44px; padding: 0 4px; font-size: var(--t-sub)">{{planNav.nextLabel}}</button></sc-if>
+    </sc-if>
+    <sc-if value="{{choresOn}}" hint-placeholder-val="{{ false }}">
+      <div data-chores="1" style="display: flex; flex-direction: column; gap: 4px; margin-top: 16px; padding: 12px 16px; border-radius: var(--r-card); background: var(--card)">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+          <h3 style="margin: 0; font-size: 17px; font-weight: 700">たまの家事</h3>
+          <button type="button" onClick="{{addChore}}" class="btn-link" style="min-height: 44px; padding: 0 4px; font-size: 15px">＋ 足す</button>
+        </div>
+        <sc-for list="{{choresHot}}" as="c" hint-placeholder-count="2">
+          <div style="display: flex; align-items: center; gap: 8px; min-height: 56px; border-top: 1px solid var(--sep)">
+            <button type="button" aria-label="{{c.editAria}}" onClick="{{c.edit}}" style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 6px 0; border: none; background: transparent; text-align: left; cursor: pointer; color: inherit; font-family: inherit">
+              <span style="font-size: 17px; line-height: 1.3">{{c.task}}</span>
+              <span style="display: flex; align-items: baseline"><span style="{{c.dueStyle}}">{{c.due}}</span><span style="font-size: 13px; color: var(--label2)">・{{c.meta}}</span></span>
+            </button>
+            <button type="button" aria-label="{{c.doneAria}}" onClick="{{c.done}}" class="btn btn-gray" style="flex-shrink: 0; min-height: 44px; padding: 0 16px; font-size: 15px">やった</button>
+          </div>
+        </sc-for>
+        <sc-if value="{{choresHotEmpty}}" hint-placeholder-val="{{ false }}"><p style="margin: 4px 0; font-size: 14px; color: var(--label2)">1週間のうちに目安が来る物はありません。</p></sc-if>
+        <sc-if value="{{choresEmpty}}" hint-placeholder-val="{{ false }}"><p style="margin: 4px 0; font-size: 14px; line-height: 1.6; color: var(--label2)">エアコンのフィルターや換気扇など、毎日ではない家事を足すと、目安が近い物から出ます。目安は期限ではありません。</p></sc-if>
+        <sc-for list="{{choresLater}}" as="c" hint-placeholder-count="0">
+          <div style="display: flex; align-items: center; gap: 8px; min-height: 56px; border-top: 1px solid var(--sep)">
+            <button type="button" aria-label="{{c.editAria}}" onClick="{{c.edit}}" style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 6px 0; border: none; background: transparent; text-align: left; cursor: pointer; color: inherit; font-family: inherit">
+              <span style="font-size: 17px; line-height: 1.3">{{c.task}}</span>
+              <span style="font-size: 13px; color: var(--label2)">{{c.meta}}</span>
+            </button>
+            <span style="flex-shrink: 0; font-size: 13px; color: var(--label2)">{{c.due}}</span>
+          </div>
+        </sc-for>
+        <sc-if value="{{hasChoresLater}}" hint-placeholder-val="{{ false }}"><button type="button" aria-expanded="{{choresLaterOpen}}" onClick="{{toggleChoresLater}}" style="display: flex; align-items: center; gap: 6px; align-self: flex-start; min-height: 44px; padding: 0; border: none; background: transparent; font-family: inherit; font-size: 15px; color: var(--label2); cursor: pointer">{{choresLaterLabel}}<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="{{choresChevron}}"><path d="M2.5 4.5L6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg></button></sc-if>
+      </div>
     </sc-if>
   </section>
   </sc-if>
@@ -1883,6 +1934,32 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
       <input id="ed-qty" type="text" value="{{ed.qty}}" onInput="{{ed.set.qty}}" style="box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 12px; border-radius: 14px; border: 1.5px solid #C9D0C6; background: #FAFBF9; font-family: inherit; font-size: 16px; color: #17201B">
       <span style="font-size: 13px; font-weight: 700; color: #55605A">どこで買うか</span>
       <div style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{ed.catChips}}" as="c" hint-placeholder-count="2"><button type="button" aria-pressed="{{c.pressed}}" onClick="{{c.pick}}" style="{{c.style}}">{{c.label}}</button></sc-for></div>
+      <button type="button" aria-pressed="{{ed.oncePressed}}" onClick="{{ed.toggleOnce}}" style="{{ed.onceStyle}}">一度だけ買う物（「買うかも」に出さない）</button>
+    </sc-if>
+    <sc-if value="{{ed.stock}}" hint-placeholder-val="{{ false }}">
+      <label for="ed-kname" class="lbl">品名</label>
+      <input id="ed-kname" type="text" maxlength="40" value="{{ed.name}}" onInput="{{ed.set.name}}" placeholder="例：洗濯洗剤" class="field" style="box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 12px">
+      <sc-if value="{{ed.stockNew}}" hint-placeholder-val="{{ false }}">
+        <span class="lbl">今は</span>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap"><sc-for list="{{ed.stateChips}}" as="c" hint-placeholder-count="3"><button type="button" aria-pressed="{{c.pressed}}" onClick="{{c.pick}}" style="{{c.style}}">{{c.label}}</button></sc-for></div>
+      </sc-if>
+      <span class="lbl">「ない」の時に入れる買い物リストの分類</span>
+      <div style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{ed.catChips}}" as="c" hint-placeholder-count="2"><button type="button" aria-pressed="{{c.pressed}}" onClick="{{c.pick}}" style="{{c.style}}">{{c.label}}</button></sc-for></div>
+      <label for="ed-knote" class="lbl">メモ</label>
+      <input id="ed-knote" type="text" maxlength="200" value="{{ed.note}}" onInput="{{ed.set.note}}" placeholder="例：詰め替え用" class="field" style="box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 12px">
+      <span style="font-size: var(--t-cap); color: var(--label2); line-height: 1.6">数は数えません。「ない」にすると買い物リストに入り、リストで買ったにすると「ある」に戻ります。</span>
+    </sc-if>
+    <sc-if value="{{ed.chore}}" hint-placeholder-val="{{ false }}">
+      <label for="ed-ctask" class="lbl">やること</label>
+      <input id="ed-ctask" type="text" maxlength="60" value="{{ed.task}}" onInput="{{ed.set.task}}" placeholder="例：エアコンのフィルター" class="field" style="box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 12px">
+      <span class="lbl">どれくらいごと（目安）</span>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap"><sc-for list="{{ed.everyChips}}" as="c" hint-placeholder-count="6"><button type="button" aria-pressed="{{c.pressed}}" onClick="{{c.pick}}" style="{{c.style}}">{{c.label}}</button></sc-for></div>
+      <label for="ed-clast" class="lbl">前にやった日（分からなければ空）</label>
+      <input id="ed-clast" type="date" value="{{ed.last}}" onInput="{{ed.set.last}}" onCommit="{{ed.set.last}}" class="field" style="box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 12px">
+      <span class="lbl">だれが</span>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap"><sc-for list="{{ed.whoChips}}" as="c" hint-placeholder-count="3"><button type="button" aria-pressed="{{c.pressed}}" onClick="{{c.pick}}" style="{{c.style}}">{{c.label}}</button></sc-for></div>
+      <label for="ed-cnote" class="lbl">メモ</label>
+      <input id="ed-cnote" type="text" maxlength="200" value="{{ed.note}}" onInput="{{ed.set.note}}" class="field" style="box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 12px">
     </sc-if>
     <sc-if value="{{ed.topic}}" hint-placeholder-val="{{ false }}">
       <label for="ed-ttl" class="lbl">見出し</label>
@@ -2073,7 +2150,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=128"></script>
-<script src="app.js?v=128"></script>
+<script src="config.js?v=129"></script>
+<script src="app.js?v=129"></script>
 </body>
 </html>

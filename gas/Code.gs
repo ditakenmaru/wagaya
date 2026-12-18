@@ -18,7 +18,7 @@ var TZ = 'Asia/Tokyo';
 var DOWS = ['日', '月', '火', '水', '木', '金', '土'];
 var SESSION_DAYS = 180;
 var SNAP_SECONDS = 600;   // まとめたデータを覚えておく時間（予定・写真の更新の目安）
-var API_VERSION = 41;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
+var API_VERSION = 42;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
 var BACKUP_KEEP = 8;      // バックアップを何週分残すか
 
 /* 各シートの見出し（setupで足りない列を足すのに使う。並べ替えは自由） */
@@ -30,7 +30,10 @@ var SHEETS = {
   '申し送り': ['id', '作成', 'from', 'to', 'taskId', 'task', 'text', '確認', '確認した人', '依頼', '依頼の日', '依頼の答え', 'アーカイブ'],
   '日記': ['id', '日付', '時刻', '誰', 'text', '対象'],
   '献立': ['日付', '料理', 'ホットクック', 'メモ', '材料', '作り方', '写真URL', '人数'],
-  '買い物': ['週', 'id', '分類', '品名', '量'],
+  '買い物': ['週', 'id', '分類', '品名', '量', '一度だけ'],
+  '在庫': ['id', '品名', '分類', '状態', '更新', '誰', 'メモ'],
+  'たまの家事': ['id', 'やること', '間隔', '最後', '最後の人', '担当', 'メモ'],
+  'Museへの指示': ['順', '種類', '本文'],
   '予定': ['日付', '時刻', '内容', '誰'],
   '中期': ['id', '名前', '次の一手', '期限'],
   'ニュース': ['id', '中期ID', '出どころ', '発信元', '日付', '見出し', 'なぜ今', '本文', 'URL', 'ピン'],
@@ -144,7 +147,13 @@ function doPost(e) {
       case 'logout': return out(logout(req.session));
       case 'setDone': return out(withLock(function () { return setCheck(req.date, '担当', req.taskId, !!req.done, me); }));
       case 'setDoneMany': return out(withLock(function () { return setDoneMany(req.date, req.ids, !!req.done, me); }));
-      case 'setShop': return out(withLock(function () { return setCheck(req.week, '買い物', req.itemId, !!req.checked, me); }));
+      case 'setShop': return out(withLock(function () { var rs = setCheck(req.week, '買い物', req.itemId, !!req.checked, me); if (rs.ok && req.checked) try { stockBought(req.itemId, me); } catch (e) { console.error(e); } return rs; }));   /* 買ったら同じ品名の在庫を「ある」に（API 42） */
+      case 'saveStock': return out(withLock(function () { return saveStock(req.item || {}, me); }));   /* 家にあるか（API 42） */
+      case 'setStock': return out(withLock(function () { return setStock(req.id, req.state, me); }));
+      case 'deleteStock': return out(withLock(function () { if (!sheet('在庫')) return { ok: false, code: 'not_found' }; return deleteById('在庫', req.id, ['品名']); }));
+      case 'saveChore': return out(withLock(function () { return saveChore(req.item || {}); }));   /* たまの家事（API 42） */
+      case 'doneChore': return out(withLock(function () { return doneChore(req.id, req.date, me); }));
+      case 'deleteChore': return out(withLock(function () { if (!sheet('たまの家事')) return { ok: false, code: 'not_found' }; return deleteById('たまの家事', req.id, ['やること']); }));
       case 'addNote': return out(withLock(function () { return addNote(req.note, me); }));
       case 'ackNote': return out(withLock(function () { return ackNote(req.id, !!req.read, me); }));
       case 'pinNews': return out(withLock(function () { return pinNews(req.id, req.pin, me); }));
@@ -361,7 +370,7 @@ function buildBoot(today) {
   var dutyRows = rowsOf('担当').filter(function (r) { return text(r['やること']); }).map(function (r) {
     var dt = dutyTime(r['時刻'], depart);
     return { id: idOf(r, DUTY_KEYS), t: dt.t, rel: dt.rel, task: text(r['やること']), who: whoOf(r['担当']), rule: text(r['曜日']) || '毎日', date: normDate(r['日付']), parent: text(r['親']), priv: privMark(r['Museに出さない']), privOwn: privMark(r['Museに出さない']),
-      _who0: !!text(r['担当']), _rule0: !!text(r['曜日']) };
+      _who0: !!text(r['担当']), _rule0: !!text(r['曜日']), rv: revOf(r) };
   });
   linkDutyParents(dutyRows);
   var skipped = {};
@@ -383,7 +392,7 @@ function buildBoot(today) {
       return o;
     });
   var dutiesAll = dutyRows.filter(function (d) { return !d.date || d.date >= today; }).map(function (d) {
-    var o = { id: d.id, t: d.t, rel: d.rel, task: d.task, who: d.who, rule: d.rule, date: d.date };
+    var o = { id: d.id, t: d.t, rel: d.rel, task: d.task, who: d.who, rule: d.rule, date: d.date, rv: d.rv };
     if (d.parent) o.parent = d.parent;
     if (d.privOwn) o.priv = true;          /* その行の印（編集シートが読む・書く） */
     if (d.priv) o.privAny = true;          /* 大項目から来た分も含めた「Museに出さない」 */
@@ -435,7 +444,7 @@ function buildBoot(today) {
   }).slice(0, 120);
 
   var menu = rowsOf('献立').filter(function (r) { var d = normDate(r['日付']); return d && d >= ymd(weekStart) && d <= ymd(menuEnd); }).map(function (r) {
-    return { date: normDate(r['日付']), dish: text(r['料理']), hotcook: truthy(r['ホットクック']), note: text(r['メモ']), ingredients: parseIngredients(r['材料']), how: text(r['作り方']), photo: safeUrl(r['写真URL']), servings: text(r['人数']) };
+    return { date: normDate(r['日付']), dish: text(r['料理']), hotcook: truthy(r['ホットクック']), note: text(r['メモ']), ingredients: parseIngredients(r['材料']), how: text(r['作り方']), photo: safeUrl(r['写真URL']), servings: text(r['人数']), rv: revOf(r) };
   }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });   /* 日付順（写真を探すのも今週の分から） */
   /* 写真URLが空の献立は、料理名に合うウィキペディアの写真を付ける（見つからなければ空のまま） */
   try {
@@ -469,7 +478,7 @@ function buildBoot(today) {
     var d = r['日付'];
     var pr = text(r['優先']);
     return { id: idOf(r, TOPIC_KEYS), title: text(r['見出し']), url: safeUrl(r['URL']), note: text(r['説明']), date: d instanceof Date ? (d.getMonth() + 1) + '/' + d.getDate() : text(d),
-      high: pr === '高' || truthy(r['優先']) };
+      high: pr === '高' || truthy(r['優先']), rv: revOf(r) };
   };
   var topicRows = rowsOf('話題').filter(function (r) { return text(r['見出し']); });
   var topics = topicRows.filter(shown).map(topicOf).reverse();
@@ -490,14 +499,14 @@ function buildBoot(today) {
 
   /* 期限があるもの：済んでいないものと、済んで3日以内のもの */
   var deadlines = rowsOf('期限').filter(function (r) { return text(r['内容']); }).map(function (r) {
-    return { id: idOf(r, ['内容', '期限']), what: text(r['内容']), due: normDate(r['期限']), who: whoOf(r['担当']), done: truthy(r['済']), url: safeUrl(r['URL']), note: text(r['メモ']) };
+    return { id: idOf(r, ['内容', '期限']), what: text(r['内容']), due: normDate(r['期限']), who: whoOf(r['担当']), done: truthy(r['済']), url: safeUrl(r['URL']), note: text(r['メモ']), rv: revOf(r) };
   }).filter(function (x) { return !x.done || (x.due && x.due >= ymd(new Date(t.getTime() - 3 * 864e5))); })
     .sort(function (a, b) { return (a.due || '9999') < (b.due || '9999') ? -1 : 1; });
 
   /* お出かけ：行った・やめた以外 */
   var outingAll = rowsOf('お出かけ').filter(function (r) { return text(r['名前']); }).map(function (r) {
     return { arch: truthy(r['アーカイブ']), id: idOf(r, ['名前']), name: text(r['名前']), kind: text(r['種類']), date: normDate(r['日付']), place: text(r['場所']), url: safeUrl(r['URL']), note: text(r['メモ']),
-      like1: truthy(r['人1']), like2: truthy(r['人2']), state: text(r['状態']) || '候補', go: normDate(r['行く日']) };
+      like1: truthy(r['人1']), like2: truthy(r['人2']), state: text(r['状態']) || '候補', go: normDate(r['行く日']), rv: revOf(r) };
   });
   var outingLive = function (x) { return !x.arch && x.state !== '行った' && x.state !== 'やめた' && (!x.date || x.date >= today) && !(x.go && x.go < today); };
   var outings = outingAll.filter(outingLive);
@@ -506,7 +515,7 @@ function buildBoot(today) {
   var trip = tripRange(s['旅行の期間'], today);
   var ps = people();
   return {
-    lifeEvents: lifeRows(),
+    lifeEvents: lifeRows(), stock: stockList(), chores: choresList(today),   /* API 42：家にあるか・たまの家事 */
     topics: topics, topicsArchived: topicsArchived, decisions: decisions, deadlines: deadlines, outings: outings, outingsPast: outingsPast, notesPast: notesPast, streak: streak,
     weather: weatherFor(trip[0] && trip[1] && today >= trip[0] && today <= trip[1] && s['旅行先の天気の場所'] ? s['旅行先の天気の場所'] : s['天気の場所'], today),
     today: today, duties: duties, dutiesAll: dutiesAll, swapsAhead: swapsAhead, skipped: skipped, shopSuggest: shopSuggest(shop), done: done, checked: checked, notes: notes, diary: diary, diaryPast: diaryPast,
@@ -618,7 +627,7 @@ function shopFor(weekStart) {
     if (normDate(r['週']) !== week) return;
     var label = text(r['分類']) || 'その他';
     if (!byLabel[label]) { byLabel[label] = { label: label, items: [] }; groups.push(byLabel[label]); }
-    byLabel[label].items.push([idOf(r, SHOP_KEYS), text(r['品名']), text(r['量'])]);
+    byLabel[label].items.push([idOf(r, SHOP_KEYS), text(r['品名']), text(r['量']), revOf(r), truthy(r['一度だけ']) ? 1 : 0]);   /* 4つ目は版（上書きの見張り）、5つ目は「一度だけ」 */
   });
   return { week: week, groups: groups };
 }
@@ -805,7 +814,7 @@ function shopSuggest(shop) {
   var byName = {};
   rowsOf('買い物').forEach(function (r) {
     var name = text(r['品名']), w = normDate(r['週']);
-    if (!name || !w || w > shop.week) return;
+    if (!name || !w || w > shop.week || truthy(r['一度だけ'])) return;   /* 一度だけ買う物は「買うかも」の周期に数えない（API 42） */
     var k = normName(name);
     var e = byName[k] || (byName[k] = { name: name, weeks: {}, qty: '', cat: '' });
     e.weeks[w] = 1; e.qty = text(r['量']) || e.qty; e.cat = text(r['分類']) || e.cat; e.name = name;
@@ -1196,10 +1205,13 @@ function saveMenu(m) {
     return n ? n + (q ? ':' + q : '') : '';
   }).filter(String);
   var obj = { '日付': date, '料理': dish, 'ホットクック': !!m.hotcook, 'メモ': String(m.note || '').slice(0, 300).trim(), '材料': ings.join(' / '), '作り方': String(m.how || '').slice(0, 3000).trim(), '人数': String(m.servings || '').replace(/[^0-9０-９]/g, '').slice(0, 2) };
-  var rows = rowsOf('献立');
-  for (var i = 0; i < rows.length; i++) if (normDate(rows[i]['日付']) === date) { setCells('献立', rows[i]._row, obj); return { ok: true }; }
+  var rows = rowsOf('献立'), mrv = function () { delete _tables['献立']; var x = rowsOf('献立').filter(function (r) { return normDate(r['日付']) === date; })[0]; return revOf(x); };
+  for (var i = 0; i < rows.length; i++) if (normDate(rows[i]['日付']) === date) {
+    if (staleOf(rows[i], m.rv)) return { ok: false, code: 'stale' };
+    setCells('献立', rows[i]._row, obj); return { ok: true, rv: mrv() };
+  }
   appendObj('献立', obj);
-  return { ok: true };
+  return { ok: true, rv: mrv() };
 }
 function deleteMenu(date) {
   var d = normDate(date), rows = rowsOf('献立'), n = 0;
@@ -1232,13 +1244,14 @@ function saveTopic(t) {
   if (t.high != null) obj['優先'] = t.high ? '高' : '';
   if (t.show != null) obj['表示'] = !!t.show;   /* false でリンク集（アーカイブ）へ */
   var r = findById('話題', t.id, TOPIC_KEYS);
+  if (staleOf(r, t.rv)) return { ok: false, code: 'stale' };
   if (r) setCells('話題', r._row, obj);
   else {
     obj['日付'] = ymd(new Date()); if (t.show == null) obj['表示'] = true; appendObj('話題', obj);
     var t2 = table('話題');
     if (t2.col['表示'] != null) t2.sh.getRange(t2.sh.getLastRow(), t2.col['表示'] + 1).insertCheckboxes().setValue(!!obj['表示']);
   }
-  return { ok: true };
+  return { ok: true, rv: revAfter('話題', t.id, TOPIC_KEYS) };
 }
 
 /* idで行を探す（idの列が空の行は、中身から決まるidで探す） */
@@ -1297,16 +1310,18 @@ function saveDuty(d) {
     var objC = { id: String(d.id), '時刻': '', 'やること': task, '担当': '', '曜日': '', '日付': '', '親': parent };
     if ('priv' in d) objC['Museに出さない'] = d.priv ? true : '';
     var rc = findById('担当', d.id, DUTY_KEYS);
+    if (staleOf(rc, d.rv)) return { ok: false, code: 'stale' };
     if (rc) setCells('担当', rc._row, objC); else appendObj('担当', objC);
-    return { ok: true };
+    return { ok: true, rv: revAfter('担当', d.id, DUTY_KEYS) };
   }
   var rel = d.rel == null || d.rel === '' ? null : Math.max(0, Math.min(600, Math.round(Number(d.rel) || 0)));
   var obj = { id: String(d.id), '時刻': rel != null ? '出発' + (rel ? '-' + rel : '') : (normTime(d.time) || ''), 'やること': task, '担当': whoOf(d.who), '曜日': d.date ? '' : (String(d.rule || '毎日').trim() || '毎日'), '日付': normDate(d.date) || '' };
   if ('parent' in d) obj['親'] = '';   /* 「親」は新しい画面が送った時だけ書き換える（古い画面で小項目を直しても、小項目のまま） */
   if ('priv' in d) obj['Museに出さない'] = d.priv ? true : '';
   var r = findById('担当', d.id, DUTY_KEYS);
+  if (staleOf(r, d.rv)) return { ok: false, code: 'stale' };
   if (r) setCells('担当', r._row, obj); else appendObj('担当', obj);
-  return { ok: true };
+  return { ok: true, rv: revAfter('担当', d.id, DUTY_KEYS) };
 }
 
 /* 買い物を足す・直す（週は、アプリに出ているリストの週） */
@@ -1314,10 +1329,12 @@ function saveShop(x) {
   var name = String(x.name || '').slice(0, 60).trim();
   if (!name || !x.id) return { ok: false, code: 'bad_request' };
   var r = findById('買い物', x.id, SHOP_KEYS);
+  if (staleOf(r, x.rv)) return { ok: false, code: 'stale' };
   var obj = { id: String(x.id), '品名': name, '量': String(x.qty || '').slice(0, 30).trim(), '分類': String(x.cat || '').slice(0, 30).trim() || 'その他' };
+  if ('once' in x) obj['一度だけ'] = x.once ? true : '';   /* 送った時だけ書く（古い画面で直しても印は消えない） */
   if (r) setCells('買い物', r._row, obj);
   else { obj['週'] = normDate(x.week) || ymd(new Date()); appendObj('買い物', obj); }
-  return { ok: true };
+  return { ok: true, rv: revAfter('買い物', x.id, SHOP_KEYS) };
 }
 
 /* ふたりで決めること */
@@ -1422,8 +1439,9 @@ function saveDeadline(x) {
   if (!what || !x.id) return { ok: false, code: 'bad_request' };
   var obj = { id: String(x.id), '内容': what, '期限': normDate(x.due), '担当': whoOf(x.who), 'URL': safeUrl(x.url), 'メモ': String(x.note || '').slice(0, 300) };
   var r = findById('期限', x.id, ['内容', '期限']);
+  if (staleOf(r, x.rv)) return { ok: false, code: 'stale' };
   if (r) setCells('期限', r._row, obj); else { obj['済'] = false; appendObj('期限', obj); }
-  return { ok: true };
+  return { ok: true, rv: revAfter('期限', x.id, ['内容', '期限']) };
 }
 
 function saveOuting(x) {
@@ -1431,8 +1449,9 @@ function saveOuting(x) {
   if (!name || !x.id) return { ok: false, code: 'bad_request' };
   var obj = { id: String(x.id), '名前': name, '種類': String(x.kind || '').slice(0, 20), '日付': normDate(x.date), '場所': String(x.place || '').slice(0, 80), 'URL': safeUrl(x.url), 'メモ': String(x.note || '').slice(0, 300) };
   var r = findById('お出かけ', x.id, ['名前']);
+  if (staleOf(r, x.rv)) return { ok: false, code: 'stale' };
   if (r) setCells('お出かけ', r._row, obj); else { obj['状態'] = '候補'; appendObj('お出かけ', obj); }
-  return { ok: true };
+  return { ok: true, rv: revAfter('お出かけ', x.id, ['名前']) };
 }
 function likeOuting(id, like, me) {
   var r = findById('お出かけ', id, ['名前']);
@@ -1615,6 +1634,8 @@ function museCall(req) {
   var op = String(req.op || '');
   if (op === 'help') return { ok: true, me: me.who, ops: MUSE_HELP };
   if (op === 'list') return museList(me);
+  if (op === 'guide') return museGuide();   /* API 42：Muse への指示（シートから） */
+  if (op === 'check') return museCheck(me);   /* API 42：定期確認（読むだけ） */
   if (op === 'history') return museHistory(req, me, owner);
   var fn = MUSE_OPS[op];
   if (!fn) return { ok: false, code: 'unknown_op', ops: Object.keys(MUSE_HELP) };
@@ -2086,6 +2107,8 @@ function museList(me) {
     outings: (D.outings || []).map(function (x) { return { name: x.name, date: x.date, place: x.place, state: x.state, go: x.go }; }),
     goals: newsOwner(me) ? (D.goals || []).map(function (g) { return { id: g.id, name: String(g.label).slice(0, 40), next: String(g.next).slice(0, 80) }; }) : [],   /* ニュースを足す時の「中期ID」。ニュースの画面は人1向けなので、人1の鍵だけ */
     news: newsOwner(me) ? rowsOf('ニュース').filter(function (r) { return text(r['見出し']); }).slice(-15).reverse().map(function (r) { var d = r['日付']; return { title: text(r['見出し']), date: d instanceof Date ? (d.getMonth() + 1) + '月' + d.getDate() + '日' : text(d), from: text(r['発信元']), goals: text(r['中期ID']).split(/[,、\s]+/).filter(String) }; }) : [],   /* 足す前に、同じ話がないか見る（7日より前の分も含めて、シートの新しい順） */   /* 足す前に、同じ話がないか見る */
+    stock: (D.stock || []).map(function (x) { return { name: x.name, state: x.state, at: x.at, cat: x.cat }; }),   /* 家にあるか（API 42） */
+    chores: (D.chores || []).map(function (x) { return { task: x.task, every: x.everyLabel, last: x.last, next: x.next, who: x.who }; }),
     notesForMe: (D.notes || []).filter(function (x) { return x.to === me.who && !x.read && !privIds[x.taskId]; }).map(function (x) { return { from: x.from, text: x.text }; })
   };
 }
@@ -2131,7 +2154,10 @@ function setSetting(key, val, note) {
 
 var MUSE_HELP = {
   'sync.report': 'source?(転記の元。例 TimeTree・20字まで), count?(今回足した・直した予定の数。0〜9999) 転記を終えるたびに1回。時刻は GAS が決める。アプリは12時間以上報告が無いと「転記が止まっているかも」と知らせる。失敗した時は報告しない（報告しないことで気づく）',
-  list: '今の一覧を見る（買い物・献立・担当・予定・期限・相談・お出かけ・自分宛ての申し送り）',
+  guide: '最初に読む。Muse が守る決まり（always）と定期確認の手順（check）。持ち主がシートで直すので、毎回読み直す',
+  check: '定期確認（読むだけ）：家にあるかの「ない」「そろそろ」・目安が7日以内のたまの家事・7日以内の期限。failed に入った種類は読めなかった物（0件ではない）',
+  list: '今の一覧を見る（買い物・献立・担当・予定・期限・相談・お出かけ・家にあるか・たまの家事・自分宛ての申し送り）',
+  'stock.set': 'name, state(ない・そろそろ・ある), cat? 家にあるかを記録する（無い品名は新しく作る）。「ない」にすると、まだ買っていない同じ品名が無ければ買い物リストに足す。数は数えない',
   history: 'kind（menu＝過去の献立 / shopTrend＝品ごとの買い方 / dutyBalance＝担当ごと・人ごとの済の回数）, weeks?(1〜8。既定 menu・shopTrend 8、dutyBalance 4) 読むだけ。鍵ごとに読める種類が決まっている',
   'shop.add': 'items:[{name, qty?, cat?}] 買い物リストに足す（まだ買っていない同じ品名は足さない）',
   'menu.check': 'from?(yyyy-mm-dd。省くと今日), days?(1〜14。省くと7) 読むだけ。その期間の献立を点検する（子どもの食塩の目安・1回の鍋で足りる量・魚が入っているか）。警告は目安で、決めるのは2人。menu.add の返事の warnings・weekWarnings も同じ点検',
@@ -2253,6 +2279,20 @@ var MUSE_OPS = {
     setSetting('転記の元', src, '転記の元（例 TimeTree）');
     return { ok: true, at: at, log: [['設定', 'sync', (src || '転記') + ' ' + n + '件']] };
   },
+  'stock.set': function (q, me) {
+    var name = String(q.name || '').replace(/\s+/g, ' ').slice(0, 40).trim(), state = String(q.state || '');
+    if (!name || STOCK_STATES.indexOf(state) < 0) return { ok: false, code: 'bad_request', message: 'state は ない・そろそろ・ある のどれか' };
+    ensureSheet('在庫');
+    var r = stockByName(name);
+    if (r) {
+      var res = setStock(idOf(r, ['品名']), state, me);
+      if (!res.ok) return res;
+      return { ok: true, created: false, added: res.added, log: [['在庫', 'stockset:' + idOf(r, ['品名']), name + '→' + state]] };   /* 直した分は undo で消さない（行が消えるため。id に印） */
+    }
+    var id = museId('k'), res2 = saveStock({ id: id, name: name, state: state, cat: q.cat }, me);
+    if (!res2.ok) return res2;
+    return { ok: true, created: true, id: id, added: res2.added, log: [['在庫', id, name + '→' + state]] };
+  },
   'shop.add': function (q) {
     var r = addToShop(q.items || (q.name ? [{ name: q.name, qty: q.qty, cat: q.cat }] : []), q.cat);
     if (!r.added.length && !r.skipped.length) return { ok: false, code: 'bad_request' };
@@ -2371,6 +2411,143 @@ var MUSE_OPS = {
   }
 };
 
+/* ================= 家にあるか（在庫。API 42） =================
+ * 数は持たない。状態は3つだけ：ない（今ない・買う）／そろそろ（補充してもよい）／ある。
+ * 「ない」にすると、まだ買っていない同じ品名が無ければ今週の買い物リストへ足す。買い物リストで「買った」にすると、同じ品名の在庫は「ある」に戻す。
+ * 予測（買うかも）は別の物で、予測だけで状態は変えない。 */
+var STOCK_STATES = ['ない', 'そろそろ', 'ある'];
+function stockState(v) { var t = text(v); return STOCK_STATES.indexOf(t) >= 0 ? t : (/切れ|無|なし|買う/.test(t) ? 'ない' : /少|そろ|補充/.test(t) ? 'そろそろ' : 'ある'); }
+function stockList() {
+  if (!sheet('在庫')) return [];
+  var rank = { 'ない': 0, 'そろそろ': 1, 'ある': 2 };
+  return rowsOf('在庫').filter(function (r) { return text(r['品名']); }).map(function (r) {
+    var at = r['更新'];
+    return { id: idOf(r, ['品名']), name: text(r['品名']), cat: text(r['分類']), state: stockState(r['状態']), at: at instanceof Date ? ymd(at) : normDate(at) || '', by: whoOf(r['誰']) || '', note: text(r['メモ']), rv: revOf(r) };
+  }).sort(function (a, b) { return rank[a.state] - rank[b.state] || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); });
+}
+function stockByName(name) {
+  var k = normName(name), hit = null;
+  if (!sheet('在庫')) return null;
+  rowsOf('在庫').forEach(function (r) { if (!hit && text(r['品名']) && normName(r['品名']) === k) hit = r; });
+  return hit;
+}
+/* 「ない」になった品を今週の買い物リストへ（まだ買っていない同じ品名があれば足さない） */
+function stockToShop(name, cat) {
+  var r = addToShop([{ name: name, cat: cat }], cat);
+  return r.added.length ? r.added : [];
+}
+function saveStock(x, me) {
+  var name = String(x.name || '').replace(/\s+/g, ' ').slice(0, 40).trim();
+  if (!name || !x.id) return { ok: false, code: 'bad_request' };
+  ensureSheet('在庫');
+  var r = findById('在庫', x.id, ['品名']);
+  if (staleOf(r, x.rv)) return { ok: false, code: 'stale' };
+  if (!r) { var same = stockByName(name); if (same) return { ok: false, code: 'exists' }; }
+  var obj = { id: String(x.id), '品名': name, '分類': String(x.cat || '').slice(0, 30).trim(), 'メモ': String(x.note || '').slice(0, 200).trim() };
+  var was = r ? stockState(r['状態']) : '';
+  if (x.state != null || !r) { obj['状態'] = STOCK_STATES.indexOf(x.state) >= 0 ? x.state : 'ある'; obj['更新'] = new Date(); obj['誰'] = me.who; }
+  if (r) setCells('在庫', r._row, obj); else appendObj('在庫', obj);
+  var added = obj['状態'] === 'ない' && was !== 'ない' ? stockToShop(name, obj['分類']) : [];
+  return { ok: true, rv: revAfter('在庫', x.id, ['品名']), added: added };
+}
+/* 状態だけを変える（押すだけの操作。版は見ない：事実の更新なので後の方が正しい） */
+function setStock(id, state, me) {
+  if (STOCK_STATES.indexOf(state) < 0) return { ok: false, code: 'bad_request' };
+  if (!sheet('在庫')) return { ok: false, code: 'not_found' };
+  var r = findById('在庫', id, ['品名']);
+  if (!r) return { ok: false, code: 'not_found' };
+  var was = stockState(r['状態']);
+  setCells('在庫', r._row, { '状態': state, '更新': new Date(), '誰': me.who });
+  var added = state === 'ない' && was !== 'ない' ? stockToShop(text(r['品名']), text(r['分類'])) : [];
+  return { ok: true, added: added };
+}
+/* 買い物リストで「買った」にした品と同じ名前の在庫を「ある」にする（買った事実と在庫の状態は別の記録。チェックはチェックのシートに残る） */
+function stockBought(itemId, me) {
+  if (!sheet('在庫')) return;
+  var sr = findById('買い物', itemId, SHOP_KEYS); if (!sr) return;
+  var st = stockByName(sr['品名']); if (!st || stockState(st['状態']) === 'ある') return;
+  setCells('在庫', st._row, { '状態': 'ある', '更新': new Date(), '誰': me.who });
+}
+
+/* ================= たまの家事（API 42） =================
+ * エアコンのフィルター・換気扇など、毎日ではない家事。「間隔」（例 2週・1か月・3か月・半年・1年・45日）と「最後」にやった日から目安の日を出す。
+ * 目安は期限ではない：過ぎた物・7日以内の物を先に出し、先の物は畳む。最後が空の物は「まだ記録なし」として先に出す。 */
+function everyDays(v) {
+  var t = text(v).replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); });
+  if (/半年/.test(t)) return 182;
+  var m = t.match(/(\d+(?:\.\d+)?)\s*(日|週|か月|ヶ月|カ月|ケ月|ヵ月|月|年)?/);
+  if (!m) return /毎年|年/.test(t) ? 365 : /毎月|月/.test(t) ? 30 : /毎週|週/.test(t) ? 7 : 30;
+  var n = Number(m[1]), u = m[2] || '日';
+  var d = u === '日' ? n : u === '週' ? n * 7 : u === '年' ? n * 365 : n * 30;
+  return Math.max(1, Math.min(1100, Math.round(d)));
+}
+function choresList(today) {
+  if (!sheet('たまの家事')) return [];
+  var t0 = parseYmd(today).getTime();
+  return rowsOf('たまの家事').filter(function (r) { return text(r['やること']); }).map(function (r) {
+    var last = r['最後'] instanceof Date ? ymd(r['最後']) : normDate(r['最後']) || '', every = everyDays(r['間隔']);
+    var next = last ? ymd(new Date(parseYmd(last).getTime() + every * 864e5)) : '';
+    var left = next ? Math.round((parseYmd(next).getTime() - t0) / 864e5) : null;
+    return { id: idOf(r, ['やること']), task: text(r['やること']), every: every, everyLabel: text(r['間隔']) || (every + '日'), last: last, lastBy: whoOf(r['最後の人']) || '', next: next, left: left, who: whoOf(r['担当']) || '', note: text(r['メモ']), rv: revOf(r) };
+  }).sort(function (a, b) { var x = a.left == null ? -9999 : a.left, y = b.left == null ? -9999 : b.left; return x - y; });
+}
+function saveChore(x) {
+  var task = String(x.task || '').slice(0, 60).trim();
+  if (!task || !x.id) return { ok: false, code: 'bad_request' };
+  ensureSheet('たまの家事');
+  var r = findById('たまの家事', x.id, ['やること']);
+  if (staleOf(r, x.rv)) return { ok: false, code: 'stale' };
+  var obj = { id: String(x.id), 'やること': task, '間隔': String(x.every || '1か月').slice(0, 12).trim(), '担当': x.who ? whoOf(x.who) : '', 'メモ': String(x.note || '').slice(0, 200).trim() };
+  if ('last' in x) obj['最後'] = normDate(x.last) || '';
+  if (r) setCells('たまの家事', r._row, obj); else appendObj('たまの家事', obj);
+  return { ok: true, rv: revAfter('たまの家事', x.id, ['やること']) };
+}
+function doneChore(id, date, me) {
+  if (!sheet('たまの家事')) return { ok: false, code: 'not_found' };
+  var r = findById('たまの家事', id, ['やること']);
+  if (!r) return { ok: false, code: 'not_found' };
+  var d = normDate(date) || ymd(new Date());
+  if (d > ymd(new Date(Date.now() + 864e5))) return { ok: false, code: 'bad_request' };
+  setCells('たまの家事', r._row, { '最後': d, '最後の人': me.who });
+  return { ok: true };
+}
+
+/* ================= Muse への指示を配る（API 42） =================
+ * Muse は始めに op:'guide' で「いつも守ること」と「定期確認の手順」を読み、それに従う。指示はシート「Museへの指示」（順・種類・本文）で直せる
+ * （muse/README.md を貼り直さなくてよい）。シートが無い・空なら下の既定を返す。家族の名前・個人の情報は既定に書かない。 */
+var MUSE_GUIDE_DEFAULT = [
+  ['いつも', '最初に guide を読み、ここに書いた決まりに従う。決まりが変わっていることがあるので、毎回読み直す'],
+  ['いつも', '「洗剤ある？」のような質問には、list の stock（家にあるか）で答える。stock に無い品は「記録がない」と答え、勝手に「ある」と言わない'],
+  ['いつも', '家にあるかは3つの状態（ない・そろそろ・ある）だけ。数は数えない。買ったことと家にあることは別：買い物リストの「買った」で在庫は「ある」に戻る'],
+  ['いつも', '「買うかも」は買い方の傾向からの予測。予測だけで在庫を「ない」にしない。決めるのは本人'],
+  ['いつも', '読めなかった物（エラー・空の返事）を「0件」「ない」と言わない。「読めなかった」と言う'],
+  ['いつも', 'できなかった操作を「やった」と言わない。失敗は失敗のまま伝える'],
+  ['いつも', '買う・注文する・払う・外の人へ連絡するは、本人の「はい」なしにしない'],
+  ['定期確認', 'op:check を読む。failed に入っている種類は「読めなかった」と伝え、0件扱いしない'],
+  ['定期確認', '先に伝える順：家にあるかの「ない」→ 目安を過ぎた・7日以内のたまの家事 → 7日以内の期限'],
+  ['定期確認', '前回伝えた時から状態が変わっていない「ない」「そろそろ」は、繰り返し伝えない（at の日付で見分ける）'],
+  ['定期確認', '変化が無ければ、何も送らない']
+];
+function museGuide() {
+  var rows = sheet('Museへの指示') ? rowsOf('Museへの指示').filter(function (r) { return text(r['本文']); }) : [];
+  var list = rows.length ? rows.map(function (r, i) { return { n: Number(r['順']) || i + 1, kind: text(r['種類']) || 'いつも', text: text(r['本文']).slice(0, 400) }; }).sort(function (a, b) { return a.n - b.n; })
+    : MUSE_GUIDE_DEFAULT.map(function (x, i) { return { n: i + 1, kind: x[0], text: x[1] }; });
+  return { ok: true, from: rows.length ? 'sheet' : 'default',
+    always: list.filter(function (x) { return x.kind !== '定期確認'; }).map(function (x) { return x.text; }),
+    check: list.filter(function (x) { return x.kind === '定期確認'; }).map(function (x) { return x.text; }) };
+}
+/* 定期確認（読むだけ）：家にあるかの「ない」「そろそろ」・目安が近いたまの家事・7日以内の期限。読めなかった種類は failed に入れ、0件にしない */
+function museCheck(me) {
+  var today = ymd(new Date()), out = { ok: true, today: today, failed: [] };
+  try { out.stockLow = stockList().filter(function (x) { return x.state !== 'ある'; }).map(function (x) { return { name: x.name, state: x.state, at: x.at }; }); } catch (e) { out.failed.push('stock'); }
+  try { out.chores = choresList(today).filter(function (x) { return x.left == null || x.left <= 7; }).map(function (x) { return { task: x.task, next: x.next, left: x.left, who: x.who }; }); } catch (e) { out.failed.push('chores'); }
+  try {
+    var lim = ymd(new Date(parseYmd(today).getTime() + 7 * 864e5));
+    out.deadlines = rowsOf('期限').filter(function (r) { var d = normDate(r['期限']); return text(r['内容']) && !truthy(r['済']) && d && d <= lim; }).map(function (r) { return { what: text(r['内容']), due: normDate(r['期限']), who: whoOf(r['担当']) }; });
+  } catch (e) { out.failed.push('deadlines'); }
+  return out;
+}
+
 /* メニュー「Muse用の鍵を作る」：鍵はこの画面で1回だけ見せる。シートにはハッシュだけ */
 function museNewKey() {
   var ui = SpreadsheetApp.getUi(), ps = people().list;
@@ -2427,6 +2604,7 @@ function table(name) {
     t.head.forEach(function (h, i) { if (h && !(h in t.col)) t.col[h] = i; });
     for (var r = 1; r < vals.length; r++) {
       var o = { _row: r + 1 };
+      Object.defineProperty(o, '_sh', { value: name });   /* どのシートの行か（版を作る時に使う。数えない・書き出さない） */
       t.head.forEach(function (h, j) { if (h && !(h in o)) o[h] = vals[r][j]; });
       t.rows.push(o);
     }
@@ -2473,6 +2651,32 @@ function appendObj(name, obj) {
 function idOf(r, keys) {
   if (r.id !== '' && r.id != null) return String(r.id);
   return 'r' + sha(keys.map(function (k) { return text(r[k]); }).join('|')).slice(0, 10);
+}
+
+/* 行の版（API 42）：行の中身から作る短い印。画面は読んだ時の版を添えて「直す」を送り、GAS は今の行の版と違えば stale で断る
+ * （相手が先に直した物を、古い画面のまま気づかずに上書きしないため）。版を送らない古い画面・Muse は今まで通り通す */
+/* 版に入れる列は SHEETS の列だけ（持ち主が足した列・数式の列では変わらない）。空の値は数えない（列が増えても版が変わらない）。
+ * 在庫の状態・たまの家事の最後は入れない（押すだけの操作で、品名やメモの直しを止めないため） */
+var REV_SKIP = { '在庫': ['状態', '更新', '誰'], 'たまの家事': ['最後', '最後の人'] };
+function revOf(r) {
+  if (!r) return '';
+  var sk = REV_SKIP[r._sh] || [], cols = SHEETS[r._sh] || Object.keys(r), parts = [];
+  cols.forEach(function (k) {
+    if (k === '_row' || k === '' || sk.indexOf(k) >= 0 || !(k in r)) return;
+    var v = r[k]; if (v === '' || v == null || v === false) return;   /* チェックボックスの空と FALSE は同じに数える */
+    parts.push(k + '=' + (v && typeof v.getTime === 'function' ? v.getTime() : String(v)));
+  });
+  return sha(parts.join('\u0001')).slice(0, 10);
+}
+function staleOf(r, rv) { return !!(r && rv != null && rv !== '' && revOf(r) !== String(rv)); }
+function revAfter(name, id, keys) { delete _tables[name]; return revOf(findById(name, id, keys)); }
+/* シートが無ければ見出しつきで作る（setup を待たずに使い始められるように） */
+function ensureSheet(name) {
+  var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(name);
+  if (!sh) { sh = ss.insertSheet(name); sh.getRange(1, 1, 1, SHEETS[name].length).setValues([SHEETS[name]]).setFontWeight('bold'); sh.setFrozenRows(1); }
+  else if (sh.getLastRow() === 0) { sh.getRange(1, 1, 1, SHEETS[name].length).setValues([SHEETS[name]]).setFontWeight('bold'); sh.setFrozenRows(1); }
+  delete _tables[name];
+  return sh;
 }
 
 function safeUrl(v) { var u = text(v); return /^https:\/\/[^\s"'<>]+$/.test(u) ? u : ''; }
@@ -2807,6 +3011,10 @@ function setup() {
     var c = scr.col[h];
     if (c != null && scr.rows.length) scr.sh.getRange(2, c + 1, scr.rows.length, 1).insertCheckboxes();
   });
+
+  /* Museへの指示：空なら既定を入れる（持ち主が直せる。直した後は上書きしない） */
+  var mg = table('Museへの指示');
+  if (mg.sh && !mg.rows.some(function (r) { return text(r['本文']); })) { appendRows('Museへの指示', MUSE_GUIDE_DEFAULT.map(function (x, i) { return { '順': i + 1, '種類': x[0], '本文': x[1] }; })); _tables = {}; }
 
   var tp = table('話題');
   if (tp.col['表示'] != null && tp.rows.length) tp.sh.getRange(2, tp.col['表示'] + 1, tp.rows.length, 1).insertCheckboxes();

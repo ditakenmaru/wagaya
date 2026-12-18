@@ -540,6 +540,7 @@
       if (!self.authSaved && data.me) { self.authSaved = true; AUTH.save(LS.get('session'), data.me.email); if (data.me.email) LS.set('hint', data.me.email); }
       if (!DEMO && !(data.api >= API_EXPECTED) && !self.apiWarned) { self.apiWarned = true; setTimeout(function () { self.showToast('Google側の更新がまだのようです（版のずれ）。アプリを管理している人に伝えてください', null); }, 800); }
       LS.set('boot', data);
+      self.baseRev = revMapOf(data); if (!self.state.editor) self.revSkip = {};   /* 版（上書きの見張り。API 42）は読み直すたびに新しく。編集中は「版を送らない印」を残す */
       var first = !self.state.data;
       self.setState({ data: data, loading: false, syncing: false, lastSync: data._at, offline: false });
       self.trackMarks(data);
@@ -716,16 +717,47 @@
     LS.set('boot', d);
     this.setState({ data: d });
   };
+  /* 版（API 42）：読んだ時の行の版を「直す」に添え、相手が先に直していたら GAS が stale で断る。
+     版は読み直した時の値。自分の直しが通ったら返った版を使う（続けて直しても自分で自分を止めない）。
+     版のない操作（済・いいね・状態の切り替えなど）で同じ id を触ったら、次に読み直すまで版を送らない（自分の操作で版が変わるため） */
+  var EDIT_REV = { menu: 'menu', duty: 'duty', shop: 'shop', topic: 'topic', deadline: 'deadline', outing: 'outing', stock: 'stock', chore: 'chore' };   /* 編集シートの種類 → 版の鍵 */
+  var REV_ACT = { saveDuty: ['duty', 'duty', 'id'], saveMenu: ['menu', 'menu', 'date'], saveShop: ['shop', 'item', 'id'], saveTopic: ['topic', 'topic', 'id'], saveDeadline: ['deadline', 'item', 'id'], saveOuting: ['outing', 'item', 'id'], saveStock: ['stock', 'item', 'id'], saveChore: ['chore', 'item', 'id'] };
+  function revMapOf(D) {
+    var m = {}, put = function (k, list, idf) { (list || []).forEach(function (x) { if (x && x.rv) m[k + ':' + (idf ? idf(x) : x.id)] = x.rv; }); };
+    if (!D) return m;
+    put('duty', D.dutiesAll); put('menu', D.menu, function (x) { return x.date; });
+    put('topic', D.topics); put('topic', D.topicsArchived); put('deadline', D.deadlines); put('outing', D.outings); put('outing', D.outingsPast);
+    put('stock', D.stock); put('chore', D.chores);
+    ((D.shop && D.shop.groups) || []).forEach(function (g) { g.items.forEach(function (it) { if (it[3]) m['shop:' + it[0]] = it[3]; }); });
+    return m;
+  }
   /* 書き込みは1本の列に並べ、前の結果を待ってから次を送る（順番が入れ替わると、取り消しが先に届いて消えるなどが起きる） */
   App.prototype.send = function (action, payload, revert) {
     var self = this;
     this.pending = (this.pending || 0) + 1;
     this.writeSeq = (this.writeSeq || 0) + 1;
     USAGE.add('act:' + action);
+    if (!this.baseRev) { this.baseRev = revMapOf(this.state.data); this.revSkip = {}; }
+    this.revChain = this.revChain || {}; this.editRev = this.editRev || {};
+    var ra = REV_ACT[action], body = ra && payload ? payload[ra[1]] : null, rk = body && body[ra[2]] != null ? ra[0] + ':' + body[ra[2]] : '';
+    /* 編集シートで直した時は、シートを開いた時の版（開いている間に相手が保存したら止める）。それ以外は今の版 */
+    var rv0 = rk ? (this.editRev[rk] !== undefined ? this.editRev[rk] : this.baseRev[rk]) || '' : '';
+    if (rk) delete this.editRev[rk];
+    if (!rk && payload) {
+      [payload.id, payload.itemId, payload.taskId].forEach(function (x) { if (x != null) self.revSkip[String(x)] = 1; });
+      if (action === 'setShop' && payload.checked) this.revSkip['*stock'] = 1;   /* 買ったら同じ品名の在庫が「ある」に変わる */
+    }
     var run = function () {
-      return api(action, payload).then(function (r) { return r; }).catch(function (err) {
+      if (rk) {
+        var idp = rk.slice(rk.indexOf(':') + 1), cur = rv0, n0 = 0;
+        while (self.revChain[rk + '|' + cur] && n0++ < 30) cur = self.revChain[rk + '|' + cur];   /* 自分の直しが通った後の版へたどる（続けて直しても自分で止めない） */
+        if (cur && !self.revSkip[idp] && !(ra[0] === 'stock' && self.revSkip['*stock'])) body.rv = cur; else delete body.rv;
+        var sent = cur;
+      }
+      return api(action, payload).then(function (r) { if (rk && r && r.rv && r.rv !== sent) self.revChain[rk + '|' + sent] = r.rv; return r; }).catch(function (err) {
         if (err && err.code === 'no_session') { AUTH.clear(); LS.del('session'); self.setState({ needLogin: true }); return; }
         if (revert) revert();
+        if (err && err.code === 'stale') { self.afterWrites = true; if (!(self._staleAt > Date.now() - 4000)) self.showToast('相手が先に直していました。新しい内容を読み込むので、もう一度直してください', null); self._staleAt = Date.now(); return; }
         var why = { not_agreed: '2人の答えがそろっていないので、まだ決まりにできません', not_both: '2人とも「行きたい」を押すと、行く日を決められます', already_decided: 'もう決まった相談です。変える時は「相談に戻す」を押してください', unknown_action: 'Google側の更新がまだのため、できませんでした', past: 'もう過ぎた日のため、できませんでした', done: '済にした担当は取り消せません', not_yours: '相手が引き受けた担当は、申し送りで「戻してもらえる？」と頼んでください' }[err && err.code];
         self.showToast(why || '保存できませんでした。通信を確かめて、もう一度お試しください', null);
       });
@@ -983,7 +1015,10 @@
   App.prototype.setShop = function (x, val) {
     var self = this;
     var week = this.state.data.shop ? this.state.data.shop.week : '';
-    this.mutate(function (d) { d.checked = d.checked || {}; if (val) d.checked[x[0]] = true; else delete d.checked[x[0]]; });
+    var nk = String(x[1] || '').replace(/[\s　]/g, '').toLowerCase(), meW = this.meWho();
+    this.mutate(function (d) { d.checked = d.checked || {}; if (val) d.checked[x[0]] = true; else delete d.checked[x[0]];
+      if (val) (d.stock || []).forEach(function (k) { if (k.state !== 'ある' && k.name.replace(/[\s　]/g, '').toLowerCase() === nk) { k.state = 'ある'; k.at = ymd(new Date()); k.by = meW; } });   /* 買ったら家にあるかも「ある」に（GAS と同じ。返事を待たない） */
+    });
     this.send('setShop', { week: week, itemId: x[0], checked: val }, function () { self.mutate(function (d) { if (val) delete d.checked[x[0]]; else d.checked[x[0]] = true; }); });
   };
   App.prototype.ackNote = function (n, val) {
@@ -1273,7 +1308,7 @@
     this.setState({ shopDraft: '', shopQty: '' });
   };
   App.prototype.openShop = function (x, cat) {
-    this.setState({ editor: { kind: 'shop', isNew: false, id: x[0], name: x[1], qty: x[2] || '', cat: cat } });
+    this.setState({ editor: { kind: 'shop', isNew: false, id: x[0], name: x[1], qty: x[2] || '', cat: cat, once: !!x[4] } });
   };
   App.prototype.saveShopEdit = function () {
     var e = this.state.editor, name = (e.name || '').trim();
@@ -1284,11 +1319,11 @@
       groups.forEach(function (g) { g.items = g.items.filter(function (x) { return x[0] !== e.id; }); });
       var g = groups.filter(function (x) { return x.label === e.cat; })[0];
       if (!g) { g = { label: e.cat, items: [] }; groups.push(g); }
-      g.items.push([e.id, name, e.qty || '']);
+      g.items.push([e.id, name, e.qty || '', '', e.once ? 1 : 0]);
       d.shop.groups = groups.filter(function (x) { return x.items.length; });
     });
     this.setState({ editor: null });
-    this.send('saveShop', { item: { id: e.id, name: name, qty: e.qty || '', cat: e.cat } }, revert);
+    this.send('saveShop', { item: { id: e.id, name: name, qty: e.qty || '', cat: e.cat, once: !!e.once } }, revert);
   };
   App.prototype.deleteShop = function () {
     var self = this, e = this.state.editor;
@@ -1893,6 +1928,96 @@
   };
 
   /* ---------- 期限があるもの ---------- */
+  /* ---------- 家にあるか（在庫。API 42）：数は持たず、ない・そろそろ・ある の3つ ---------- */
+  var STOCK_STATES = ['ない', 'そろそろ', 'ある'];
+  App.prototype.setStock = function (x, state) {
+    if (x.state === state || this.stale()) return;
+    var self = this, revert = this.snapshot(), was = x.state;
+    this.mutate(function (d) { (d.stock || []).forEach(function (k) { if (k.id === x.id) { k.state = state; k.at = ymd(new Date()); k.by = self.meWho(); } }); });
+    if (state === 'ない' && was !== 'ない') this.afterWrites = true;   /* 買い物リストに足されることがあるので、書いた後に読み直す */
+    var undo = function () { self.setStock(Object.assign({}, x, { state: state }), was); self.setState({ toast: null }); };
+    var p = this.send('setStock', { id: x.id, state: state }, revert);
+    if (state !== 'ない' || was === 'ない') { this.showToast(x.name + 'を「' + state + '」にしました', undo); return; }
+    p.then(function (r) { if (!r) return; self.showToast(r.added && r.added.length ? x.name + 'を買い物リストに足しました' : x.name + 'を「ない」にしました（買い物リストにはもうあります）', undo); });
+  };
+  App.prototype.openStock = function (x) {
+    this.setState({ editor: { kind: 'stock', isNew: !x, id: x ? x.id : uid('k'), name: x ? x.name : '', cat: x ? x.cat : '', note: x ? x.note : '', state: x ? x.state : 'ある' } });
+  };
+  App.prototype.saveStock = function () {
+    var e = this.state.editor, name = (e.name || '').replace(/\s+/g, ' ').trim(), D = this.state.data || {};
+    if (!name) { this.showToast('品名を入力してください', null); return; }
+    if ((D.stock || []).some(function (k) { return k.id !== e.id && k.name.replace(/\s/g, '') === name.replace(/\s/g, ''); })) { this.showToast(name + 'はもうあります', null); return; }
+    var self = this, revert = this.snapshot(), item = { id: e.id, name: name, cat: e.cat || '', note: (e.note || '').trim() };
+    if (e.isNew) item.state = e.state || 'ある';
+    this.mutate(function (d) {
+      var list = d.stock = d.stock || [], old = list.filter(function (k) { return k.id === e.id; })[0];
+      if (old) Object.assign(old, item); else list.push(Object.assign({ at: ymd(new Date()), by: self.meWho() }, item));
+    });
+    if (item.state === 'ない') this.afterWrites = true;
+    this.setState({ editor: null });
+    this.send('saveStock', { item: item }, revert);
+    this.showToast(e.isNew ? name + 'を足しました' : name + 'を直しました', null);
+  };
+  App.prototype.deleteStock = function () {
+    var e = this.state.editor, revert = this.snapshot();
+    this.mutate(function (d) { d.stock = (d.stock || []).filter(function (k) { return k.id !== e.id; }); });
+    this.setState({ editor: null });
+    this.send('deleteStock', { id: e.id }, revert);
+    this.showToast((e.name || '') + 'を消しました', null);
+  };
+
+  /* ---------- たまの家事（API 42）：目安は期限ではない。過ぎた・近い物を先に、先の物は畳む ---------- */
+  var CHORE_EVERY = ['2週', '1か月', '2か月', '3か月', '半年', '1年'];
+  function everyDaysOf(t) {   /* GAS の everyDays と同じ読み方 */
+    t = String(t || '').replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); });
+    if (/半年/.test(t)) return 182;
+    var m = t.match(/(\d+(?:\.\d+)?)\s*(日|週|か月|ヶ月|カ月|ケ月|ヵ月|月|年)?/);
+    if (!m) return /毎年|年/.test(t) ? 365 : /毎月|月/.test(t) ? 30 : /毎週|週/.test(t) ? 7 : 30;
+    var n = Number(m[1]), u = m[2] || '日', d = u === '日' ? n : u === '週' ? n * 7 : u === '年' ? n * 365 : n * 30;
+    return Math.max(1, Math.min(1100, Math.round(d)));
+  }
+  function choreDue(c, today) {
+    if (!c.last) { c.next = ''; c.left = null; return c; }
+    var t0 = parseYmd(c.last); t0.setDate(t0.getDate() + (c.every || 30));
+    c.next = ymd(t0); c.left = Math.round((t0 - parseYmd(today)) / 864e5); return c;
+  }
+  App.prototype.doneChore = function (x) {
+    if (this.stale()) return;
+    var self = this, revert = this.snapshot(), today = ymd(new Date());
+    this.mutate(function (d) { (d.chores || []).forEach(function (c) { if (c.id === x.id) { c.last = today; c.lastBy = self.meWho(); choreDue(c, today); } }); });
+    this.send('doneChore', { id: x.id, date: today }, revert);
+    var undo = function () {   /* 前の「最後」に戻す */
+      self.mutate(function (d) { (d.chores || []).forEach(function (c) { if (c.id === x.id) { c.last = x.last; c.lastBy = x.lastBy; choreDue(c, today); } }); });
+      self.send('saveChore', { item: { id: x.id, task: x.task, every: x.everyLabel, who: x.who || '', note: x.note || '', last: x.last || '' } });
+      self.setState({ toast: null });
+    };
+    this.showToast('「' + x.task + '」を今日やったにしました', undo);
+  };
+  App.prototype.openChore = function (x) {
+    this.setState({ editor: { kind: 'chore', isNew: !x, id: x ? x.id : uid('c'), task: x ? x.task : '', every: x ? x.everyLabel : '1か月', who: x ? x.who : '', note: x ? x.note : '', last: x ? x.last : '' } });
+  };
+  App.prototype.saveChore = function () {
+    var e = this.state.editor, task = (e.task || '').trim();
+    if (!task) { this.showToast('やることを入力してください', null); return; }
+    var revert = this.snapshot(), today = ymd(new Date()), every = (e.every || '1か月').trim();
+    var item = { id: e.id, task: task, every: every, who: e.who || '', note: (e.note || '').trim(), last: e.last || '' };
+    this.mutate(function (d) {
+      var list = d.chores = d.chores || [], old = list.filter(function (c) { return c.id === e.id; })[0], o = old || { id: e.id, lastBy: '' };
+      Object.assign(o, { task: task, everyLabel: every, every: everyDaysOf(every), who: item.who, note: item.note, last: item.last });
+      choreDue(o, today); if (!old) list.push(o);
+    });
+    this.setState({ editor: null });
+    this.send('saveChore', { item: item }, revert);
+    this.showToast(e.isNew ? '「' + task + '」を足しました' : '「' + task + '」を直しました', null);
+  };
+  App.prototype.deleteChore = function () {
+    var e = this.state.editor, revert = this.snapshot();
+    this.mutate(function (d) { d.chores = (d.chores || []).filter(function (c) { return c.id !== e.id; }); });
+    this.setState({ editor: null });
+    this.send('deleteChore', { id: e.id }, revert);
+    this.showToast('「' + (e.task || '') + '」を消しました', null);
+  };
+
   App.prototype.openDeadline = function (x) {
     var D = this.state.data || {};
     this.setState({ editor: { kind: 'deadline', isNew: !x, id: x ? x.id : uid('k'), what: x ? x.what : '', due: x ? x.due : (D.today || ymd(new Date())), who: x ? x.who : this.meWho(), url: x ? x.url : '', note: x ? x.note : '' } });
@@ -2600,11 +2725,17 @@
 
     /* 編集シート（担当・買い物・話題） */
     var E = st.editor;
-    var ed = { open: !!E, showSave: !(E && E.kind === 'who'), whoSheet: !!E && E.kind === 'who', duty: !!E && E.kind === 'duty', depart: !!E && E.kind === 'depart', shop: !!E && E.kind === 'shop', topic: !!E && E.kind === 'topic', decide: !!E && E.kind === 'decide', deadline: !!E && E.kind === 'deadline', life: !!E && E.kind === 'life', goal: !!E && E.kind === 'goal', outing: !!E && E.kind === 'outing', menu: !!E && E.kind === 'menu', toshop: !!E && E.kind === 'toShop', textEdit: !!E && (E.kind === 'reply' || E.kind === 'diary' || E.kind === 'verbal'), isNew: !!(E && E.isNew), canDelete: !!(E && !E.isNew && E.kind !== 'depart' && E.kind !== 'who' && E.kind !== 'reply' && E.kind !== 'diary' && E.kind !== 'verbal'), saveLabel: '保存する' };
+    (function () {   /* 編集シートを開いた時の版を覚える（API 42。保存する時に送る） */
+      var ek = E && EDIT_REV[E.kind] && !E.isNew ? EDIT_REV[E.kind] + ':' + E.id : '';
+      if (ek === self._edKey) return;
+      self._edKey = ek;
+      if (ek) { self.editRev = self.editRev || {}; self.editRev[ek] = (self.baseRev || (self.baseRev = revMapOf(D)))[ek] || ''; }
+    })();
+    var ed = { open: !!E, showSave: !(E && E.kind === 'who'), whoSheet: !!E && E.kind === 'who', duty: !!E && E.kind === 'duty', depart: !!E && E.kind === 'depart', shop: !!E && E.kind === 'shop', topic: !!E && E.kind === 'topic', decide: !!E && E.kind === 'decide', deadline: !!E && E.kind === 'deadline', life: !!E && E.kind === 'life', goal: !!E && E.kind === 'goal', outing: !!E && E.kind === 'outing', menu: !!E && E.kind === 'menu', stock: !!E && E.kind === 'stock', chore: !!E && E.kind === 'chore', toshop: !!E && E.kind === 'toShop', textEdit: !!E && (E.kind === 'reply' || E.kind === 'diary' || E.kind === 'verbal'), isNew: !!(E && E.isNew), canDelete: !!(E && !E.isNew && E.kind !== 'depart' && E.kind !== 'who' && E.kind !== 'reply' && E.kind !== 'diary' && E.kind !== 'verbal'), saveLabel: '保存する' };
     if (E) {
-      var HEAD = { who: ['担当を替える・キャンセル', '担当を替える・キャンセル'], depart: ['家を出る時刻', '家を出る時刻'], duty: ['担当を足す', '担当を直す'], shop: ['買い物を直す', '買い物を直す'], topic: ['話題を足す', '話題を直す'], decide: ['相談を足す', '相談を直す'], deadline: ['期限を足す', '期限を直す'], life: ['イベントを足す', 'イベントを直す'], goal: ['目標を足す', '目標を直す'], outing: ['お出かけの候補を足す', 'お出かけの候補を直す'], menu: ['献立を入れる', '献立を直す'], toShop: ['材料を買い物リストへ', '材料を買い物リストへ'], verbal: ['口頭で決まったこと', '口頭で決まったこと'], reply: ['コメントを直す', 'コメントを直す'], diary: ['日記を直す', '日記を直す'] };
+      var HEAD = { stock: ['家にあるかを足す', '家にあるかを直す'], chore: ['たまの家事を足す', 'たまの家事を直す'], who: ['担当を替える・キャンセル', '担当を替える・キャンセル'], depart: ['家を出る時刻', '家を出る時刻'], duty: ['担当を足す', '担当を直す'], shop: ['買い物を直す', '買い物を直す'], topic: ['話題を足す', '話題を直す'], decide: ['相談を足す', '相談を直す'], deadline: ['期限を足す', '期限を直す'], life: ['イベントを足す', 'イベントを直す'], goal: ['目標を足す', '目標を直す'], outing: ['お出かけの候補を足す', 'お出かけの候補を直す'], menu: ['献立を入れる', '献立を直す'], toShop: ['材料を買い物リストへ', '材料を買い物リストへ'], verbal: ['口頭で決まったこと', '口頭で決まったこと'], reply: ['コメントを直す', 'コメントを直す'], diary: ['日記を直す', '日記を直す'] };
       ed.heading = HEAD[E.kind][E.isNew ? 0 : 1];
-      var FIELDS = ['task', 'time', 'rel', 'name', 'qty', 'title', 'url', 'note', 'q', 'options', 'due', 'what', 'place', 'date', 'dish', 'ings', 'how', 'servings', 'ym', 'from', 'next'];
+      var FIELDS = ['task', 'time', 'rel', 'name', 'qty', 'title', 'url', 'note', 'q', 'options', 'due', 'what', 'place', 'date', 'dish', 'ings', 'how', 'servings', 'ym', 'from', 'next', 'every'];
       FIELDS.forEach(function (k) { ed[k] = E[k] || ''; });
       ed.set = {};
       FIELDS.forEach(function (k) { ed.set[k] = function (ev) { self.editSet(k, ev.target.value); }; });
@@ -2724,6 +2855,18 @@
       } else if (E.kind === 'shop') {
         ed.catChips = shopCats.map(function (c) { var on = E.cat === c; return { label: c, pressed: on ? 'true' : 'false', style: chip(on, '#2C6B52'), pick: function () { self.editSet('cat', c); } }; });
         ed.save = function () { self.saveShopEdit(); }; ed.del = function () { self.deleteShop(); };
+        ed.oncePressed = E.once ? 'true' : 'false'; ed.onceStyle = chip(!!E.once, '#2C6B52') + '; align-self: flex-start';
+        ed.toggleOnce = function () { self.editSet('once', !self.state.editor.once); };
+      } else if (E.kind === 'stock') {
+        ed.catChips = shopCats.map(function (c) { var on = E.cat === c; return { label: c, pressed: on ? 'true' : 'false', style: chip(on, '#2C6B52'), pick: function () { self.editSet('cat', on ? '' : c); } }; });
+        ed.stockNew = !!E.isNew;
+        ed.stateChips = STOCK_STATES.map(function (v) { var on = (E.state || 'ある') === v; return { label: v, pressed: on ? 'true' : 'false', style: pill(on, 'var(--accent)'), pick: function () { self.editSet('state', v); } }; });
+        ed.save = function () { self.saveStock(); }; ed.del = function () { self.deleteStock(); };
+      } else if (E.kind === 'chore') {
+        ed.everyChips = CHORE_EVERY.map(function (v) { var on = (E.every || '1か月') === v; return { label: v, pressed: on ? 'true' : 'false', style: pill(on, 'var(--accent)'), pick: function () { self.editSet('every', v); } }; });
+        ed.whoChips = [''].concat(names).map(function (n) { var on = (E.who || '') === n; return { label: n || 'どちらでも', pressed: on ? 'true' : 'false', style: pill(on, n ? self.person(n).ink : 'var(--accent)'), pick: function () { self.editSet('who', n); } }; });
+        ed.last = E.last || ''; ed.set.last = function (ev) { self.editSet('last', ev.target.value); };
+        ed.save = function () { self.saveChore(); }; ed.del = function () { self.deleteChore(); };
       } else if (E.kind === 'decide') {
         ed.save = function () { self.saveDecision(); }; ed.del = function () { self.deleteDecision(); };
         ed.typePick = !!E.isNew && !E.type; ed.decFields = !ed.typePick; ed.isChoose = E.type !== 'write'; ed.showSave = !ed.typePick;
@@ -3525,7 +3668,33 @@
     })();
     var notesHere = curTab === twoTab || (isHome && myUnread.length > 0);
 
+    /* 家にあるか・たまの家事（API 42）：ホームには出さない（ホームの見直しは持ち主の判断待ち）。タブの中だけ */
+    var stockOn = !isHome && Array.isArray(D.stock), choresOn = !isHome && Array.isArray(D.chores);
+    var dayAgo = function (d) { if (!d) return ''; var n0 = Math.round((parseYmd(todayStr) - parseYmd(d)) / 864e5); return n0 <= 0 ? '今日' : n0 === 1 ? '昨日' : n0 + '日前'; };
+    var stockVM = (D.stock || []).map(function (k) {
+      return { name: k.name, sub: [k.state === 'ある' ? '' : dayAgo(k.at) + (k.by ? '・' + k.by : ''), k.note].filter(String).join('　'),
+        edit: function () { self.openStock(k); }, editAria: k.name + 'を直す',
+        seg: STOCK_STATES.map(function (v) { var on = k.state === v; return { label: v, pressed: on ? 'true' : 'false', aria: k.name + 'を「' + v + '」にする', pick: function () { self.setStock(k, v); },
+          style: 'min-width: 40px; height: 32px; padding: 0 4px; border: none; border-radius: 7px; font-family: inherit; font-size: 13px; cursor: pointer; ' + (on ? 'background: var(--card); color: var(--label); font-weight: 700; box-shadow: 0 1px 2px rgba(0,0,0,.12)' : 'background: transparent; color: var(--label2); font-weight: 500') }; }) };   /* 選んだ所はどの状態でも同じ見た目（色を付けない。iOS の切り替えと同じ） */
+    });
+    var stockNeed = (D.stock || []).filter(function (k) { return k.state !== 'ある'; }).length;
+    var choreRow = function (c) {
+      var due = c.left == null ? 'まだ記録なし' : c.left < 0 ? '目安を' + (-c.left) + '日すぎ' : c.left === 0 ? '今日が目安' : 'あと' + c.left + '日';
+      var hot = c.left != null && c.left <= 7;   /* 過ぎた・近い物だけ文字を濃く（色は増やさない） */
+      return { task: c.task, due: due, meta: c.everyLabel + 'ごと',
+        dueStyle: 'font-size: 13px; ' + (hot ? 'font-weight: 700; color: var(--label)' : 'font-weight: 500; color: var(--label2)'),
+        done: function () { self.doneChore(c); }, doneAria: c.task + 'をやった', edit: function () { self.openChore(c); }, editAria: c.task + 'を直す' };
+    };
+    var choresSorted = (D.chores || []).slice().sort(function (a, b) { return (a.left == null ? -9999 : a.left) - (b.left == null ? -9999 : b.left); });
+    var choresHot = choresSorted.filter(function (c) { return c.left == null || c.left <= 7; }), choresLater = choresSorted.filter(function (c) { return !(c.left == null || c.left <= 7); });
+
     var R = {
+      stockOn: stockOn, stock: stockVM, stockEmpty: stockOn && stockVM.length === 0, stockCount: stockNeed ? '足りない・そろそろ ' + stockNeed + '品' : '',
+      addStock: function () { self.openStock(null); },
+      choresOn: choresOn, choresHot: choresHot.map(choreRow), choresHotEmpty: choresOn && choresSorted.length > 0 && choresHot.length === 0, choresEmpty: choresOn && choresSorted.length === 0,
+      choresLater: st.choresOpen ? choresLater.map(choreRow) : [], hasChoresLater: choresLater.length > 0,
+      choresLaterLabel: st.choresOpen ? 'たたむ' : '先の物 ' + choresLater.length + '件', choresLaterOpen: st.choresOpen ? 'true' : 'false', choresChevron: st.choresOpen ? 'transform: rotate(180deg)' : '', toggleChoresLater: function () { self.setState({ choresOpen: !self.state.choresOpen }); },
+      addChore: function () { self.openChore(null); },
       sections: sections, title: title, planNote: '', travelOn: travel, orderBanner: orderBanner,
       hdr: hdr, seeAll: function () { self.seeAll(); },
       topBtns: topBtns, goHome: goHome, navTabs: navTabs, navStyle: 'grid-template-columns: repeat(' + Math.max(1, navTabs.length) + ', minmax(0, 1fr))',
@@ -4322,6 +4491,8 @@
 
   /* ---------------- 見本モード（?demo=1） ---------------- */
   var demoDB = null;
+  function demoEvery(t) { return everyDaysOf(t); }
+  function demoChoreDue(c) { if (!c.last) { c.next = ''; c.left = null; return; } var t0 = new Date(c.last + 'T00:00:00'); t0.setDate(t0.getDate() + c.every); c.next = ymd(t0); c.left = Math.round((t0 - new Date(ymd(new Date()) + 'T00:00:00')) / 864e5); }
   function demoApi(p) {
     if (!demoDB) {
       var t = new Date(), start = new Date(t.getFullYear(), t.getMonth(), t.getDate() - t.getDay());
@@ -4386,6 +4557,12 @@
         topicsArchived: [{ id: 't0', title: '見本：去年の旅のしおり', url: 'https://example.com/old', note: '終わった旅行のリンク', date: '10/02' }],
         topics: [{ id: 't1', title: '見本：旅のしおり', url: 'https://example.com', note: '持ち物と1日ずつの予定', date: '11/19' }, { id: 't2', title: '見本：年末の帰省の相談', url: '', note: '見本の長い文です。12/28の夕方に出て、実家に2泊する案。新幹線は混むので、車で行くなら途中で1回休む。おみやげは前の日に買う。ふたりの昼寝の時間に合わせて出発したい。帰りは12/30の午前。大掃除は帰ってからにするか、出る前に半分だけ済ませるか、決めたい。年賀状は今年は写真入りにする？', date: '11/20' }],
         replies: [{ id: 'r0', target: 'notes:n1', who: 'とと', at: Date.now() - 1200e3, text: '見本の返信：了解、今夜カバンに入れておきます。' }, { id: 'r1', target: 'topics:t2', who: 'まま', at: Date.now() - 1800e3, text: '見本のコメント：出る前に半分だけ大掃除がいいと思う。' }],
+        stock: [{ id: 'kdemo1', name: '洗濯洗剤', cat: 'ドラッグストア', state: 'そろそろ', at: ymd(new Date(Date.now() - 2 * 864e5)), by: 'まま', note: '' }, { id: 'kdemo2', name: 'トイレットペーパー', cat: 'ドラッグストア', state: 'ある', at: ymd(new Date(Date.now() - 9 * 864e5)), by: 'とと', note: '' }, { id: 'kdemo3', name: '犬のごはん', cat: 'ネット', state: 'ある', at: ymd(new Date(Date.now() - 4 * 864e5)), by: 'とと', note: '' }],   /* 見本（架空） */
+        chores: (function () { var dd0 = function (n) { return ymd(new Date(Date.now() + n * 864e5)); };
+          return [{ id: 'cdemo1', task: 'エアコンのフィルター', every: 30, everyLabel: '1か月', last: dd0(-34), lastBy: 'とと', next: dd0(-4), left: -4, who: '', note: '' },
+            { id: 'cdemo2', task: '換気扇の掃除', every: 90, everyLabel: '3か月', last: dd0(-85), lastBy: 'まま', next: dd0(5), left: 5, who: '', note: '' },
+            { id: 'cdemo3', task: '網戸の掃除', every: 182, everyLabel: '半年', last: dd0(-40), lastBy: 'とと', next: dd0(142), left: 142, who: '', note: '' },
+            { id: 'cdemo4', task: '防災リュックの点検', every: 365, everyLabel: '1年', last: dd0(-100), lastBy: 'まま', next: dd0(265), left: 265, who: '', note: '' }]; })(),   /* 見本（架空） */
         shopSuggest: [{ name: '牛乳', qty: '2本', cat: 'お店で買う', note: 'そろそろ（1週ごと）', due: true }, { name: 'バナナ', qty: '1房', cat: 'お店で買う', note: '3回買った', due: false }],
         photosReady: false,
         people: [{ name: 'とと', ink: '#3046A6' }, { name: 'まま', ink: '#A3355D' }], family: { name: '家族', ink: '#2C6B52' },
@@ -4442,7 +4619,23 @@
         if (a === 'setDepart') { var dm0 = minOf(p.time); db.ui.depart = dm0; db.dutiesAll.concat(db.duties).forEach(function (x) { if (x.rel != null) x.t = dm0 - x.rel; }); }
         if (a === 'setDone') { if (p.done) db.done[p.taskId] = true; else delete db.done[p.taskId]; }
         if (a === 'setDoneMany') (p.ids || []).forEach(function (id) { if (p.done) db.done[id] = true; else delete db.done[id]; });
-        if (a === 'setShop') { if (p.checked) db.checked[p.itemId] = true; else delete db.checked[p.itemId]; }
+        if (a === 'setShop') { if (p.checked) db.checked[p.itemId] = true; else delete db.checked[p.itemId];
+          if (p.checked) { var bn = ''; db.shop.groups.forEach(function (g) { g.items.forEach(function (x) { if (x[0] === p.itemId) bn = x[1]; }); }); (db.stock || []).forEach(function (k) { if (k.name === bn && k.state !== 'ある') { k.state = 'ある'; k.at = ymd(new Date()); k.by = 'とと'; } }); } }
+        if (a === 'setStock' || a === 'saveStock') {   /* 見本：「ない」にしたら買い物リストへ（まだ買っていない同じ品名が無ければ） */
+          var kx = a === 'setStock' ? (db.stock || []).filter(function (k) { return k.id === p.id; })[0] : (db.stock || []).filter(function (k) { return k.id === p.item.id; })[0], was = kx ? kx.state : '';
+          if (a === 'saveStock') { if (!kx) { kx = { id: p.item.id, state: p.item.state || 'ある' }; db.stock.push(kx); } kx.name = p.item.name; kx.cat = p.item.cat || ''; kx.note = p.item.note || ''; if (p.item.state) kx.state = p.item.state; }
+          else if (kx) kx.state = p.state;
+          if (kx) { kx.at = ymd(new Date()); kx.by = 'とと'; }
+          if (kx && kx.state === 'ない' && was !== 'ない') {
+            var have0 = false; db.shop.groups.forEach(function (g) { g.items.forEach(function (x) { if (x[1] === kx.name && !db.checked[x[0]]) have0 = true; }); });
+            if (!have0) { var g0 = db.shop.groups[0] || (db.shop.groups[0] = { label: 'お店で買う', items: [] }); g0.items.push(['sk' + Date.now().toString(36), kx.name, '']); return res({ ok: true, added: [kx.name] }); }
+          }
+          return res({ ok: true, added: [] });
+        }
+        if (a === 'deleteStock') db.stock = (db.stock || []).filter(function (k) { return k.id !== p.id; });
+        if (a === 'saveChore') { var cx = (db.chores || []).filter(function (c) { return c.id === p.item.id; })[0]; if (!cx) { cx = { id: p.item.id, last: '', lastBy: '' }; db.chores.push(cx); } cx.task = p.item.task; cx.everyLabel = p.item.every; cx.every = demoEvery(p.item.every); cx.who = p.item.who || ''; cx.note = p.item.note || ''; demoChoreDue(cx); }
+        if (a === 'doneChore') (db.chores || []).forEach(function (c) { if (c.id === p.id) { c.last = ymd(new Date()); c.lastBy = 'とと'; demoChoreDue(c); } });
+        if (a === 'deleteChore') db.chores = (db.chores || []).filter(function (c) { return c.id !== p.id; });
         if (a === 'addNote') db.notes.unshift(p.note);
         if (a === 'pinNews') { /* 画面側で入れ替え済み */ }
         if (a === 'updateNote') db.notes.forEach(function (x) { if (x.id === p.id) x.text = p.text; });
