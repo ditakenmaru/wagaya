@@ -476,7 +476,7 @@ env.ss.getSheetByName('ニュース').data.push(['nx', '', 'Web', 'x', '', '危�
 env.onEdit();
 b3 = post(env, { action: 'boot', session: S, today }).data;
 ok(b3.news.find(n => n.title === '危ないリンク').url === '', 'ニュース：https 以外のリンクは空に');
-ok(b3.api === 41 && b3.v, 'boot に api の版と、変わったかを見る版');
+ok(b3.api === 42 && b3.v, 'boot に api の版と、変わったかを見る版');
 // 日本語の長いデータでもキャッシュの1件100KBを超えない
 {
   const big = 'あ'.repeat(200000);
@@ -937,7 +937,7 @@ ok(b3.api === 41 && b3.v, 'boot に api の版と、変わったかを見る版'
   const log = (email, nonce) => { e.token = { iss: 'accounts.google.com', aud: 'cid', email, email_verified: 'true', exp: Date.now() / 1000 + 600, nonce }; return post(e, { action: 'login', idToken: 'x', nonce }).session; };
   const T = log('p1@example.com', 'a1'), M = log('p2@example.com', 'a2');
   const bt = post(e, { action: 'boot', session: T, today }).data;
-  ok(bt.api === 41 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
+  ok(bt.api === 42 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
   ok(!JSON.stringify(bt).includes(e.props.vapidPrivate), '通知: 秘密の鍵はbootに出さない');
   ok(post(e, { action: 'pushSub', session: M, sub: { endpoint: 'https://evil.example.com/x/12345678' } }).code === 'bad_request', '通知: 知らない届け先は断る');
   const epM = 'https://web.push.apple.com/QAbc-123_xyz456', epT = 'https://web.push.apple.com/QTto-999_abc000';
@@ -1249,7 +1249,7 @@ ok(b2.code === 'no_session', 'logout');
   // boot：旗は人1だけ。中身・IDは boot に入らない
   const bt = post(e, { action: 'boot', session: T, today: '2026-12-15' }).data, bm = post(e, { action: 'boot', session: M, today: '2026-12-15' }).data;
   ok(bt.canResearch === true && !('canResearch' in bm) && !/RSID_TEST|ひみつ/.test(JSON.stringify(bm)) && !/RSID_TEST|ひみつ/.test(JSON.stringify(bt)), '調べもの: boot の旗は人1だけ。ID・中身は boot に入らない');
-  ok(bt.api === 41, '調べもの: API の版は 41');
+  ok(bt.api === 42, '調べもの: API の版は 42');
   // 置いた物（90秒）と fresh
   { e.gviz = null; const c1 = R(T, true); ok(c1.ok && c1.research.items[0].title === 'ひみつの見出し' && e.gviz === null, '調べもの: 置いた物を使う時はシートを読まない');
     e.researchCsv = HEAD + '"2026-12-15","調べもの","2 お金","新しい見出し","","","",""\n';
@@ -1383,6 +1383,91 @@ ok(b2.code === 'no_session', 'logout');
   ok(g.goals.checks.length === 1 && g.goals.checks[0].fun === 5 && g.goals.checks[0].rest === 'はい', '振り返り: 読める');
   ok(post(e, { action: 'saveCheck', session: T, item: { week: '12/14', fun: 3 } }).code === 'bad_request' && post(e, { action: 'saveCheck', session: T, item: { week: '2026-12-13', fun: 3 } }).code === 'bad_request' && post(e, { action: 'saveCheck', session: T, item: { week: '2026-12-14', fun: 6 } }).code === 'bad_request' && post(e, { action: 'saveCheck', session: T, item: { week: '2026-12-14', fun: 3, push: 'たぶん' } }).code === 'bad_request', '振り返り: 週（月曜でない）・数・答えが変なら bad_request');
   ok(post(e, { action: 'goals', session: 'deadbeef' }).code === 'no_session', '目標: 鍵なしは no_session');
+}
+// ---- API 42：家にあるか・たまの家事・上書きの見張り（版）・一度だけ・Muse への指示（中身は架空） ----
+{
+  const e = makeEnv({ '設定': [['項目', '値', '説明'], ['クライアントID', 'cid', ''], ['人1のメール', 'p1@example.com', ''], ['人2のメール', 'p2@example.com', '']] });
+  e.setup();
+  const log = (email, nonce) => { e.token = { iss: 'accounts.google.com', aud: 'cid', email, email_verified: 'true', exp: Date.now() / 1000 + 600, nonce }; return post(e, { action: 'login', idToken: 'x', nonce }).session; };
+  const T = log('p1@example.com', 'k1'), M = log('p2@example.com', 'k2');
+  const boot = (sess) => post(e, { action: 'boot', session: sess, today, fresh: true }).data;
+  let B = boot(T);
+  ok(Array.isArray(B.stock) && B.stock.length === 0 && Array.isArray(B.chores), '在庫: boot に stock と chores（空）');
+  // 在庫
+  let r = post(e, { action: 'saveStock', session: T, item: { id: 'k1', name: '見本の洗剤', cat: 'ドラッグストア', state: 'ある' } });
+  ok(r.ok && r.rv && e.ss.getSheetByName('在庫'), '在庫: 足せる（シートが無くても作る）');
+  ok(post(e, { action: 'saveStock', session: T, item: { id: 'k2', name: '見本の洗剤 ' } }).code === 'exists', '在庫: 同じ品名は2つ作らない');
+  r = post(e, { action: 'setStock', session: M, id: 'k1', state: 'ない' });
+  ok(r.ok && r.added.length === 1 && r.added[0] === '見本の洗剤', '在庫: 「ない」にすると買い物リストへ');
+  B = boot(T);
+  const item = B.shop.groups.flatMap(g => g.items).find(x => x[1] === '見本の洗剤');
+  ok(item && B.stock[0].state === 'ない' && B.stock[0].by === 'まま', '在庫: 状態と誰が変えたか');
+  ok(post(e, { action: 'setStock', session: T, id: 'k1', state: 'ない' }).added.length === 0, '在庫: もう「ない」なら2回は足さない');
+  post(e, { action: 'setStock', session: T, id: 'k1', state: 'そろそろ' });
+  ok(post(e, { action: 'setStock', session: T, id: 'k1', state: 'ない' }).added.length === 0, '在庫: まだ買っていない同じ品名がリストにあれば足さない');
+  ok(post(e, { action: 'setStock', session: T, id: 'k1', state: 'たぶん' }).code === 'bad_request', '在庫: 状態は3つだけ');
+  post(e, { action: 'setShop', session: T, week: B.shop.week, itemId: item[0], checked: true });
+  ok(boot(T).stock[0].state === 'ある', '在庫: 買い物リストで「買った」にすると「ある」に戻る');
+  // 版（上書きの見張り）
+  B = boot(T);
+  const rv0 = B.stock[0].rv;
+  ok(post(e, { action: 'saveStock', session: M, item: { id: 'k1', name: '見本の洗剤', cat: '見本の店', rv: rv0 } }).ok, '版: 今の版なら直せる');
+  ok(post(e, { action: 'saveStock', session: T, item: { id: 'k1', name: '見本の洗剤', cat: '別の店', rv: rv0 } }).code === 'stale', '版: 相手が先に直していたら stale で断る');
+  ok(boot(T).stock[0].cat === '見本の店', '版: 断った時は何も書かない');
+  ok(post(e, { action: 'saveStock', session: T, item: { id: 'k1', name: '見本の洗剤', cat: '別の店' } }).ok, '版: 版を送らない古い画面は今まで通り通す');
+  ok(post(e, { action: 'saveDuty', session: T, duty: { id: 'dv1', task: '見本の家事', time: '9:00', who: 'とと' } }).ok, '版: 担当を足す');
+  const dv = boot(T).dutiesAll.find(d => d.id === 'dv1');
+  const r1 = post(e, { action: 'saveDuty', session: M, duty: { id: 'dv1', task: '見本の家事（直した）', time: '9:00', who: 'とと', rv: dv.rv } });
+  ok(r1.ok && r1.rv && r1.rv !== dv.rv, '版: 直すと新しい版が返る');
+  ok(post(e, { action: 'saveDuty', session: T, duty: { id: 'dv1', task: '見本の家事（古い）', time: '9:00', who: 'とと', rv: dv.rv } }).code === 'stale', '版: 担当も古い版では断る');
+  ok(post(e, { action: 'saveDuty', session: M, duty: { id: 'dv1', task: '見本の家事（続けて）', time: '9:00', who: 'とと', rv: r1.rv } }).ok, '版: 返った版で続けて直せる');
+  { const rvA = boot(T).dutiesAll.find(d => d.id === 'dv1').rv;
+    const du = e.ss.getSheetByName('担当'); du.data[0].push('持ち主のメモ列'); du.data.forEach((rw, i) => { if (i) rw[du.data[0].length - 1] = i === 1 ? '=NOW()' : ''; }); e.bump();
+    const rvB = boot(T).dutiesAll.find(d => d.id === 'dv1').rv;
+    ok(rvA === rvB && post(e, { action: 'saveDuty', session: M, duty: { id: 'dv1', task: '見本の家事（列を足した後）', time: '9:00', who: 'とと', rv: rvA } }).ok, '版: 持ち主が列を足しても版は変わらず、止まらない'); }
+  { const k0 = boot(T).stock[0]; post(e, { action: 'setStock', session: M, id: k0.id, state: 'ない' });
+    ok(post(e, { action: 'saveStock', session: T, item: { id: k0.id, name: k0.name, cat: k0.cat, note: '見本のメモ', rv: k0.rv } }).ok, '版: 在庫の状態が変わっただけなら、品名やメモの直しは止めない'); }
+  const mr = post(e, { action: 'saveMenu', session: T, menu: { date: today, dish: '見本の料理' } });
+  ok(mr.ok && mr.rv && post(e, { action: 'saveMenu', session: M, menu: { date: today, dish: '見本の別の料理', rv: 'xxxxxxxxxx' } }).code === 'stale', '版: 献立も古い版では断る');
+  ok(boot(T).menu.find(m => m.date === today).rv === mr.rv, '版: boot の献立の版と返った版がそろう');
+  // 一度だけ
+  const sh = e.ss.getSheetByName('買い物');
+  const wk = n => { const t = new Date(B.shop.week + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() - 7 * n); return t.toISOString().slice(0, 10); };
+  const hd = sh.data[0], col = h => hd.indexOf(h);
+  [[2, '見本の牛乳', ''], [1, '見本の牛乳', ''], [3, '見本の電池', true], [1, '見本の電池', true]].forEach((x, i) => { const row = []; row[col('週')] = wk(x[0]); row[col('id')] = 'once' + i; row[col('分類')] = '店'; row[col('品名')] = x[1]; row[col('量')] = ''; row[col('一度だけ')] = x[2]; sh.data.push(row.map(v => v === undefined ? '' : v)); });
+  e.bump();
+  const sg = boot(T).shopSuggest.map(x => x.name);
+  ok(sg.includes('見本の牛乳') && !sg.includes('見本の電池'), '一度だけ: 「買うかも」の周期に数えない');
+  ok(post(e, { action: 'saveShop', session: T, item: { id: 'once0', name: '見本の牛乳', qty: '', cat: '店', once: true } }).ok && sh.data.find(rw => rw[col('id')] === 'once0')[col('一度だけ')] === true, '一度だけ: 画面から印を付けられる');
+  post(e, { action: 'saveShop', session: T, item: { id: 'once0', name: '見本の牛乳', qty: '1本', cat: '店' } });
+  ok(sh.data.find(rw => rw[col('id')] === 'once0')[col('一度だけ')] === true, '一度だけ: once を送らない古い画面では印を消さない');
+  // たまの家事
+  ok([['2週', 14], ['半年', 182], ['1年', 365], ['45日', 45], ['３か月', 90], ['', 30]].every(x => e.everyDays(x[0]) === x[1]), 'たまの家事: 間隔の読み方');
+  const old = (n => { const t = new Date(today + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() - n); return t.toISOString().slice(0, 10); });
+  ok(post(e, { action: 'saveChore', session: T, item: { id: 'c1', task: '見本の換気扇', every: '3か月', last: old(100) } }).ok && post(e, { action: 'saveChore', session: T, item: { id: 'c2', task: '見本のフィルター', every: '1年', last: old(10) } }).ok && post(e, { action: 'saveChore', session: M, item: { id: 'c3', task: '見本の網戸', every: '半年' } }).ok, 'たまの家事: 足せる');
+  let C = boot(T).chores;
+  ok(C[0].id === 'c3' && C[0].left == null && C[1].id === 'c1' && C[1].left === -10 && C[2].left === 355, 'たまの家事: 記録なし→過ぎた→先の順');
+  ok(post(e, { action: 'doneChore', session: M, id: 'c1' }).ok && boot(T).chores.find(x => x.id === 'c1').left === 90 && boot(T).chores.find(x => x.id === 'c1').lastBy === 'まま', 'たまの家事: やったで最後の日が今日に');
+  ok(post(e, { action: 'doneChore', session: M, id: 'c1', date: '2999-01-01' }).code === 'bad_request', 'たまの家事: 先の日はやったにできない');
+  ok(post(e, { action: 'deleteChore', session: T, id: 'c2' }).ok && boot(T).chores.length === 2, 'たまの家事: 消せる');
+  // Muse
+  e.promptAnswer = 'とと'; e.museNewKey();
+  const K = (e.dialog.match(/wgk_[0-9a-f]{64}/) || [])[0];
+  const mp = o => post(e, Object.assign({ action: 'muse', key: K }, o));
+  let g = mp({ op: 'guide' });
+  ok(g.ok && g.from === 'sheet' && g.always.length >= 5 && g.check.length >= 2 && e.ss.getSheetByName('Museへの指示').data.length === 12, 'Muse: guide は setup で入れた指示（シート）を返す');
+  e.ss.getSheetByName('Museへの指示').data.push([99, 'いつも', '見本：足した決まり']);
+  e.bump();
+  ok(mp({ op: 'guide' }).always.slice(-1)[0] === '見本：足した決まり', 'Muse: シートで直した指示がそのまま届く');
+  let s1 = mp({ op: 'stock.set', name: '見本のティッシュ', state: 'ない' });
+  ok(s1.ok && s1.created && s1.added[0] === '見本のティッシュ', 'Muse: stock.set で作って、ないなら買い物へ');
+  ok(mp({ op: 'stock.set', name: '見本のティッシュ', state: 'そろそろ' }).created === false && mp({ op: 'stock.set', name: 'x', state: '少し' }).code === 'bad_request', 'Muse: 2回目は直す。状態は3つだけ');
+  const L = mp({ op: 'list' });
+  ok(L.stock.some(x => x.name === '見本のティッシュ' && x.state === 'そろそろ') && L.chores.length === 2, 'Muse: list に stock と chores');
+  const ck = mp({ op: 'check' });
+  ok(ck.ok && ck.failed.length === 0 && ck.stockLow.some(x => x.name === '見本のティッシュ') && ck.chores.some(x => x.task === '見本の網戸'), 'Muse: check で定期確認の中身');
+  ok(mp({ op: 'undo', id: s1.id }).ok && !mp({ op: 'list' }).stock.some(x => x.name === '見本のティッシュ'), 'Muse: 作った在庫は undo で消せる');
+  ok(JSON.stringify(mp({ op: 'help' }).ops).includes('stock.set'), 'Muse: help に stock.set');
 }
 console.log(fails ? fails + ' NG' : 'ALL OK');
 process.exit(fails ? 1 : 0);
