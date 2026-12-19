@@ -21,7 +21,7 @@ with sync_playwright() as p:
     ok(pg.locator('#sec-research').is_visible(), '人1: タブを開くと調べものが出る')
     pg.screenshot(path='/tmp/research.png', full_page=True)
     sec = pg.locator('[data-sec="research"]'); t = sec.inner_text()
-    ok(pg.locator('#sec-research').bounding_box()['y'] < pg.locator('#sec-news').bounding_box()['y'], '人1: 調べものはニュースの上')
+    ok(not pg.locator('#sec-news').is_visible() and sec.locator('[data-rs-pick]').count() == 2 and 'ピックアップ' in t, '人1: ニュースは別に出さず、調べものの「ピックアップ」に2件（v131）')
     ok(sec.locator('[data-rs-act]').count() == 3 and sec.locator('[data-rs-dot]').count() == 3, '人1: アクションのある物が3件、どれも未読の印')
     ok(sec.locator('[data-rs-info]').count() == 2 and '次の一手につながる' in t and 'テーマの情報' in t, '人1: テーマの情報は下に2件')
     ok(t.index('次の一手につながる') < t.index('テーマの情報'), '人1: アクションが上、テーマの情報が下')
@@ -50,7 +50,7 @@ with sync_playwright() as p:
     seen = pg.evaluate("localStorage.getItem('demo.rsSeen')")
     ok(seen and '見本' not in seen and 'rdemo1' in seen, '人1: 端末に覚えるのは id だけ（%s）' % seen)
     # テーマの切り替え
-    ok(sec.locator('[data-rs-chip]').count() == 4, '人1: テーマの切り替え（すべて＋3テーマ）')
+    ok(sec.locator('[data-rs-chip]').count() == 5, '人1: テーマの切り替え（すべて＋3テーマ＋ピックアップ）')
     sec.locator('[data-rs-chip]', has_text='仕事').click(); pg.wait_for_timeout(400)
     ok(sec.locator('[data-rs-act]').count() == 1 and sec.locator('[data-rs-info]').count() == 1 and '朝の散歩' not in sec.inner_text(), '人1: テーマで絞れる')
     sec.locator('[data-rs-archive]').click(); pg.wait_for_timeout(300)

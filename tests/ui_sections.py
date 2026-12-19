@@ -127,9 +127,9 @@ async def main():
         print('outing planned:', 'に行く' in t and 'やめる' in t)
         await page.screenshot(path='/tmp/s_weekend.png')
 
-        # ニュースは見る人＝人1（見本は とと でログイン → 出る）
+        # ニュースは人1だけ。v131 から調べものの「ピックアップ」に入る（別のセクションは出さない）
         await go('ニュース')
-        print('news visible for p1:', await page.locator('[data-sec=news]').is_visible())
+        print('news in research for p1:', await page.locator('[data-rs-pick]').count() == 2 and not await page.locator('[data-sec=news]').is_visible())
         print('errors:', errs)
         await b.close()
 
