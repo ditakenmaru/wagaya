@@ -1490,6 +1490,22 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
         </div>
         <sc-if value="{{rs.infoMore.show}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{rs.infoMore.go}}" class="btn-link" style="align-self: flex-start; min-height: 44px; margin: -4px 0 0 20px; padding: 0; font-size: var(--t-sub)">{{rs.infoMore.label}}</button></sc-if>
       </sc-if>
+      <sc-if value="{{rs.hasPicks}}" hint-placeholder-val="{{ false }}">
+        <h3 style="margin: 8px 0 0; padding: 0 20px; font-size: var(--t-sub); font-weight: 700; color: var(--label2)">ピックアップ</h3>
+        <div data-rs-picks="1" style="margin: 0 16px; background: var(--card); border-radius: var(--r-card); overflow: hidden">
+          <sc-for list="{{rs.picks}}" as="rp" hint-placeholder-count="2">
+            <div data-rs-pickrow="1" style="{{rp.wrapStyle}}">
+            <button type="button" data-rs-pick="1" aria-label="{{rp.aria}}" onClick="{{rp.tap}}" style="{{rp.rowStyle}}">
+              <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+                <span style="font-size: var(--t-sub); font-weight: 600; line-height: 1.45; overflow-wrap: anywhere">{{rp.title}}</span>
+                <span style="font-size: var(--t-cap); color: var(--label2)">{{rp.metaLine}}</span>
+              </span>
+                          </button>
+            <sc-if value="{{rp.canPin}}" hint-placeholder-val="{{ false }}"><button type="button" data-rs-pickpin="1" aria-label="{{rp.pinLabel}}" aria-pressed="{{rp.pinPressed}}" onClick="{{rp.pin}}" style="flex-shrink: 0; width: 44px; height: 44px; margin-right: 4px; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: var(--r-btn); background: transparent; cursor: pointer; color: var(--label2)"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="{{rp.pinFill}}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16v5M9 3h6l-1 6 3 3v2H7v-2l3-3z"></path></svg></button></sc-if>
+            </div>
+          </sc-for>
+        </div>
+      </sc-if>
       <sc-if value="{{rs.empty}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 0 20px; font-size: var(--t-sub); color: var(--label2); line-height: 1.6">{{rs.emptyMsg}}</p></sc-if>
       <sc-if value="{{rs.past.show}}" hint-placeholder-val="{{ false }}">
         <button type="button" data-rs-archive="1" aria-expanded="{{rs.past.expanded}}" onClick="{{rs.past.toggle}}" class="btn-link" style="align-self: flex-start; min-height: 44px; margin-left: 20px; padding: 0; font-size: var(--t-sub)">{{rs.past.label}}</button>
@@ -2150,7 +2166,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=130"></script>
-<script src="app.js?v=130"></script>
+<script src="config.js?v=131"></script>
+<script src="app.js?v=131"></script>
 </body>
 </html>

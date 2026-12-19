@@ -2974,7 +2974,7 @@
     var goals = [{ id: 'all', label: 'すべて' }].concat(D.goals || []);
     /* 調べもの（人1だけ。見るだけ）：夜の調べものとテーマのニュースの「見出しと要点」。中身は research API（人1の鍵だけ）から読む。
        アクション（次の一手）のある物を上に出し、未読の印と下のタブの数字はそれだけに付ける。テーマの情報は下に小さく。8日より前は「過去の分」へ */
-    var R0 = st.research, rs = { ok: false, hasMsg: false, msg: '', updatedLabel: '', hasChips: false, chips: [], acts: [], infos: [], hasActs: false, hasInfos: false, hasUnread: false, unread: 0, asks: [], hasAsks: false, waiting: 0, askHead: '',
+    var R0 = st.research, rs = { ok: false, hasMsg: false, msg: '', updatedLabel: '', hasChips: false, chips: [], acts: [], infos: [], picks: [], hasPicks: false, hasActs: false, hasInfos: false, hasUnread: false, unread: 0, asks: [], hasAsks: false, waiting: 0, askHead: '',
       infoMore: { show: false, label: '', go: function () {} }, past: { show: false, open: false, expanded: 'false', label: '', items: [], toggle: function () {}, more: { show: false, label: '', go: function () {} } }, reload: function () {}, readAll: function () {} };
     if (D.canResearch) {
       rs.reload = function () { if (!self._rsRun) self.loadResearch(true); USAGE.add('act:research_reload'); };
@@ -3042,13 +3042,16 @@
       var rThemes = []; rAll.forEach(function (x) { if (x.theme && rThemes.indexOf(x.theme) < 0) rThemes.push(x.theme); });
       var rNum = function (t) { var m = String(t).match(/^\s*(\d+)/); return m ? Number(m[1]) : 999; };
       rThemes.sort(function (a, b) { return (rNum(a) - rNum(b)) || (a < b ? -1 : a > b ? 1 : 0); });
-      var rTheme = rThemes.indexOf(st.rsTheme) >= 0 ? st.rsTheme : 'all';
+      /* ピックアップ（v131。2026-12-19 持ち主の判断）：Muse が足すニュース（WAGAYA DB の「ニュース」）も、調べものの中の1つの区切りとして出す。
+         別のセクション「ニュース」は人1には出さない。押すと今までどおりニュースの詳細（コメント・ピン留め）が開く */
+      var rPicks = D.news || [];
+      var rTheme = st.rsTheme === '_pick' && rPicks.length ? '_pick' : rThemes.indexOf(st.rsTheme) >= 0 ? st.rsTheme : 'all';
       /* v120（デザイナー役の見直し）：札の名前は頭の数字を外す。数は「未読のアクション」だけ（0 は出さない）。この1週間の物が無いテーマは字を薄く */
       var rThemeLabel = function (t) { return String(t || '').replace(/^\s*\d+\s*/, '') || String(t || ''); };
-      rs.hasChips = rThemes.length > 1;
-      rs.chips = [{ id: 'all', label: 'すべて' }].concat(rThemes.map(function (t) { return { id: t, label: rThemeLabel(t) }; })).map(function (c) {
+      rs.hasChips = rThemes.length + (rPicks.length ? 1 : 0) > 1;
+      rs.chips = [{ id: 'all', label: 'すべて' }].concat(rThemes.map(function (t) { return { id: t, label: rThemeLabel(t) }; }), rPicks.length ? [{ id: '_pick', label: 'ピックアップ' }] : []).map(function (c) {
         var on = c.id === rTheme, inT = function (x) { return c.id === 'all' || x.theme === c.id; };
-        var cnt = rAll.filter(function (x) { return inT(x) && rUnread(x); }).length, live = rAll.some(function (x) { return inT(x) && rLive(x); });
+        var cnt = rAll.filter(function (x) { return inT(x) && rUnread(x); }).length, live = c.id === '_pick' || rAll.some(function (x) { return inT(x) && rLive(x); });
         return { label: c.label, count: cnt, hasCount: cnt > 0, pressed: on ? 'true' : 'false', aria: c.label + (cnt ? '（未読 ' + cnt + '件）' : ''),
           pick: function () { self.setState({ rsTheme: c.id, rsOpen: {}, rsInfoAll: false, rsPastOpen: false, rsPastAll: false }); USAGE.add('act:research_theme'); },
           style: 'flex-shrink: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: var(--r-chip); border: none; font-size: var(--t-sub); font-weight: 700; cursor: pointer; transition: background .2s, color .2s; ' + (on ? 'background: var(--accent-bg); color: #FFFFFF' : 'background: var(--card); color: ' + (live ? 'var(--label)' : 'var(--label2)')),
@@ -3110,7 +3113,19 @@
       rs.readAll = function () { self.markResearch(rActs.filter(rUnread).map(function (x) { return x.id; })); self.setState({ rsTick: (self.state.rsTick || 0) + 1 }); USAGE.add('act:research_readall'); };
       rs.infos = (st.rsInfoAll ? rInfos : rInfos.slice(0, 8)).map(rVM); rs.hasInfos = rInfos.length > 0;
       rs.infoMore = { show: !st.rsInfoAll && rInfos.length > 8, label: 'テーマの情報をすべて見る（' + rInfos.length + '件）', go: function () { self.setState({ rsInfoAll: true }); } };
-      rs.empty = rs.ok && rAll.length > 0 && !rActs.length && !rInfos.length;
+      var rPickOk = self.pinNewsOk(), rPickList = rTheme === '_pick' ? rPicks.concat(D.newsPast || []) : rTheme === 'all' ? rPicks : [];   /* 「ピックアップ」を選んだ時だけ過去のニュースも */
+      rs.picks = rPickList.map(function (n, i) {
+        var md = (function (d) { var m = String(d || '').match(/^\d{4}-(\d{2})-(\d{2})/); return m ? Number(m[1]) + '/' + Number(m[2]) : String(n.date || ''); })(n.nd);
+        var cm = rCount['news:' + n.id];
+        return { title: n.title, metaLine: [n.from, md, cm ? 'コメント' + cm + '件' : ''].filter(String).join('・'), aria: n.title + '（詳細を開く）',
+          tap: function () { self.openDetail('news', n.id); USAGE.add('act:research_pick'); },
+          canPin: rPickOk, pinPressed: n.pin ? 'true' : 'false', pinLabel: (n.pin ? 'ピン留めを外す：' : 'ピン留めする：') + n.title, pinFill: n.pin ? 'currentColor' : 'none',
+          pin: function () { self.pinNewsById(n.id, !n.pin); },
+          wrapStyle: 'display: flex; align-items: center' + (i > 0 ? '; border-top: 1px solid var(--sep)' : ''),
+          rowStyle: 'display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 12px 16px; border: none; background: transparent; text-align: left; cursor: pointer; color: var(--label); font: inherit; flex: 1; min-width: 0' };
+      });
+      rs.hasPicks = rs.picks.length > 0;
+      rs.empty = rs.ok && rAll.length > 0 && !rActs.length && !rInfos.length && !rs.hasPicks && rTheme !== '_pick';
       rs.emptyMsg = rPast.length ? 'この1週間の新しい物はありません。' : 'このテーマの物は、まだありません。';
       var rPastOpen = !!st.rsPastOpen, rPastN = st.rsPastAll ? rPast.length : Math.min(rPast.length, 20);
       rs.past = { show: rPast.length > 0, open: rPastOpen, expanded: rPastOpen ? 'true' : 'false', label: rPastOpen ? '過去の分を閉じる ⌃' : '過去の分（' + rPast.length + '件）⌄',
@@ -3560,6 +3575,7 @@
       return (ra - rb) || (a[1] - b[1]);
     }).forEach(function (a, i) { rankOf[a[0]] = i; });
     var visOf = {}; shown.forEach(function (x) { visOf[x.c.key] = x.vis && !(x.c.key === 'life' && !life.has) && ((isHome && x.c.key !== 'health' && x.c.key !== 'research' && x.c.key !== 'life' && x.c.key !== 'goals' && x.c.key !== 'asks') || (tabOf(x.c) === curTab && !(isHome && x.c.key === 'research'))); });   /* 健康はホームには出さず、自分のタブだけ */
+    if (D.canResearch && 'news' in visOf) visOf.news = false;   /* v131：人1はニュースを調べものの「ピックアップ」で見る（同じ物を2か所に出さない） */
     SEC_DEF.map(function (d) { return d[0]; }).concat(shown.map(function (x) { return x.c.key; }).filter(function (k) { return !SEC_DEF.some(function (d) { return d[0] === k; }); })).forEach(function (k) {
       if (!(k in visOf)) return;
       var o2 = { key: k, vis: !!visOf[k], wrapStyle: visOf[k] ? 'order: ' + rankOf[k] : 'display: none' };
