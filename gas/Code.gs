@@ -18,7 +18,7 @@ var TZ = 'Asia/Tokyo';
 var DOWS = ['日', '月', '火', '水', '木', '金', '土'];
 var SESSION_DAYS = 180;
 var SNAP_SECONDS = 600;   // まとめたデータを覚えておく時間（予定・写真の更新の目安）
-var API_VERSION = 42;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
+var API_VERSION = 43;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
 var BACKUP_KEEP = 8;      // バックアップを何週分残すか
 
 /* 各シートの見出し（setupで足りない列を足すのに使う。並べ替えは自由） */
@@ -1103,6 +1103,7 @@ function pinNews(id, pin, me) {
     var r = rows[i];
     if (!text(r['見出し']) || idOf(r, ['見出し']) !== id) continue;
     setCells('ニュース', r._row, { 'ピン': (pin === true || pin === 'true') ? 'TRUE' : '' });
+    newsExportSafe();   /* ピン留めはピックアップのファイルにも写す（30日より古くても残す印） */
     return { ok: true };
   }
   return { ok: false, code: 'not_found' };
@@ -2054,6 +2055,26 @@ function lifeFromAnswer(rid, what, from) {
   lifeExportSafe();
   return nid;
 }
+/* ピックアップ（v131・API 43。2026-12-19 持ち主の決定）：Muse が足したニュースを「Futable_ピックアップ.csv」に写す（直近30日・新しい順。共有先は判断の返事と同じ）。
+   夜の取り込みが読み、各テーマの問いに使えそうな物を、案に磨いて受け取り箱へ入れる（夜の側の手順は docs/research.md）。写せなくてもニュースは残す（次に足した時に写し直す） */
+var NEWS_EXPORT_DAYS = 30;
+function newsExportSafe() {
+  try { return exportNews() ? { ok: true } : { ok: false, why: 'no_target' }; }
+  catch (e) { console.warn('ピックアップを写せなかった: ' + (e && e.message)); return { ok: false, why: 'drive' }; }
+}
+function exportNews() {
+  _tables['ニュース'] = null; delete _tables['ニュース'];
+  var cut = ymd(new Date(Date.now() - NEWS_EXPORT_DAYS * 864e5)), names = Object.create(null);
+  rowsOf('中期').forEach(function (r) { if (text(r['名前'])) names[idOf(r, ['名前'])] = text(r['名前']); });
+  var head = ['id', '日付', '中期', '発信元', '見出し', 'なぜ今', '本文', 'URL', 'ピン'];
+  var rows = rowsOf('ニュース').filter(function (r) { return text(r['見出し']); }).map(function (r) {
+    var d = r['日付'] instanceof Date ? ymd(r['日付']) : text(r['日付']).slice(0, 10);
+    var g = text(r['中期ID']).split(/[,、\s]+/).filter(String).map(function (k) { return names[k] || k; }).join('、');
+    return [idOf(r, ['見出し']), d, g, text(r['発信元']), text(r['見出し']), text(r['なぜ今']), text(r['本文']), safeUrl(text(r['URL'])), truthy(r['ピン']) ? 'ピン' : ''];
+  }).filter(function (x) { return x[1] >= cut || x[8]; }).sort(function (a, b) { return a[1] < b[1] ? 1 : a[1] > b[1] ? -1 : 0; });
+  var csv = '\ufeff' + [head.map(csvCell).join(',')].concat(rows.map(function (r) { return r.map(csvCell).join(','); })).join('\r\n') + '\r\n';
+  return shareCsv('newsFile', 'Futable_ピックアップ.csv', 'Futable のピックアップニュース（人1だけが見る）。アプリが上書きする', csv);
+}
 function lifeExportSafe() { try { exportLife(); } catch (e) { console.warn('ライフイベントを写せなかった: ' + (e && e.message)); } }
 function exportLife() {
   _tables['ライフイベント'] = null; delete _tables['ライフイベント'];
@@ -2376,7 +2397,8 @@ var MUSE_OPS = {
     if (!d || dd > 1 || dd < -60) d = today;   /* 未来や大昔の日付で並びの先頭に居座らせない */
     var id = museId('m');
     appendObj('ニュース', { id: id, '中期ID': goals, '出どころ': 'Muse', '発信元': one(q.from, 30), '日付': d, '見出し': title, 'なぜ今': one(q.why, 80), '本文': one(q.body, 300), 'URL': url });
-    return { ok: true, id: id, log: [['ニュース', id, title]] };
+    var ex = newsExportSafe();
+    return { ok: true, id: id, exported: ex.ok, why: ex.why, log: [['ニュース', id, title]] };   /* exported:false なら夜の側にまだ届かない（why：no_target＝共有先が空・drive＝写せなかった） */
   },
   'decision.add': function (q, me) {
     var id = museId('q');
