@@ -586,11 +586,12 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
       <h2 id="sec-decide" style="margin: 0; font-size: var(--t-title); font-weight: 700">{{title.decide}}</h2>
       <button type="button" onClick="{{addDecision}}" aria-label="相談を足す" class="btn btn-tint" style="min-height: 44px; padding: 0 16px; font-size: var(--t-foot)">＋ 相談</button>
     </div>
+    <sc-if value="{{hasDecTurn}}" hint-placeholder-val="{{ false }}"><p data-dec-turnline="1" style="margin: -4px 4px 0; font-size: var(--t-foot); color: var(--label2)">{{decTurn}}</p></sc-if>
     <div class="strip" role="list" aria-label="{{title.decide}}（横にスライド）" style="display: flex; align-items: flex-start; gap: 12px; overflow-x: auto; margin: 0 -16px; padding: 4px 16px 12px; scroll-snap-type: x mandatory; scroll-padding-left: 16px; overscroll-behavior-x: contain; scrollbar-width: none">
     <sc-for list="{{decisions}}" as="dc" hint-placeholder-count="1">
       <article role="listitem" class="dcard" style="{{dc.cardStyle}}">
         <div class="dhead" style="{{dc.headStyle}}">
-          <button type="button" onClick="{{dc.edit}}" style="flex: 1; min-width: 0; padding: 0; border: none; background: transparent; text-align: left; color: inherit; cursor: pointer"><span style="{{dc.qStyle}}">{{dc.q}}</span></button><sc-if value="{{dc.isNew}}" hint-placeholder-val="{{ false }}"><span data-new="1" style="flex-shrink: 0; align-self: center; padding: 2px 8px; border-radius: var(--r-chip); background: var(--attn); color: var(--label); font-size: var(--t-cap); font-weight: 700; animation: pop .4s ease-out">{{dc.newLabel}}</span></sc-if>
+          <button type="button" onClick="{{dc.edit}}" style="flex: 1; min-width: 0; padding: 0; border: none; background: transparent; text-align: left; color: inherit; cursor: pointer"><span style="{{dc.qStyle}}">{{dc.q}}</span></button><sc-if value="{{dc.turn}}" hint-placeholder-val="{{ false }}"><span data-dec-turn="1" data-new="{{dc.newFlag}}" style="flex-shrink: 0; align-self: flex-start; padding: 2px 8px; border-radius: var(--r-chip); background: rgba(255,255,255,.28); box-shadow: inset 0 0 0 1px rgba(255,255,255,.7); font-size: var(--t-cap); font-weight: 700">あなたの番</span></sc-if><sc-if value="{{dc.showNew}}" hint-placeholder-val="{{ false }}"><span data-new="1" style="flex-shrink: 0; align-self: center; padding: 2px 8px; border-radius: var(--r-chip); background: var(--attn); color: var(--label); font-size: var(--t-cap); font-weight: 700; animation: pop .4s ease-out">{{dc.newLabel}}</span></sc-if>
           <sc-if value="{{dc.hasDue}}" hint-placeholder-val="{{ true }}"><span style="flex-shrink: 0; font-size: var(--t-cap); font-weight: 700; color: var(--attn-ink)">{{dc.due}}まで</span></sc-if>
         </div>
         <sc-if value="{{dc.hasNote}}" hint-placeholder-val="{{ false }}"><p style="{{dc.noteStyle}}"><sc-rich value="{{dc.note}}}"></sc-rich></p><sc-if value="{{dc.noteLong}}" hint-placeholder-val="{{ false }}"><button type="button" aria-expanded="{{dc.noteOpenAria}}" onClick="{{dc.noteToggle}}" class="btn-link dnote-btn" style="align-self: flex-start; min-height: 44px; padding: 0; border: none; background: transparent; color: var(--accent); font-size: var(--t-sub); font-weight: 600; cursor: pointer">{{dc.noteLabel}}</button></sc-if></sc-if>
@@ -2166,7 +2167,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=131"></script>
-<script src="app.js?v=131"></script>
+<script src="config.js?v=132"></script>
+<script src="app.js?v=132"></script>
 </body>
 </html>
