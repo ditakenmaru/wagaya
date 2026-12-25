@@ -156,6 +156,17 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
 @keyframes tickA{0%{opacity:0;transform:translateY(-60%)}100%{opacity:1;transform:none}}
 @keyframes tickB{0%{opacity:0;transform:translateY(-60%)}100%{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){[data-sec="health"] *{animation:none!important}}
+/* 歩数の図の吹き出し（v134。Apple のヘルスケアの棒を押した時） */
+[data-hl-chart] .hl-tip{position:absolute;z-index:2;display:flex;flex-direction:column;gap:0;padding:8px 16px;border-radius:12px;background:linear-gradient(var(--fill),var(--fill)),var(--card);white-space:nowrap;pointer-events:none;opacity:0;transform:translateY(4px) scale(.96);transform-origin:50% 100%;transition:opacity .16s ease-out,transform .16s ease-out}
+[data-hl-chart] .hl-tip.on{opacity:1;transform:none;transition:opacity .22s cubic-bezier(.2,.8,.2,1),transform .22s cubic-bezier(.2,.8,.2,1),left .18s cubic-bezier(.2,.8,.2,1)}
+[data-hl-chart] .hl-tip-d,[data-hl-chart] .hl-tip-s{font-size:13px;color:var(--label2);line-height:1.35}
+[data-hl-chart] .hl-tip-v{font-size:13px;font-weight:600;color:var(--label2);line-height:1.3}
+[data-hl-chart] .hl-tip-v b{font-size:20px;font-weight:700;color:var(--label);font-variant-numeric:tabular-nums}
+[data-hl-chart] .hl-guide{position:absolute;z-index:1;width:1px;background:var(--label3);pointer-events:none;opacity:0;transition:opacity .16s ease-out}
+[data-hl-chart] .hl-guide.on{opacity:.6;transition:opacity .22s cubic-bezier(.2,.8,.2,1),left .18s cubic-bezier(.2,.8,.2,1),top .18s,height .18s cubic-bezier(.2,.8,.2,1)}
+[data-hl-chart] .hl-shade{position:absolute;z-index:1;background:var(--card);pointer-events:none;opacity:0;transition:opacity .15s ease-out}
+[data-hl-chart] .hl-shade.on{opacity:.62;transition:opacity .15s ease-out,left .18s cubic-bezier(.2,.8,.2,1),width .18s cubic-bezier(.2,.8,.2,1)}
+@media (prefers-reduced-motion:reduce){[data-hl-chart] .hl-tip,[data-hl-chart] .hl-tip.on,[data-hl-chart] .hl-guide,[data-hl-chart] .hl-guide.on,[data-hl-chart] .hl-shade,[data-hl-chart] .hl-shade.on{transition:none!important;transform:none!important}}
 @keyframes hlRing{from{stroke-dashoffset:var(--hl-len)}}@keyframes hlGrow{from{transform:scaleY(0)}}@keyframes hlBar{from{width:0}}
 @keyframes shimmer{0%{background-position:-390px 0}100%{background-position:390px 0}}
 @keyframes heroIn{0%{opacity:0;transform:scale(.94) translateY(12px)}100%{opacity:1;transform:none}}
@@ -1182,7 +1193,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
           <span style="font-size: var(--t-cap); color: var(--label2)">{{hl.rangeLabel}}</span>
           <sc-if value="{{hl.hasCmp}}" hint-placeholder-val="{{ false }}"><span style="{{hl.cmpStyle}}; margin-top: 4px">{{hl.cmp}}</span></sc-if>
         </div>
-        <div style="position: relative"><img src="{{hl.chart.src}}" alt="{{hl.chart.alt}}" style="display: block; width: 100%; height: auto; animation: rise .4s cubic-bezier(.2,.8,.2,1) both"><div data-hl-taps="1" style="position: absolute; top: 0; bottom: 0; left: 1.18%; width: 88.82%; display: flex"><sc-for list="{{hl.taps}}" as="tp" hint-placeholder-count="7"><button type="button" aria-label="{{tp.aria}}" aria-pressed="{{tp.pressed}}" onClick="{{tp.tap}}" style="flex: 1 1 0; min-width: 0; padding: 0; border: none; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent"></button></sc-for></div></div>
+        <div data-hl-chart="1" data-tips="{{hl.chart.tips}}" data-geo="{{hl.chart.geo}}" style="position: relative; touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: pointer"><img src="{{hl.chart.src}}" alt="{{hl.chart.alt}}" draggable="false" style="display: block; width: 100%; height: auto; pointer-events: none; animation: rise .4s cubic-bezier(.2,.8,.2,1) both"><div data-hl-taps="1" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap"><sc-for list="{{hl.taps}}" as="tp" hint-placeholder-count="7"><button type="button" aria-label="{{tp.aria}}" onClick="{{tp.tap}}"></button></sc-for></div></div>
         <div aria-hidden="true" style="display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--t-cap); color: var(--label2)">
           <span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 16px; height: 2px; border-radius: 2px; background: var(--label); opacity: .7"></span>{{hl.legendLine}}</span>
           <sc-if value="{{hl.dotsLegend}}" hint-placeholder-val="{{ true }}"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 7px; height: 7px; border-radius: 50%; background: var(--hl-walk)"></span>散歩した日</span></sc-if>
@@ -2167,7 +2178,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=133"></script>
-<script src="app.js?v=133"></script>
+<script src="config.js?v=134"></script>
+<script src="app.js?v=134"></script>
 </body>
 </html>

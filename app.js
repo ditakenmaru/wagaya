@@ -2965,8 +2965,8 @@
       hl.hasMsg = !!hl.msg;
       if (HD && HD.days && H0.st !== 'cfg') {
         /* 計算と図づくりは、中身・期間・ダークかどうか・時（文の切り替え）が変わった時だけ（描き直しのたびに作らない） */
-        var hvKey = [H0.at, st.hlRange, st.hlPick, !!st.hlMore, !!st.hlNote, window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches, new Date().getHours(), ymd(new Date())].join('|');
-        if (self._hvKey !== hvKey || !self._hv) { self._hv = self.healthView(HD); self._hvKey = hvKey; }
+        var hvKey = [H0.at, st.hlRange, !!st.hlMore, !!st.hlNote, window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches, new Date().getHours(), ymd(new Date())].join('|');
+        if (self._hvKey !== hvKey || !self._hv) { if (self._hvKey) requestAnimationFrame(function () { hlTip.hide(); }); self._hv = self.healthView(HD); self._hvKey = hvKey; }   /* 描き直したら古い吹き出しは消す */
         hl = Object.assign(hl, self._hv); hl.ok = true;
       }
     }
@@ -4175,7 +4175,7 @@
     var rgList = HD.hist ? HL_RANGES : HL_RANGES.slice(0, 1), rg = rgList.some(function (r) { return r[0] === st.hlRange; }) ? st.hlRange : 'W';   /* hist の無い古い GAS では「週」だけ */
     o.ranges = rgList.map(function (r) {
       var on = r[0] === rg;
-      return { label: r[1], pressed: on ? 'true' : 'false', pick: function () { self.setState({ hlRange: r[0], hlPick: null }); },
+      return { label: r[1], pressed: on ? 'true' : 'false', pick: function () { self.setState({ hlRange: r[0] }); },
         style: 'flex: 1 1 0; min-height: 32px; border: none; border-radius: 7px; font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; transition: background-color .2s, box-shadow .2s; ' + (on ? 'background: var(--seg-on); color: var(--label); box-shadow: 0 3px 8px rgba(0,0,0,.12), 0 1px 1px rgba(0,0,0,.04)' : 'background: transparent; color: var(--label)') };
     });
     var bars = [], prevAvg = null, curVals = [], lineName = '7日移動平均', rangeLabel = '', dots = false;
@@ -4229,22 +4229,15 @@
       o.cmp = pc === 0 ? '前の期間と同じ' : (pc > 0 ? '▲ 前の期間 +' + pc + '%' : '前の期間 −' + Math.abs(pc) + '%');
       o.cmpStyle = 'align-self: flex-start; padding: 3px 10px; border-radius: var(--r-chip); font-size: var(--t-cap); font-weight: 700; ' + (pc > 0 ? 'background: var(--hl-walk-soft); color: var(--hl-walk)' : 'background: var(--fill); color: var(--label2)');
     }
-    /* 棒を押すと、その日（週・月）の歩数を平均の所に出す。もう一度押すと平均に戻る（Apple のヘルスケアと同じ） */
-    var sel = typeof st.hlPick === 'number' && st.hlPick >= 0 && st.hlPick < bars.length ? st.hlPick : -1;
+    /* 棒を押す・指を滑らせると、棒の上に吹き出しが出る（Apple のヘルスケアと同じ。見出しの平均はそのまま）。動きは hlTip（このファイルの下の方） */
     o.avgLabel = '1日の平均';
-    if (sel >= 0) {
-      var sb = bars[sel];
-      o.avgLabel = sb.per ? sb.title + '（1日平均）' : sb.title;
-      o.avgBig = sb.v == null ? '—' : nf(sb.v);
-      o.rangeLabel = sb.v == null ? '歩数の記録がありません' : (sb.faint ? '途中の数字です。' : sb.v >= G ? '目安に届きました。' : '目安まで あと ' + nf(G - sb.v) + '歩。') + (sb.dot ? '散歩した日。' : '') + 'もう一度押すと平均に戻ります';
-      o.hasCmp = false;
-    }
-    o.taps = bars.map(function (b, i) {
-      return { aria: b.title + ' ' + (b.v == null ? '記録なし' : b.per + nf(b.v) + '歩'), pressed: i === sel ? 'true' : 'false',
-        tap: function () { self.setState({ hlPick: self.state.hlPick === i ? null : i }); } };
-    });
     o.legendLine = lineName; o.legendHit = nf(G) + '歩以上'; o.legendGoal = '目安 ' + nf(G) + '歩';
-    o.chart = { src: this.healthSvg(bars, G, C, dots, sel), alt: (rg === 'W' ? 'この7日' : rg === 'M' ? 'この30日' : rg === '6M' ? 'この6か月' : 'この1年') + 'の歩数。1日平均 ' + (cur == null ? 'なし' : nf(cur) + '歩') + '。' + bars.filter(function (b) { return b.v != null && b.label; }).map(function (b) { return b.label + ' ' + nf(b.v); }).slice(-7).join('、') };
+    o.chart = { src: this.healthSvg(bars, G, C, dots), alt: (rg === 'W' ? 'この7日' : rg === 'M' ? 'この30日' : rg === '6M' ? 'この6か月' : 'この1年') + 'の歩数。1日平均 ' + (cur == null ? 'なし' : nf(cur) + '歩') + '。' + bars.filter(function (b) { return b.v != null && b.label; }).map(function (b) { return b.label + ' ' + nf(b.v); }).slice(-7).join('、') };
+    o.chart.tips = JSON.stringify(bars.map(function (b) {
+      return [b.title + (b.per ? '・1日平均' : ''), b.v == null ? '—' : nf(b.v), b.v == null ? '記録なし' : b.faint ? '途中の数字' : b.v >= G ? '目安に届きました' : '目安まで あと ' + nf(G - b.v) + '歩', b._top];
+    }));
+    o.chart.geo = bars._geo;
+    o.taps = bars.map(function (b, i) { return { aria: b.title + ' ' + (b.v == null ? '記録なし' : b.per + nf(b.v) + '歩'), tap: function (e) { hlTip.show(e && e.currentTarget, i); } }; });
     o.dotsLegend = dots;
 
     /* 記録（昨日まで）：最高の日・8,000歩の最長連続・直近30日の達成率 */
@@ -4337,9 +4330,9 @@
     return o;
   };
   /* 棒（＋移動平均の線、目標の点線、散歩の点）を SVG にして data: の画像で返す。ライブラリなし */
-  App.prototype.healthSvg = function (bars, G, C, dots, sel) {
-    if (sel == null) sel = -1;
-    var W = 340, H = 196, pl = 4, pr = 34, pt = 12, pb = dots ? 40 : 28, cw = W - pl - pr, ch = H - pt - pb;
+  App.prototype.healthSvg = function (bars, G, C, dots) {
+    var W = 340, H = 264, pl = 4, pr = 34, pt = 80, pb = dots ? 40 : 28,   /* 上の80は吹き出しを出す所 */
+      cw = W - pl - pr, ch = H - pt - pb;
     var vmax = Math.max(G * 1.25, Math.max.apply(null, bars.map(function (b) { return Math.max(b.v || 0, b.line || 0); })) * 1.08);
     var step = vmax > 16000 ? 5000 : vmax > 8000 ? 4000 : 2000; vmax = Math.ceil(vmax / step) * step;
     var y = function (v) { return pt + ch - v / vmax * ch; }, n = bars.length, slot = cw / n, bw = Math.max(2, Math.min(26, slot * (n > 20 ? 0.62 : 0.56)));
@@ -4350,16 +4343,15 @@
       out.push('<line x1="' + pl + '" x2="' + (pl + cw) + '" y1="' + y(g).toFixed(1) + '" y2="' + y(g).toFixed(1) + '" stroke="' + C.grid + '" stroke-width="1"/>');
       if (Math.abs(y(g) - y(G)) > 10) out.push('<text x="' + (W - 2) + '" y="' + (y(g) + 3.5).toFixed(1) + '" text-anchor="end" font-size="10" fill="' + C.label2 + '" ' + F + '>' + (g === 0 ? '0' : (g / 1000) + 'k') + '</text>');   /* 目安の高さの目盛りは「目安」の字に替える */
     }
+    bars._geo = [pl / W, cw / W, pt / H, (pt + ch) / H].map(function (v) { return v.toFixed(4); }).join(',');   /* 吹き出しの位置合わせ用（図の中の割合） */
     bars.forEach(function (b, i) {
       var cx = pl + slot * (i + 0.5);
-      if (i === sel) out.push('<line x1="' + cx.toFixed(1) + '" x2="' + cx.toFixed(1) + '" y1="' + pt + '" y2="' + (pt + ch) + '" stroke="' + C.label2 + '" stroke-width="1" opacity=".5"/>');   /* 押した棒の目印の縦線 */
+      b._top = +((b.v != null && b.v > 0 ? pt + ch - Math.max(2, b.v / vmax * ch) : pt + ch) / H).toFixed(4);
       if (b.v != null && b.v > 0) {
         var h = Math.max(2, b.v / vmax * ch), r = Math.min(5, bw / 2);
-        if (sel >= 0 && i !== sel) out.push('<g opacity=".35">');   /* 押した棒のほかは薄く */
         var rx = (cx - bw / 2).toFixed(1), ry = (pt + ch - h).toFixed(1);
         if (b.faint) out.push('<rect x="' + rx + '" y="' + ry + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="' + r.toFixed(1) + '" fill="' + C.accent + '" fill-opacity=".12" stroke="' + C.accent + '" stroke-width="1.5" stroke-dasharray="3 3"/>');   /* 途中の日・週・月は点線の枠（目安未満の色と分ける） */
         else out.push('<rect x="' + rx + '" y="' + ry + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="' + r.toFixed(1) + '" fill="' + (b.hit ? 'url(#hg)' : C.soft) + '"/>');
-        if (sel >= 0 && i !== sel) out.push('</g>');
       }
       if (b.label) out.push('<text x="' + cx.toFixed(1) + '" y="' + (pt + ch + 15) + '" text-anchor="middle" font-size="10.5" font-weight="' + (b.strong ? '700' : '400') + '" fill="' + (b.strong ? C.label : C.label2) + '" ' + F + '>' + esc(b.label) + '</text>');
       if (dots && b.dot) out.push('<circle cx="' + cx.toFixed(1) + '" cy="' + (pt + ch + 28) + '" r="' + (n > 20 ? 2.4 : 3.4) + '" fill="' + C.walk + '"/>');
@@ -4380,6 +4372,82 @@
     out.push('</svg>');
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(out.join(''));
   };
+
+  /* 健康の歩数の図の吹き出し（v134）。描画の仕組みの外で、図の上の層に部品を足して動かす（指を滑らせても描き直さない）。
+     押す・滑らせる → その棒の上に吹き出しと縦線、ほかの棒は薄く。同じ棒をもう一度押すか、図の外を押すと消える */
+  var hlTip = (function () {
+    var cur = null;   /* { box, i } */
+    function parts(box) {
+      if (!box.__tip) {
+        var mk = function (c) { var d = document.createElement('div'); d.className = c; d.setAttribute('aria-hidden', 'true'); box.appendChild(d); return d; };
+        box.__tip = { shL: mk('hl-shade'), shR: mk('hl-shade'), line: mk('hl-guide'), tip: mk('hl-tip') };
+        box.__tip.tip.innerHTML = '<span class="hl-tip-d"></span><span class="hl-tip-v"><b></b> 歩</span><span class="hl-tip-s"></span>';
+      }
+      return box.__tip;
+    }
+    function data(box) {
+      var img = box.querySelector('img'), tips = [], geo = (box.getAttribute('data-geo') || '0,1,0,1').split(',').map(Number);
+      try { tips = JSON.parse(box.getAttribute('data-tips') || '[]'); } catch (e) {}
+      return { img: img, tips: tips, geo: geo };
+    }
+    function hide() {
+      if (!cur || !cur.box.__tip) { cur = null; return; }
+      var p = cur.box.__tip; ['shL', 'shR', 'line', 'tip'].forEach(function (k) { p[k].classList.remove('on'); });
+      cur = null;
+    }
+    function show(box, i) {
+      box = box && box.closest ? box.closest('[data-hl-chart]') : null;
+      if (!box) return;
+      var D = data(box), t = D.tips[i]; if (!t || !D.img) return;
+      var p = parts(box), W = D.img.clientWidth, H = D.img.clientHeight, n = D.tips.length;
+      var x0 = D.geo[0] * W, cw = D.geo[1] * W, slot = cw / n, cx = x0 + slot * (i + 0.5), top = D.geo[2] * H, bot = D.geo[3] * H;
+      if (cur && cur.box !== box) hide();
+      var tip = p.tip;
+      tip.querySelector('.hl-tip-d').textContent = t[0];
+      tip.querySelector('b').textContent = t[1];
+      tip.querySelector('.hl-tip-s').textContent = t[2];
+      /* 吹き出しは図の上の端（見出しの所）に重ね、棒の真上を中心に。左右の端からははみ出さない */
+      var tw = tip.offsetWidth || 150, left = Math.max(0, Math.min(W - tw, cx - tw / 2));
+      var tipTop = 4;   /* 図の上の空き（吹き出しの所）。見出しの平均はそのまま見せる */
+      tip.style.left = left + 'px'; tip.style.top = tipTop + 'px';
+      var barTop = t[3] * H;
+      p.line.style.left = (cx - 0.5) + 'px'; p.line.style.top = (tipTop + (tip.offsetHeight || 64)) + 'px'; p.line.style.height = Math.max(0, barTop - (tipTop + (tip.offsetHeight || 64))) + 'px';
+      p.shL.style.left = '0px'; p.shL.style.top = top + 'px'; p.shL.style.height = (bot - top) + 'px'; p.shL.style.width = Math.max(0, cx - slot / 2) + 'px';
+      p.shR.style.left = (cx + slot / 2) + 'px'; p.shR.style.top = top + 'px'; p.shR.style.height = (bot - top) + 'px'; p.shR.style.width = Math.max(0, x0 + cw - (cx + slot / 2)) + 'px';   /* 右の目盛りは薄くしない */
+      ['shL', 'shR', 'line', 'tip'].forEach(function (k) { p[k].classList.add('on'); });
+      cur = { box: box, i: i, src: D.img.getAttribute('src') };
+    }
+    function idxAt(box, clientX) {
+      var D = data(box), r = D.img.getBoundingClientRect(), n = D.tips.length;
+      var x = clientX - r.left - D.geo[0] * r.width, slot = D.geo[1] * r.width / n;
+      return Math.max(0, Math.min(n - 1, Math.floor(x / slot)));
+    }
+    /* 押した瞬間には出さない（縦にスクロールしたい時に吹き出しが残らないように）。指を離した時か、横に滑らせた時に出す */
+    var drag = null;
+    document.addEventListener('pointerdown', function (e) {
+      if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      var box = e.target.closest && e.target.closest('[data-hl-chart]');
+      if (!box) { if (cur) hide(); return; }
+      var im = box.querySelector('img'); if (cur && im && cur.src !== im.getAttribute('src')) hide();   /* 期間を替えた後・読み直した後 */
+      var i = idxAt(box, e.clientX);
+      drag = { box: box, i: i, x: e.clientX, y: e.clientY, same: !!(cur && cur.box === box && cur.i === i), scrub: false };
+    }, true);
+    document.addEventListener('pointermove', function (e) {
+      if (!drag || !e.isPrimary) return;
+      if (!drag.scrub) { if (Math.abs(e.clientX - drag.x) < 6 || Math.abs(e.clientX - drag.x) < Math.abs(e.clientY - drag.y)) return; drag.scrub = true; show(drag.box, drag.i); }
+      var i = idxAt(drag.box, e.clientX);
+      if (i !== drag.i) { drag.i = i; show(drag.box, i); }
+    }, true);
+    document.addEventListener('pointerup', function (e) {
+      if (!drag || !e.isPrimary) return;
+      var d = drag; drag = null;
+      if (d.scrub) return;
+      if (Math.abs(e.clientY - d.y) > 10 || Math.abs(e.clientX - d.x) > 10) return;   /* スクロールだった */
+      if (d.same) hide(); else show(d.box, d.i);
+    }, true);
+    document.addEventListener('pointercancel', function () { drag = null; }, true);   /* 縦のスクロールになった時。まだ出していないので何もしない */
+    return { show: show, hide: hide };
+  })();
   /* 健康：health API（人1の鍵だけ）を読む。結果は画面の中だけに持つ（端末には保存しない） */
   App.prototype.loadHealth = function (auto, fresh) {
     var self = this;
