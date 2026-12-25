@@ -1177,12 +1177,12 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
           <sc-for list="{{hl.ranges}}" as="hr" hint-placeholder-count="4"><button type="button" aria-pressed="{{hr.pressed}}" onClick="{{hr.pick}}" style="{{hr.style}}">{{hr.label}}</button></sc-for>
         </div>
         <div style="display: flex; flex-direction: column; gap: 2px; padding: 4px 2px 0">
-          <span style="font-size: var(--t-cap); font-weight: 700; color: var(--label2)">1日の平均</span>
+          <span style="font-size: var(--t-cap); font-weight: 700; color: var(--label2)">{{hl.avgLabel}}</span>
           <span style="font-size: 28px; font-weight: 700; line-height: 1.2; letter-spacing: -.5px">{{hl.avgBig}}<span style="margin-left: 4px; font-size: var(--t-sub); font-weight: 600; color: var(--label2)">歩</span></span>
           <span style="font-size: var(--t-cap); color: var(--label2)">{{hl.rangeLabel}}</span>
           <sc-if value="{{hl.hasCmp}}" hint-placeholder-val="{{ false }}"><span style="{{hl.cmpStyle}}; margin-top: 4px">{{hl.cmp}}</span></sc-if>
         </div>
-        <img src="{{hl.chart.src}}" alt="{{hl.chart.alt}}" style="display: block; width: 100%; height: auto; animation: rise .4s cubic-bezier(.2,.8,.2,1) both">
+        <div style="position: relative"><img src="{{hl.chart.src}}" alt="{{hl.chart.alt}}" style="display: block; width: 100%; height: auto; animation: rise .4s cubic-bezier(.2,.8,.2,1) both"><div data-hl-taps="1" style="position: absolute; top: 0; bottom: 0; left: 1.18%; width: 88.82%; display: flex"><sc-for list="{{hl.taps}}" as="tp" hint-placeholder-count="7"><button type="button" aria-label="{{tp.aria}}" aria-pressed="{{tp.pressed}}" onClick="{{tp.tap}}" style="flex: 1 1 0; min-width: 0; padding: 0; border: none; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent"></button></sc-for></div></div>
         <div aria-hidden="true" style="display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--t-cap); color: var(--label2)">
           <span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 16px; height: 2px; border-radius: 2px; background: var(--label); opacity: .7"></span>{{hl.legendLine}}</span>
           <sc-if value="{{hl.dotsLegend}}" hint-placeholder-val="{{ true }}"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 7px; height: 7px; border-radius: 50%; background: var(--hl-walk)"></span>散歩した日</span></sc-if>
@@ -2167,7 +2167,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=132"></script>
-<script src="app.js?v=132"></script>
+<script src="config.js?v=133"></script>
+<script src="app.js?v=133"></script>
 </body>
 </html>
