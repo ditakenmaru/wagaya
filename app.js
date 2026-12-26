@@ -235,8 +235,47 @@
   }
   function render() {
     var vals = comp.renderVals();
+    var before = FLIP.measure();
     patchSlots(root, compiled.map(function (k) { return renderNode(k, vals); }));
+    FLIP.play(before);
+    numTick();
     checkTitle();
+  }
+
+  /* v135 の動き（Transitions.dev のレシピを UXデザイナー役が弱めた物）。
+     FLIP：今日の流れで済んだ行が下へ動く時だけ（arm した次の描画だけ）。一覧は位置で使い回すので、data-flip の id で前後の位置を合わせる */
+  var REDUCE = function () { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); };
+  var FLIP = {
+    armed: false,
+    arm: function () { if (!REDUCE()) FLIP.armed = true; },
+    measure: function () {
+      if (!FLIP.armed || !root) return null;
+      var m = {}; Array.prototype.forEach.call(root.querySelectorAll('[data-flip]'), function (el) { m[el.getAttribute('data-flip')] = el.getBoundingClientRect().top; });
+      return m;
+    },
+    play: function (before) {
+      if (!before) return;
+      FLIP.armed = false;
+      Array.prototype.forEach.call(root.querySelectorAll('[data-flip]'), function (el) {
+        var y0 = before[el.getAttribute('data-flip')]; if (y0 == null || !el.animate) return;
+        var dy = y0 - el.getBoundingClientRect().top; if (Math.abs(dy) < 1) return;
+        el.animate([{ transform: 'translateY(' + dy + 'px)' }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      });
+    }
+  };
+  /* 数字の札：値が変わった時だけ、上がる時は下から・下がる時は上から（0.14em、0.3秒）。最初に出す時・タブを切り替えた時（作り直し）は動かさない */
+  function numTick() {
+    if (!root) return;
+    Array.prototype.forEach.call(root.querySelectorAll('.statchip'), function (chip) {
+      var v = chip.querySelector('.v'); if (!v) return;
+      var k = chip.getAttribute('data-k'), t = v.textContent;
+      if (v.__pk === k && v.__pv != null && v.__pv !== t && v.animate && !REDUCE()) {
+        var n0 = parseFloat(String(v.__pv).replace(/[^\d.]/g, '')), n1 = parseFloat(String(t).replace(/[^\d.]/g, ''));
+        var dir = isNaN(n0) || isNaN(n1) || n1 >= n0 ? 1 : -1;
+        v.animate([{ transform: 'translateY(' + (0.14 * dir) + 'em)', filter: 'blur(0.04em)', opacity: 0.4 }, { transform: 'none', filter: 'none', opacity: 1 }], { duration: 300, easing: 'cubic-bezier(.22,1,.36,1)' });
+      }
+      v.__pk = k; v.__pv = t;
+    });
   }
   function renderNow() { if (!comp) return; queued = false; render(); }
 
@@ -2362,7 +2401,29 @@
     /* 今日の流れの並び（v105）：まだの物を朝から時刻順 → 済んだ物は下。時刻を過ぎていても、まだの物は上に残す（今日を見ている時だけ。同じ組の中は時刻順） */
     var flowSrc = mine;
     if (selDay === null || (wkOff === 0 && selDay === 0)) {
-      var grp = function (d) { return done[d.id] ? 1 : 0; };
+      /* v135：済にした物は0.6秒その場で待ってから下へ動く（UXデザイナー役。リマインダーのように）。待つ間にもう1つ押したら、待ちを延ばして1回にまとめる。
+         全部済んだ時（紙吹雪）と、動きを減らす設定の時は待たずに並べ替え、動きも付けない */
+      var fPrev = self._fPrev, fHold = self._fHold || (self._fHold = {}), fNew = false, fNow = {};
+      var fReduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var fAll = mine.length > 0 && mine.every(function (d) { return !!done[d.id]; });
+      mine.forEach(function (d) {
+        var dn = !!done[d.id]; fNow[d.id] = dn;
+        if (!dn) delete fHold[d.id];
+        else if (fPrev && fPrev[d.id] === false && !fReduce && !fAll) { fHold[d.id] = 1; fNew = true; }
+      });
+      if (fAll) self._fHold = fHold = {};
+      self._fPrev = fNow;
+      if (fNew) {
+        clearTimeout(self._fT);
+        self._fT = setTimeout(function () {
+          var go = function () { self._fHold = {}; self._fFade = null; FLIP.arm(); self.setState({ fTick: (self.state.fTick || 0) + 1 }); };
+          /* ホームで一覧から外れる時だけ、先に0.15秒で薄くしてから外す（UXデザイナー役 P2。リマインダーのように） */
+          if (!self._fTrim) { go(); return; }
+          self._fFade = Object.assign({}, self._fHold); self.setState({ fTick: (self.state.fTick || 0) + 1 });
+          self._fT = setTimeout(go, 150);
+        }, 600);
+      }
+      var grp = function (d) { return done[d.id] && !fHold[d.id] ? 1 : 0; };
       flowSrc = mine.map(function (d, k) { return { d: d, k: k, g: grp(d) }; }).sort(function (x, y) { return x.g - y.g || x.k - y.k; }).map(function (x) { return x.d; });
     }
     var flow = flowSrc.map(function (d) {
@@ -2378,7 +2439,7 @@
       var t0d = parseYmd(todayStr).getTime(), since = d.t != null ? t0d - 864e5 + d.t * 60000 : t0d;
       var tnotes = notesAll.filter(function (n) { return n.taskId === d.id && (n.ask === 'swap' ? n.askDate === todayStr : (n.createdAt >= t0d || (!n.read && n.createdAt >= since))); });
       return {
-        id: d.id, time: hm(d.t), task: d.task, who: d.who, done: isDone, once: !!d.once, isNew: !!marks['flow:' + d.id],
+        id: d.id, time: hm(d.t), task: d.task, who: d.who, done: isDone, held: !!(self._fHold && self._fHold[d.id]), once: !!d.once, isNew: !!marks['flow:' + d.id],
         toggle: function () {
           var v = !isDone;
           if (kids.length) {   /* 大項目を押すと小項目も全部 */
@@ -2402,10 +2463,10 @@
               var ids2 = [k.id]; if (!!done[d.id] !== after) ids2.push(d.id);   /* 全部そろったら大項目も済に、1つ外したら大項目も戻す */
               if (ids2.length > 1) self.setDoneMany(ids2, v2); else self.setDone(k, v2);   /* 大項目が変わる時は、必ず小項目と同じ向き */
             },
-            markStyle: 'width: 20px; height: 20px; flex-shrink: 0; border-radius: 6px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 2px solid ' + inkText(c.ink) + '; background: ' + (kd ? inkText(c.ink) : 'transparent'),
+            markStyle: 'width: 20px; height: 20px; flex-shrink: 0; border-radius: 6px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; transition: background .15s; border: 2px solid ' + inkText(c.ink) + '; background: ' + (kd ? inkText(c.ink) : 'transparent'),
             taskStyle: 'font-size: var(--t-sub); font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; ' + (kd ? 'color: var(--label2); text-decoration: line-through' : '') };
         }),
-        wrapStyle: 'border-radius: var(--r-card); transition: background .3s, opacity .3s; background: ' + (isDone ? 'var(--card2)' : 'var(--card)') + ';',
+        wrapStyle: 'border-radius: var(--r-card); transition: background .3s, opacity ' + (self._fFade && self._fFade[d.id] ? '.15s' : '.3s') + '; background: ' + (isDone ? 'var(--card2)' : 'var(--card)') + ';' + (self._fFade && self._fFade[d.id] ? ' opacity: 0;' : ''),
         notes: tnotes.map(function (n) {
           return {
             text: n.text,
@@ -2418,7 +2479,7 @@
         noteLabel: '「' + d.task + '」の申し送りを書く',
         openNote: function () { self.openNoteFor(d.task, d.id, 'handover', d.who); },
         noteBtnStyle: 'position: relative; width: 44px; min-height: 52px; margin-right: 4px; flex-shrink: 0; border-radius: var(--r-btn); border: none; background: transparent; color: var(--label3); display: flex; flex-direction: column; gap: 4px; align-items: center; justify-content: center; cursor: pointer',
-        markStyle: 'width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%; box-sizing: border-box; display: flex; align-items: center; justify-content: center; transition: background .2s; border: 2px solid ' + inkText(c.ink) + '; background: ' + (isDone ? inkText(c.ink) : 'transparent'),
+        markStyle: 'width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%; box-sizing: border-box; display: flex; align-items: center; justify-content: center; transition: background .15s; border: 2px solid ' + inkText(c.ink) + '; background: ' + (isDone ? inkText(c.ink) : 'transparent'),
         taskStyle: 'display: inline; font-size: var(--t-body); font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; -webkit-box-decoration-break: clone; box-decoration-break: clone; background-image: linear-gradient(currentColor, currentColor); background-repeat: no-repeat; background-position: 0 55%; transition: background-size .35s cubic-bezier(.2,.8,.2,1), color .3s; background-size: ' + (isDone ? '100% 1.5px; color: var(--label2)' : '0% 1.5px'),
         badgeStyle: self.badge(d.who),
         whoLabel: d.who, swapped: !!d.orig, tent: !!d.tent, swapNote: '',
@@ -3810,7 +3871,7 @@
       planList: planList, plansEmpty: planTotal === 0, planTotal: planTotal, planRange: planRangeLabel, planNav: planNav,
       planGridAria: planRangeLabel + 'のカレンダー。日を押すと下の一覧のその日へ',
       planCardStyle: 'margin-top: 4px; background: var(--card); border-radius: var(--r-card); padding: 2px 16px 12px; display: flex; flex-direction: column',
-      whoTabs: whoTabs, hero: hero, timeline: timeline, flow: flow, flowEmpty: flow.length === 0 && !flowSkip.length, flowSkip: flowSkip, flowSkipHas: flowSkip.length > 0,
+      whoTabs: whoTabs, whoSegI: Math.max(0, whoTabs.map(function (t) { return t.pressed; }).indexOf('true')), hero: hero, timeline: timeline, flow: flow, flowEmpty: flow.length === 0 && !flowSkip.length, flowSkip: flowSkip, flowSkipHas: flowSkip.length > 0,
       prog: (function () {
         var tot = mine.length;
         var dn = mine.filter(function (d) { return done[d.id]; }).length;
@@ -4032,7 +4093,7 @@
       undo: function () { if (self.state.toast && self.state.toast.undo) self.state.toast.undo(); },
       upBarOn: !!st.upMsg, upMsg: st.upMsg || '',
       upBarStyle: 'position: fixed; left: 16px; right: 16px; bottom: calc(96px + env(safe-area-inset-bottom)); max-width: 448px; margin: 0 auto; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: var(--r-card); background: var(--toast); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); color: #FFFFFF; box-shadow: 0 8px 24px rgba(0,0,0,.25); z-index: 1500',
-      toastStyle: 'position: fixed; left: 16px; right: 16px; bottom: calc(' + (st.upMsg ? 150 : 96) + 'px + env(safe-area-inset-bottom)); max-width: 448px; margin: 0 auto; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; border-radius: var(--r-card); background: var(--toast); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); color: #FFFFFF; box-shadow: 0 8px 24px rgba(0,0,0,0.2); z-index: 30; transition: transform .25s ease-out, opacity .25s; ' + (st.toast ? 'transform: translateY(0); opacity: 1' : 'transform: translateY(24px); opacity: 0; pointer-events: none'),
+      toastStyle: 'position: fixed; left: 16px; right: 16px; bottom: calc(' + (st.upMsg ? 150 : 96) + 'px + env(safe-area-inset-bottom)); max-width: 448px; margin: 0 auto; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; border-radius: var(--r-card); background: var(--toast); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); color: #FFFFFF; box-shadow: 0 8px 24px rgba(0,0,0,0.2); z-index: 30; ' + (st.toast ? 'transition: transform .3s cubic-bezier(.22,1,.36,1), opacity .3s cubic-bezier(.22,1,.36,1); transform: none; opacity: 1' : 'transition: transform .2s cubic-bezier(.22,1,.36,1), opacity .2s cubic-bezier(.22,1,.36,1); transform: translateY(16px) scale(.97); opacity: 0; pointer-events: none'),
       openSheet: function () { self.setState({ sheet: true }); },
       closeSheet: function () { self.setState({ sheet: false }); },
       backdropStyle: backdrop(st.sheet),
@@ -4548,6 +4609,7 @@
   var HOME_LIMIT = { flow: ['flow', 8], decisions: ['decide', 10], deadlines: ['deadline', 4], topics: ['topics', 10], diary: ['diary', 3], shop: ['shop', 8], outings: ['weekend', 3], news: ['news', 5], planList: ['plan', 3] };
   App.prototype.homeMore = function (R, isHome, secTab, curTab, flowAll) {
     var self = this, st = this.state, more = {};
+    this._fTrim = false;
     Object.keys(HOME_LIMIT).forEach(function (k) {
       var sec = HOME_LIMIT[k][0], n = HOME_LIMIT[k][1], list = R[k] || [];
       var count = k === 'shop' ? list.reduce(function (a, g) { return a + g.items.length; }, 0) : list.length;
@@ -4572,7 +4634,8 @@
       };
       if (k === 'flow') {
         /* 新着、まだのもの、の順に選び、並びは時刻のまま */
-        R.flow = keep(flowAll, flowAll.filter(function (r) { return r.id === st.lastDuty; }).concat(flowAll.filter(function (r) { return !r.done; })), n);
+        self._fTrim = true;
+        R.flow = keep(flowAll, flowAll.filter(function (r) { return r.id === st.lastDuty; }).concat(flowAll.filter(function (r) { return !r.done || r.held; })), n);   /* 済にした直後の0.6秒（held）は、まだの物と同じに残す（v135） */
       } else if (k === 'shop') {
         /* まだ買っていないものを優先して、全部で n 品まで */
         var flat = [];

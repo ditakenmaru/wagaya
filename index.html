@@ -116,6 +116,16 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 .seg-on-color button[aria-pressed="true"]{background:#FFFFFF;color:#000000}
 @media (prefers-color-scheme:dark){.seg button[aria-pressed="true"]{background:#636366}}
 
+/* 動き（v135。Transitions.dev のレシピを UXデザイナー役が選んで弱めた物。transitions.dev / Jakub Antalik） */
+.chk-draw{stroke-dasharray:14;animation:chkDraw .3s cubic-bezier(.22,1,.36,1) .06s both}
+@keyframes chkDraw{from{stroke-dashoffset:14}to{stroke-dashoffset:0}}
+.seg-slide{position:relative}
+.seg-slide::before{content:"";position:absolute;top:2px;bottom:2px;left:2px;width:calc((100% - 4px)/3);border-radius:8px;background:var(--card);box-shadow:0 3px 8px rgba(0,0,0,.12),0 1px 1px rgba(0,0,0,.04);transform:translateX(calc(var(--seg-i,0)*100%));transition:transform .25s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+.seg-slide button{position:relative;z-index:1;transition:color .2s,transform .35s var(--ease-spring),opacity .2s}
+.seg-slide button[aria-pressed="true"]{background:transparent!important;box-shadow:none}
+.seg-on-color.seg-slide::before{background:#FFFFFF}
+@media (prefers-color-scheme:dark){.seg-slide::before{background:#636366}.seg-on-color.seg-slide::before{background:#FFFFFF}}
+
 /* 数字の札 */
 .statchip{flex-shrink:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:88px;min-height:56px;padding:8px 12px;box-sizing:border-box;border:none;border-radius:var(--r-card);background:var(--card);color:var(--label);text-align:left;cursor:pointer}
 .statchip .k{font-size:var(--t-cap);font-weight:600;color:var(--label2)}
@@ -215,6 +225,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   [data-lazy]{transition:none !important;transform:none !important;opacity:1 !important}
   *,::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none !important;transition:none !important}
   button:active{transform:none !important}
+  .seg-slide::before{transition:none !important}
 }
   a.autolink { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; word-break: break-all; }
 </style>
@@ -281,7 +292,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
       <sc-if value="{{hdr.smallSum}}" hint-placeholder-val="{{ true }}"><span class="sum">{{hdr.smallSum}}</span></sc-if>
     </div>
 <sc-if value="{{hdr.showWho}}" hint-placeholder-val="{{ true }}">
-    <div class="seg" role="group" aria-label="誰の担当を見るか">
+    <div class="seg seg-slide" role="group" aria-label="誰の担当を見るか" style="--seg-i: {{whoSegI}}">
       <sc-for list="{{whoTabs}}" as="t" hint-placeholder-count="3">
         <button type="button" aria-pressed="{{t.pressed}}" onClick="{{t.pick}}">{{t.label}}</button>
       </sc-for>
@@ -313,7 +324,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
         </button>
       </sc-for>
     </div>
-    <div class="seg seg-on-color" role="group" aria-label="誰の担当を見るか" style="position: relative">
+    <div class="seg seg-on-color seg-slide" role="group" aria-label="誰の担当を見るか" style="position: relative; --seg-i: {{whoSegI}}">
       <sc-for list="{{whoTabs}}" as="t" hint-placeholder-count="3">
         <button type="button" aria-pressed="{{t.pressed}}" onClick="{{t.pick}}">{{t.label}}</button>
       </sc-for>
@@ -424,7 +435,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
         </button>
       </sc-for>
     </div>
-    <div class="seg" role="group" aria-label="誰の担当を見るか" style="margin: 12px 16px 16px">
+    <div class="seg seg-slide" role="group" aria-label="誰の担当を見るか" style="margin: 12px 16px 16px; --seg-i: {{whoSegI}}">
       <sc-for list="{{whoTabs}}" as="t" hint-placeholder-count="3">
         <button type="button" aria-pressed="{{t.pressed}}" onClick="{{t.pick}}">{{t.label}}</button>
       </sc-for>
@@ -531,13 +542,13 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
     <sc-if value="{{flowNormal}}" hint-placeholder-val="{{ true }}">
     <div style="display: flex; flex-direction: column; gap: 8px">
       <sc-for list="{{flow}}" as="r" hint-placeholder-count="7">
-        <div style="{{r.wrapStyle}}">
+        <div data-flip="{{r.id}}" style="{{r.wrapStyle}}">
           <div style="display: flex; align-items: center; gap: 4px">
             <button type="button" aria-pressed="{{r.done}}" onClick="{{r.toggle}}" style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 8px 4px 8px 12px; border: none; background: transparent; color: inherit; cursor: pointer; text-align: left">
               <span style="min-width: 44px; flex-shrink: 0; white-space: nowrap; font-size: var(--t-sub); font-weight: 600; color: var(--label2)">{{r.time}}</span>
               <span style="{{r.markStyle}}">
                 <sc-if value="{{r.done}}" hint-placeholder-val="{{ false }}">
-                  <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" style="animation: pop .28s ease-out"><path d="M2.5 7.5l3 3 6-7" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                  <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path class="chk-draw" d="M2.5 7.5l3 3 6-7" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
                 </sc-if>
               </span>
               <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px">
@@ -557,7 +568,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
             <div role="group" aria-label="小項目" style="display: flex; flex-direction: column; margin: -4px 12px 8px 64px; border-left: 2px solid var(--line); padding-left: 8px">
               <sc-for list="{{r.subs}}" as="sb" hint-placeholder-count="0">
                 <button type="button" aria-pressed="{{sb.done}}" onClick="{{sb.toggle}}" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 4px 4px; border: none; background: transparent; color: inherit; cursor: pointer; text-align: left; font-family: inherit">
-                  <span style="{{sb.markStyle}}"><sc-if value="{{sb.isDone}}" hint-placeholder-val="{{ false }}"><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7.5l3 3 6-7" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-if></span>
+                  <span style="{{sb.markStyle}}"><sc-if value="{{sb.isDone}}" hint-placeholder-val="{{ false }}"><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path class="chk-draw" d="M2.5 7.5l3 3 6-7" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-if></span>
                   <span style="{{sb.taskStyle}}">{{sb.task}}</span>
                 </button>
               </sc-for>
@@ -935,7 +946,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
           <button type="button" aria-pressed="{{it.checked}}" onClick="{{it.toggle}}" style="display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0; border: none; border-bottom: 1px solid #DDE3DA; background: transparent; text-align: left; cursor: pointer; color: inherit">
             <span style="{{it.boxStyle}}">
               <sc-if value="{{it.checked}}" hint-placeholder-val="{{ false }}">
-                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" style="animation: pop .28s ease-out"><path d="M2.5 7.5l3 3 6-7" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path class="chk-draw" d="M2.5 7.5l3 3 6-7" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
               </sc-if>
             </span>
             <span style="{{it.nameStyle}}">{{it.name}}</span><sc-if value="{{it.forMenu}}" hint-placeholder-val="{{ false }}"><span data-formenu="1" aria-label="{{it.forMenuAria}}" style="min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 8px; border-radius: 999px; background: #EEF1EC; color: #55605A; font-size: 12px; font-weight: 700">{{it.forMenu}}</span></sc-if><sc-if value="{{it.isNew}}" hint-placeholder-val="{{ false }}"><span data-new="1" style="flex-shrink: 0; align-self: center; padding: 2px 8px; border-radius: 999px; background: #F2A33A; color: #17201B; font-size: 11px; font-weight: 900; animation: pop .4s ease-out">新着</span></sc-if>
@@ -2178,7 +2189,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=134"></script>
-<script src="app.js?v=134"></script>
+<script src="config.js?v=135"></script>
+<script src="app.js?v=135"></script>
 </body>
 </html>
