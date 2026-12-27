@@ -126,6 +126,15 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 .seg-on-color.seg-slide::before{background:#FFFFFF}
 @media (prefers-color-scheme:dark){.seg-slide::before{background:#636366}.seg-on-color.seg-slide::before{background:#FFFFFF}}
 
+/* スクロールで出る（v136。UXデザイナー役：CSSだけ・控えめ。対応していない端末では今まで通り） */
+@supports (animation-timeline: view()){
+  @media (prefers-reduced-motion:no-preference){
+    [data-rise]{animation:secRise both;animation-timing-function:cubic-bezier(.2,.8,.2,1);animation-timeline:view(block 0px calc(57px + env(safe-area-inset-bottom, 0px)));animation-range:entry 0px entry 160px}
+    @keyframes secRise{from{opacity:.3;transform:translateY(24px)}to{opacity:1;transform:none}}
+    [data-lazy]{transform:none!important;transition:opacity .3s cubic-bezier(.2,.8,.2,1)!important}
+  }
+}
+
 /* 数字の札 */
 .statchip{flex-shrink:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:88px;min-height:56px;padding:8px 12px;box-sizing:border-box;border:none;border-radius:var(--r-card);background:var(--card);color:var(--label);text-align:left;cursor:pointer}
 .statchip .k{font-size:var(--t-cap);font-weight:600;color:var(--label2)}
@@ -602,7 +611,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
   </div></sc-if>
 
-  <sc-if value="{{sec.is_decide}}" hint-placeholder-val="{{ false }}"><div data-sec="{{sec.key}}" style="{{sec.wrapStyle}}">
+  <sc-if value="{{sec.is_decide}}" hint-placeholder-val="{{ false }}"><div data-rise data-sec="{{sec.key}}" style="{{sec.wrapStyle}}">
   <section aria-labelledby="sec-decide" style="padding: 24px 16px 8px; display: flex; flex-direction: column; gap: 12px">
     <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px">
       <h2 id="sec-decide" style="margin: 0; font-size: var(--t-title); font-weight: 700">{{title.decide}}</h2>
@@ -724,7 +733,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
   </div></sc-if>
 
-  <sc-if value="{{sec.is_deadline}}" hint-placeholder-val="{{ false }}"><div data-sec="{{sec.key}}" style="{{sec.wrapStyle}}">
+  <sc-if value="{{sec.is_deadline}}" hint-placeholder-val="{{ false }}"><div data-rise data-sec="{{sec.key}}" style="{{sec.wrapStyle}}">
   <section aria-labelledby="sec-deadline" style="padding: 24px 16px 8px; display: flex; flex-direction: column; gap: 8px">
     <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px">
       <h2 id="sec-deadline" style="margin: 0; font-size: var(--t-title); font-weight: 700">{{title.deadline}}</h2>
@@ -747,7 +756,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
   </div></sc-if>
 
-  <sc-if value="{{sec.is_topics}}" hint-placeholder-val="{{ false }}"><div data-sec="{{sec.key}}" style="{{sec.wrapStyle}}">
+  <sc-if value="{{sec.is_topics}}" hint-placeholder-val="{{ false }}"><div data-rise data-sec="{{sec.key}}" style="{{sec.wrapStyle}}">
   <section aria-labelledby="sec-topics" style="padding: 24px 0 8px; display: flex; flex-direction: column; gap: 12px">
     <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 20px">
       <h2 id="sec-topics" style="margin: 0; font-size: var(--t-title); font-weight: 700">{{title.topics}}</h2>
@@ -801,7 +810,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
   </div></sc-if>
 
-  <sc-if value="{{sec.is_diary}}" hint-placeholder-val="{{ false }}"><div data-sec="{{sec.key}}" style="{{sec.wrapStyle}}">
+  <sc-if value="{{sec.is_diary}}" hint-placeholder-val="{{ false }}"><div data-rise data-sec="{{sec.key}}" style="{{sec.wrapStyle}}">
   <div id="w-diary" data-lazy style="{{lazy.diary.wrapStyle}}">
   <sc-if value="{{lazy.diary.off}}" hint-placeholder-val="{{ false }}"><div aria-hidden="true" style="{{lazy.diary.skelStyle}}"></div></sc-if>
   <sc-if value="{{lazy.diary.on}}" hint-placeholder-val="{{ true }}">
@@ -851,7 +860,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </div>
   </div></sc-if>
 
-  <sc-if value="{{sec.is_week}}" hint-placeholder-val="{{ false }}"><div data-sec="{{sec.key}}" style="{{sec.wrapStyle}}">
+  <sc-if value="{{sec.is_week}}" hint-placeholder-val="{{ false }}"><div data-rise data-sec="{{sec.key}}" style="{{sec.wrapStyle}}">
   <div id="w-week" data-lazy style="{{lazy.week.wrapStyle}}">
   <sc-if value="{{lazy.week.off}}" hint-placeholder-val="{{ false }}"><div aria-hidden="true" style="{{lazy.week.skelStyle}}"></div></sc-if>
   <sc-if value="{{lazy.week.on}}" hint-placeholder-val="{{ true }}">
@@ -902,7 +911,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </div>
   </div></sc-if>
 
-  <sc-if value="{{sec.is_shop}}" hint-placeholder-val="{{ false }}"><div data-sec="{{sec.key}}" style="{{sec.wrapStyle}}">
+  <sc-if value="{{sec.is_shop}}" hint-placeholder-val="{{ false }}"><div data-rise data-sec="{{sec.key}}" style="{{sec.wrapStyle}}">
   <div id="w-shop" data-lazy style="{{lazy.shop.wrapStyle}}">
   <sc-if value="{{lazy.shop.off}}" hint-placeholder-val="{{ false }}"><div aria-hidden="true" style="{{lazy.shop.skelStyle}}"></div></sc-if>
   <sc-if value="{{lazy.shop.on}}" hint-placeholder-val="{{ true }}">
@@ -989,7 +998,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </div>
   </div></sc-if>
 
-  <sc-if value="{{sec.is_weekend}}" hint-placeholder-val="{{ false }}"><div data-sec="{{sec.key}}" style="{{sec.wrapStyle}}">
+  <sc-if value="{{sec.is_weekend}}" hint-placeholder-val="{{ false }}"><div data-rise data-sec="{{sec.key}}" style="{{sec.wrapStyle}}">
   <section aria-labelledby="sec-weekend" style="padding: 24px 0 8px; display: flex; flex-direction: column; gap: 12px">
     <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 20px">
       <h2 id="sec-weekend" style="margin: 0; font-size: var(--t-title); font-weight: 700">{{title.weekend}}</h2>
@@ -1039,7 +1048,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
   </div></sc-if>
 
-  <sc-if value="{{sec.is_plan}}" hint-placeholder-val="{{ false }}"><div data-sec="{{sec.key}}" style="{{sec.wrapStyle}}">
+  <sc-if value="{{sec.is_plan}}" hint-placeholder-val="{{ false }}"><div data-rise data-sec="{{sec.key}}" style="{{sec.wrapStyle}}">
   <div id="w-plan" data-lazy style="{{lazy.plan.wrapStyle}}">
   <sc-if value="{{lazy.plan.off}}" hint-placeholder-val="{{ false }}"><div aria-hidden="true" style="{{lazy.plan.skelStyle}}"></div></sc-if>
   <sc-if value="{{lazy.plan.on}}" hint-placeholder-val="{{ true }}">
@@ -1270,7 +1279,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
   </div></sc-if>
 
-  <sc-if value="{{sec.is_life}}" hint-placeholder-val="{{ false }}"><div data-sec="{{sec.key}}" style="{{sec.wrapStyle}}">
+  <sc-if value="{{sec.is_life}}" hint-placeholder-val="{{ false }}"><div data-rise data-sec="{{sec.key}}" style="{{sec.wrapStyle}}">
   <section aria-labelledby="sec-life" style="padding: 24px 16px 8px; display: flex; flex-direction: column; gap: 8px">
     <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px">
       <h2 id="sec-life" style="margin: 0; font-size: var(--t-title); font-weight: 700">{{title.life}}</h2>
@@ -1320,7 +1329,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
   </div></sc-if>
 
-  <sc-if value="{{sec.is_goals}}" hint-placeholder-val="{{ false }}"><div data-sec="{{sec.key}}" style="{{sec.wrapStyle}}">
+  <sc-if value="{{sec.is_goals}}" hint-placeholder-val="{{ false }}"><div data-rise data-sec="{{sec.key}}" style="{{sec.wrapStyle}}">
   <section aria-labelledby="sec-goals" style="padding: 24px 16px 8px; display: flex; flex-direction: column; gap: 8px">
     <h2 id="sec-goals" style="margin: 0; padding: 0 4px; font-size: var(--t-title); font-weight: 700">{{title.goals}}</h2>
     <sc-if value="{{gl.loading}}" hint-placeholder-val="{{ false }}"><div style="height: 120px; border-radius: var(--r-card); background: var(--card)"></div></sc-if>
@@ -1363,7 +1372,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
   </div></sc-if>
 
-  <sc-if value="{{sec.is_asks}}" hint-placeholder-val="{{ false }}"><div data-sec="{{sec.key}}" style="{{sec.wrapStyle}}">
+  <sc-if value="{{sec.is_asks}}" hint-placeholder-val="{{ false }}"><div data-rise data-sec="{{sec.key}}" style="{{sec.wrapStyle}}">
   <section aria-labelledby="sec-asks" style="padding: 24px 0 8px; display: flex; flex-direction: column; gap: 8px">
     <sc-if value="{{rs.hasAsks}}" hint-placeholder-val="{{ false }}">
         <h2 id="sec-asks" data-rs-askhead="1" style="margin: 0; padding: 0 20px; font-size: var(--t-title); font-weight: 700">{{rs.askHead}}</h2>
@@ -1428,7 +1437,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
         </div>
         <div style="padding: 0 16px; display: flex; flex-direction: column; gap: 8px">
           <sc-for list="{{rs.acts}}" as="ra" hint-placeholder-count="2">
-            <article data-rs-act="1" style="background: var(--card); border-radius: var(--r-card); padding: 16px 16px 4px; display: flex; flex-direction: column; gap: 8px">
+            <article data-rise data-rs-act="1" style="background: var(--card); border-radius: var(--r-card); padding: 16px 16px 4px; display: flex; flex-direction: column; gap: 8px">
               <span style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
                 <sc-if value="{{ra.unread}}" hint-placeholder-val="{{ false }}"><span data-rs-dot="1" role="img" aria-label="未読" style="flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-bg)"></span></sc-if>
                 <span style="font-size: var(--t-cap); font-weight: 700; color: var(--label2)">{{ra.meta}}</span>
@@ -1468,7 +1477,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
       </sc-if>
       <sc-if value="{{rs.hasInfos}}" hint-placeholder-val="{{ false }}">
         <h3 style="margin: 8px 0 0; padding: 0 20px; font-size: var(--t-sub); font-weight: 700; color: var(--label2)">テーマの情報</h3>
-        <div style="margin: 0 16px; background: var(--card); border-radius: var(--r-card); overflow: hidden">
+        <div data-rise style="margin: 0 16px; background: var(--card); border-radius: var(--r-card); overflow: hidden">
           <sc-for list="{{rs.infos}}" as="ri" hint-placeholder-count="2">
             <article data-rs-info="1" style="{{ri.rowStyle}}">
               <sc-if value="{{ri.rowMore}}" hint-placeholder-val="{{ true }}">
@@ -1515,7 +1524,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
       </sc-if>
       <sc-if value="{{rs.hasPicks}}" hint-placeholder-val="{{ false }}">
         <h3 style="margin: 8px 0 0; padding: 0 20px; font-size: var(--t-sub); font-weight: 700; color: var(--label2)">ピックアップ</h3>
-        <div data-rs-picks="1" style="margin: 0 16px; background: var(--card); border-radius: var(--r-card); overflow: hidden">
+        <div data-rise data-rs-picks="1" style="margin: 0 16px; background: var(--card); border-radius: var(--r-card); overflow: hidden">
           <sc-for list="{{rs.picks}}" as="rp" hint-placeholder-count="2">
             <div data-rs-pickrow="1" style="{{rp.wrapStyle}}">
             <button type="button" data-rs-pick="1" aria-label="{{rp.aria}}" onClick="{{rp.tap}}" style="{{rp.rowStyle}}">
@@ -1533,7 +1542,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
       <sc-if value="{{rs.past.show}}" hint-placeholder-val="{{ false }}">
         <button type="button" data-rs-archive="1" aria-expanded="{{rs.past.expanded}}" onClick="{{rs.past.toggle}}" class="btn-link" style="align-self: flex-start; min-height: 44px; margin-left: 20px; padding: 0; font-size: var(--t-sub)">{{rs.past.label}}</button>
         <sc-if value="{{rs.past.open}}" hint-placeholder-val="{{ false }}">
-          <div style="margin: 0 16px; background: var(--card); border-radius: var(--r-card); overflow: hidden">
+          <div data-rise style="margin: 0 16px; background: var(--card); border-radius: var(--r-card); overflow: hidden">
             <sc-for list="{{rs.past.items}}" as="rp" hint-placeholder-count="2">
             <article data-rs-past="1" style="{{rp.rowStyle}}">
               <sc-if value="{{rp.rowMore}}" hint-placeholder-val="{{ true }}">
@@ -1603,7 +1612,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
         <span style="font-size: var(--t-sub); font-weight: 700; line-height: 1.5">{{goalNext}}</span>
       </div>
     </sc-if>
-    <div class="strip" style="display: flex; gap: 12px; overflow-x: auto; padding: 2px 16px 8px; scroll-snap-type: x mandatory; scrollbar-width: none">
+    <div data-rise class="strip" style="display: flex; gap: 12px; overflow-x: auto; padding: 2px 16px 8px; scroll-snap-type: x mandatory; scrollbar-width: none">
       <sc-for list="{{news}}" as="nw" hint-placeholder-count="3">
         <article class="tcard" style="{{nw.cardStyle}}">
           <span style="display: flex; align-items: center; gap: 8px">
@@ -2189,7 +2198,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=135"></script>
-<script src="app.js?v=135"></script>
+<script src="config.js?v=136"></script>
+<script src="app.js?v=136"></script>
 </body>
 </html>
