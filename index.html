@@ -126,13 +126,11 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 .seg-on-color.seg-slide::before{background:#FFFFFF}
 @media (prefers-color-scheme:dark){.seg-slide::before{background:#636366}.seg-on-color.seg-slide::before{background:#FFFFFF}}
 
-/* スクロールで出る（v136。UXデザイナー役：CSSだけ・控えめ。対応していない端末では今まで通り） */
-@supports (animation-timeline: view()){
-  @media (prefers-reduced-motion:no-preference){
-    [data-rise]{animation:secRise both;animation-timing-function:cubic-bezier(.2,.8,.2,1);animation-timeline:view(block 0px calc(57px + env(safe-area-inset-bottom, 0px)));animation-range:entry 0px entry 160px}
-    @keyframes secRise{from{opacity:.3;transform:translateY(24px)}to{opacity:1;transform:none}}
-    [data-lazy]{transform:none!important;transition:opacity .3s cubic-bezier(.2,.8,.2,1)!important}
-  }
+/* スクロールで出る（v137。JS の IntersectionObserver ＋ el.animate で、画面に入った時に一度だけ。app.js の RISE）。
+   v136 の CSS の animation-timeline は iPhone で効かなかったのでやめた。lazy の包みは下からの動きを RISE に任せ、薄く出るだけにする */
+@media (prefers-reduced-motion:no-preference){
+  [data-lazy]{transform:none!important;transition:opacity .3s cubic-bezier(.2,.8,.2,1)!important}
+  html.rise-on [data-lazy]{opacity:1!important;transition:none!important}
 }
 
 /* 数字の札 */
@@ -499,7 +497,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
   </div></sc-if>
 
-  <sc-if value="{{sec.is_flow}}" hint-placeholder-val="{{ false }}"><div data-sec="{{sec.key}}" style="{{sec.wrapStyle}}">
+  <sc-if value="{{sec.is_flow}}" hint-placeholder-val="{{ false }}"><div data-rise data-sec="{{sec.key}}" style="{{sec.wrapStyle}}">
   <section aria-labelledby="sec-flow" style="padding: 24px 16px 8px; display: flex; flex-direction: column; gap: 12px; animation: rise .55s cubic-bezier(.2,.8,.2,1) .25s both">
     <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px">
       <h2 id="sec-flow" style="margin: 0; font-size: var(--t-title); font-weight: 700">{{title.flow}}</h2>
@@ -2198,7 +2196,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=136"></script>
-<script src="app.js?v=136"></script>
+<script src="config.js?v=137"></script>
+<script src="app.js?v=137"></script>
 </body>
 </html>

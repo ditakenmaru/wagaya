@@ -239,6 +239,7 @@
     patchSlots(root, compiled.map(function (k) { return renderNode(k, vals); }));
     FLIP.play(before);
     numTick();
+    RISE.scan();
     checkTitle();
   }
 
@@ -260,6 +261,59 @@
         var y0 = before[el.getAttribute('data-flip')]; if (y0 == null || !el.animate) return;
         var dy = y0 - el.getBoundingClientRect().top; if (Math.abs(dy) < 1) return;
         el.animate([{ transform: 'translateY(' + dy + 'px)' }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      });
+    }
+  };
+  /* スクロールで出る（v137。UXデザイナー役の仕様）：data-rise の付いた物が、タブバーの上の端から入った時に一度だけ、下から20px・.35s でふわっと出る。
+     一度出たかは要素でなく「タブ＋セクション＋その中の何番目」で覚える（要素は位置で使い回され、作り直されるため）。
+     描いた時に画面に見えている物・上にある物は動かさない（読み直しで増えた物も）。タブを切り替えたら覚えを消す。動きを減らす設定では何もしない */
+  var RISE = {
+    seen: {}, tab: null, io: null,
+    key: function (el, tab) {
+      var sec = el.getAttribute('data-sec'); if (sec) return tab + '|' + sec;
+      var host = el.closest('[data-sec]'), hk = host ? host.getAttribute('data-sec') : '';
+      var list = host ? host.querySelectorAll('[data-rise]') : [], n = Array.prototype.indexOf.call(list, el);
+      return tab + '|' + hk + '|' + n;
+    },
+    show: function (el) { if (el.__ra) { try { el.__ra.cancel(); } catch (e) {} el.__ra = null; } },
+    scan: function () {
+      if (!root) return;
+      if (REDUCE() || typeof IntersectionObserver === 'undefined' || !Element.prototype.animate) {
+        /* 途中で「動きを減らす」にした時も、止めてあった物を見えるように戻す */
+        Array.prototype.forEach.call(root.querySelectorAll('[data-rise]'), function (el) { RISE.show(el); });
+        if (RISE.io) { RISE.io.disconnect(); RISE.io = null; }
+        document.documentElement.classList.remove('rise-on');
+        return;
+      }
+      document.documentElement.classList.add('rise-on');   /* lazy の包みの薄く出る動きと重ねない（index.html） */
+      var tab = (comp && comp.state && comp.state.nav) || '';
+      if (tab !== RISE.tab) {
+        RISE.tab = tab; RISE.seen = {};
+        if (RISE.io) RISE.io.disconnect(); RISE.io = null;
+      }
+      if (!RISE.io) {
+        var bar = document.querySelector('.tabbar'), bh = bar ? bar.offsetHeight : 0;
+        RISE.io = new IntersectionObserver(function (es) {
+          var go = es.filter(function (e) { return e.isIntersecting && e.target.__ra; }).sort(function (a, b) { return a.boundingClientRect.top - b.boundingClientRect.top; });
+          go.forEach(function (e, i) {
+            var el = e.target; RISE.io.unobserve(el); RISE.seen[el.__rk] = 1;
+            if (e.boundingClientRect.bottom < 0) { RISE.show(el); return; }
+            var a = el.__ra; setTimeout(function () { if (el.__ra === a) { a.onfinish = function () { if (el.__ra === a) el.__ra = null; }; a.play(); } }, Math.min(i, 2) * 50);
+          });
+        }, { rootMargin: '100000px 0px -' + bh + 'px 0px', threshold: 0 });   /* 上を広く取り、速く上へ抜けた物も知らせを受けて、そのまま出す */
+      }
+      var bar2 = document.querySelector('.tabbar'), vh = window.innerHeight - (bar2 ? bar2.offsetHeight : 0);   /* タブバーの裏は見えていない扱い */
+      Array.prototype.forEach.call(root.querySelectorAll('[data-rise]'), function (el) {
+        var k = RISE.key(el, tab);
+        if (el.__rk === k) return;
+        if (el.__rk) { RISE.io.unobserve(el); RISE.show(el); }
+        el.__rk = k;
+        if (RISE.seen[k]) return;
+        var r = el.getBoundingClientRect();
+        if (r.top < vh || (r.width === 0 && r.height === 0)) { RISE.seen[k] = 1; return; }
+        el.__ra = el.animate([{ opacity: 0, transform: 'translateY(20px)' }, { opacity: 1, transform: 'none' }], { duration: 350, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+        el.__ra.pause();
+        RISE.io.observe(el);
       });
     }
   };
