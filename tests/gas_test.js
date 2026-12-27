@@ -817,7 +817,7 @@ ok(b3.api === 43 && b3.v, 'boot に api の版と、変わったかを見る版'
       ok(mt({ op: 'sync.report', count: -5, source: 'x'.repeat(50) }).ok && post(env, { action: 'boot', session: S, today, fresh: true }).data.calSync.n === 0 && post(env, { action: 'boot', session: S, today, fresh: true }).data.calSync.src.length <= 20, '転記: 件数は0以上・元は20字まで');
       ok(env.ss.getSheetByName('設定').data.filter(r => r[0] === '転記の最終実行').length === 1, '転記: 設定の行は1つだけ（何度報告しても増えない）');
     }
-    const n1 = mt({ op: 'news.add', title: 'テストのニュース', goals: (gid || 'zz') + ',nai', why: '旅行前に確認', body: '本文', from: 'テスト新聞', url: 'https://example.com/a', date: '2026-11-22' });
+    const n1 = mt({ op: 'news.add', title: 'テストのニュース', goals: (gid || 'zz') + ',nai', why: '旅行前に確認', body: '本文', from: 'テスト新聞', url: 'https://example.com/a', date: new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10) });   /* 日付は今日から3日前（固定の日付だと、30日を過ぎて写す対象から外れる） */
     ok(n1.ok && n1.id && !n1.skipped, 'Muse: news.add で足せる');
     { const pc = (env.created || []).filter(c => c.r.name === 'Futable_ピックアップ.csv').concat((env.updated || []).filter(c => c.blob && c.blob.name === 'Futable_ピックアップ.csv')); const last = pc.length ? pc[pc.length - 1] : null;
       ok(last && /テストのニュース/.test(String(last.blob.bytes)), 'ピックアップ: 足すと「Futable_ピックアップ.csv」に写す（API 43）'); }
