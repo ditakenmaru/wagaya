@@ -1897,7 +1897,7 @@
           toggle: function () { self.toggleTodo(kind, x.id, t.line, t.label); }
         };
       }),
-      hasMore: n > LIM, moreLabel: 'ほか ' + (n - LIM) + ' 件を見る', moreGo: more || function () {}   /* v144 持ち主「ほか N 件が押せない」：押すと詳細で全件 */
+      hasMore: !sheet && (n > LIM || td.items.some(function (t) { return t.sub.length; })), moreLabel: n > LIM ? 'ほか ' + (n - LIM) + ' 件と、それぞれの詳細を見る' : 'それぞれの詳細を見る', moreGo: more || function () {}   /* v147 持ち主の言葉。補足がカードで1行に切れている時も出す */   /* v144 持ち主「ほか N 件が押せない」：押すと詳細で全件 */
     };
   };
   App.prototype.toggleTodo = function (kind, id, line, label) {

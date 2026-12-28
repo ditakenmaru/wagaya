@@ -16,7 +16,7 @@ with sync_playwright() as p:
     txt = pg.evaluate("V().textContent")
     ok('2/6' in txt, '数は 2/6（%s）' % txt[:40])
     ok(pg.evaluate("V().querySelectorAll('button[aria-pressed]').length") == 3, 'カードには3件まで')
-    ok('ほか 3 件を見る' in txt, '残りは「ほか 3 件を見る ›」')
+    ok('ほか 3 件と、それぞれの詳細を見る' in txt, '残りは「ほか 3 件と、それぞれの詳細を見る ›」')
     ok('- [' not in pg.evaluate("V().closest('article,div[style]').textContent"), '記号の - [ ] は文字で出ない')
     ok(pg.evaluate("getComputedStyle(V().querySelector('button[aria-pressed=true] path')).stroke") != 'rgb(255, 255, 255)', '済のチェックは白でない色（白い丸の上で見える）')
     pg.evaluate("V().querySelector('button[aria-pressed=false]').click()"); pg.wait_for_timeout(400)
