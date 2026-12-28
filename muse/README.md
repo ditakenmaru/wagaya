@@ -39,7 +39,7 @@
 | `note.add` | `text, to?` | 相手への申し送り（`to` を省くと相手） |
 | `diary.add` | `text`（1000字まで） | 今日の日記（気づき）に、私の名前で1件書く。**書くだけ**で、日記は `list` にも `history` にも出ない（あなたは読めない）。日付と時刻は日本時間で入る。1000字を超えた分は切れて、返事に `cut:true` が付く。1日30件まで |
 | `feedback.add` | `text, screen?` | アプリへの要望・不具合（「ここ直しといて」） |
-| `topic.add` | `title, url?, note?` | いま話している資料へのリンク（https だけ） |
+| `topic.add` | `title, url?, note?` | いま話している資料へのリンク（https だけ）。やること（ToDo）もここ：note に「- [ ] 名前」を1行ずつ書くと、アプリで押せるチェックになる（すぐ下の「  - …」は補足。note は2000字まで）。ToDo は相談（decide）に入れない |
 | `news.add` | `title, goals?, why?, body?, from?, url?, date?` | アプリの「ニュース」に記事を足す（私＝人1の鍵だけ。1日10件まで）。`goals` は `list` の `goals` にある id をカンマ区切りで（例 `ai,work`）。同じ見出し・同じURLは自動で飛ばす（`skipped:true`） |
 | `sync.report` | `source?, count?` | TimeTree→Googleカレンダーの転記を**1回終えるたびに**送る（成功した時だけ。`source` は「TimeTree」、`count` は今回足した・直した予定の数）。時刻はアプリ側が決める。12時間以上報告が無いと、アプリが「転記が止まっているかも」と知らせる |
 | `decision.add` | `q, options?, due?, note?` | ふたりで決めることに出す。答えと決定は2人がアプリでする |

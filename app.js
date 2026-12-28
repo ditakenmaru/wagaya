@@ -956,6 +956,7 @@
       return api(action, payload).then(function (r) { if (rk && r && r.rv && r.rv !== sent) self.revChain[rk + '|' + sent] = r.rv; return r; }).catch(function (err) {
         if (err && err.code === 'no_session') { AUTH.clear(); LS.del('session'); self.setState({ needLogin: true }); return; }
         if (revert) revert();
+        if (err && err.code === 'not_found' && action === 'toggleTodo') { self.afterWrites = true; self.showToast('相手がやることを直していました。新しい内容を読み込みます', null); return; }   /* 消された・名前が変わった項目：読み直してそろえる */
         if (err && err.code === 'stale') { self.afterWrites = true; if (!(self._staleAt > Date.now() - 4000)) self.showToast('相手が先に直していました。新しい内容を読み込むので、もう一度直してください', null); self._staleAt = Date.now(); return; }
         var why = { not_agreed: '2人の答えがそろっていないので、まだ決まりにできません', not_both: '2人とも「行きたい」を押すと、行く日を決められます', already_decided: 'もう決まった相談です。変える時は「相談に戻す」を押してください', unknown_action: 'Google側の更新がまだのため、できませんでした', past: 'もう過ぎた日のため、できませんでした', done: '済にした担当は取り消せません', not_yours: '相手が引き受けた担当は、申し送りで「戻してもらえる？」と頼んでください' }[err && err.code];
         self.showToast(why || '保存できませんでした。通信を確かめて、もう一度お試しください', null);
@@ -1874,6 +1875,46 @@
   App.prototype.openTopic = function (t) {
     this.setState({ editor: { kind: 'topic', isNew: !t, id: t ? t.id : uid('t'), title: t ? t.title : '', url: t ? t.url : '', note: t ? t.note : '', high: t ? !!t.high : false } });
   };
+  /* やることの塊の見た目（v143。UXデザイナー役の P1 入り）：カード（色の上の白い文字）は3件まで・補足1行、残りは詳細で。詳細のシート（白い地）は全件・補足2行。
+     済は薄く（.72）だけ（打ち消し線なし、純正のメモと同じ）。済の丸は白で塗り、チェックはカードの濃い方の色 */
+  App.prototype.todoVM = function (kind, x, sheet, pale) {
+    var light = sheet || pale;   /* 白い地（詳細のシート・決まった相談の薄い灰のカード）の色。件数の切り方は sheet だけで決める */
+    var self = this, td = parseTodo(x.note), n = td.items.length;
+    if (!n) return { has: false, items: [], rest: td.rest };
+    var LIM = sheet ? n : 3, dn = td.items.filter(function (t) { return t.done; }).length, all = dn === n;
+    var tone = TOPIC_TONES[hashIdx(x.id || x.title || x.q, TOPIC_TONES.length)][0];
+    return {
+      has: true, rest: td.rest, head: all ? 'やること 済' : 'やること', count: dn + '/' + n, aria: 'やること ' + n + '件のうち ' + dn + '件済',
+      trackStyle: 'width: 64px; height: 4px; border-radius: 2px; overflow: hidden; background: ' + (light ? 'var(--fill)' : 'rgba(255,255,255,.28)'),
+      barStyle: 'display: block; height: 100%; border-radius: 2px; transform-origin: left center; transition: transform .3s cubic-bezier(.2,.8,.2,1); transform: scaleX(' + (dn / n).toFixed(3) + '); background: ' + (light ? (all ? 'var(--done)' : 'var(--accent)') : '#FFFFFF'),
+      items: td.items.slice(0, LIM).map(function (t) {
+        return {
+          label: t.label, done: t.done, pressed: t.done ? 'true' : 'false', aria: t.label + '、' + (t.done ? '済' : 'まだ'), hasSub: !!t.sub.length, sub: t.sub.join('\n'),
+          labelStyle: 'font-size: var(--t-sub); font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; ' + (t.done ? 'opacity: .72' : ''),
+          subStyle: 'font-size: var(--t-foot); line-height: 1.5; opacity: .85; white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: ' + (sheet ? 2 : 1) + '; -webkit-box-orient: vertical; overflow: hidden',
+          markStyle: 'flex-shrink: 0; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; box-sizing: border-box; display: flex; align-items: center; justify-content: center; ' +
+            (light ? (t.done ? 'background: var(--accent-bg); --tick: var(--on-accent)' : 'border: 2px solid var(--label3)') : (t.done ? 'background: #FFFFFF; --tick: ' + tone : 'border: 2px solid #FFFFFF; background: rgba(255,255,255,.18)')),
+          toggle: function () { self.toggleTodo(kind, x.id, t.line, t.label); }
+        };
+      }),
+      hasMore: n > LIM, moreLabel: 'ほか ' + (n - LIM) + ' 件'   /* 下の「詳細を見る」と同じ所へ行くリンクを2つ並べない（UX） */
+    };
+  };
+  App.prototype.toggleTodo = function (kind, id, line, label) {
+    if (this.stale()) return;
+    var D = this.state.data || {}, list = kind === 'decide' ? (D.decisions || []) : (D.topics || []), x = list.filter(function (y) { return y.id === id; })[0];
+    if (!x) return;
+    var note = toggleTodoLine(x.note, line, label); if (note == null) return;
+    var done = parseTodo(note).items.filter(function (t) { return t.line === line; })[0].done;
+    var apiOk = DEMO || (D.api || 0) >= 45;
+    if (!apiOk && kind === 'decide') { this.showToast('Google側の更新（版45）の後で押せます', null); return; }   /* 古い GAS では相談全体を送るしかなく、相手の直しを古い文で上書きしてしまう */
+    var revert = this.snapshot();
+    this.mutate(function (d) { (kind === 'decide' ? d.decisions : d.topics).forEach(function (y) { if (y.id === id) y.note = note; }); });
+    /* その1行だけを GAS がシートの今の文の上で書き換える（相手が別の行を押していても消えない。問い・答えには触らない）。
+       押した丸がその場で変わるので、トーストは出さない（失敗した時だけ send が知らせる） */
+    if (apiOk) this.send('toggleTodo', { kind: kind, id: id, line: line, label: label, done: done }, revert);
+    else this.send('saveTopic', { topic: { id: x.id, title: x.title, url: x.url || '', note: note, high: !!x.high } }, revert);
+  };
   App.prototype.saveTopic = function () {
     var e = this.state.editor, title = (e.title || '').trim(), url = (e.url || '').trim();
     if (url && !/^https?:\/\//.test(url)) url = 'https://' + url;
@@ -2479,6 +2520,25 @@
     return SHEET_POS + extra + 'background: var(--card); border-radius: var(--r-sheet) var(--r-sheet) 0 0; box-shadow: 0 -1px 0 var(--sep), 0 120px 0 0 var(--card); ' + SHEET_PAD + 'display: flex; flex-direction: column; gap: 12px; z-index: 40; transition: transform ' + (ease || '.5s var(--ease-sheet)') + '; ' + (open ? 'transform: translateY(0)' : 'transform: translateY(105%); visibility: hidden');
   }
 
+  /* やることのチェック（v143、持ち主「Todoにしたかったのにならない」。docs/talk.md）：相談・話題の説明の「- [ ] 名前」「- [x] 名前」の行を押せるチェック欄にする。
+     すぐ下の字下げした行（「  - …」）はその項目の補足。それ以外の文は今まで通り説明に出す。押すと説明の文の [ ]↔[x] だけを書き換えて保存する */
+  var TODO_RE = /^\s*[-*]\s*\[( |x|X)\]\s*(.*)$/;
+  function parseTodo(note) {
+    var lines = String(note || '').replace(/\r/g, '').split('\n'), items = [], rest = [], cur = null;
+    lines.forEach(function (ln, i) {
+      var m = ln.match(TODO_RE);
+      if (m) { cur = { line: i, done: m[1] !== ' ', label: m[2].trim(), sub: [] }; items.push(cur); return; }
+      if (cur && /^\s{2,}\S/.test(ln)) { cur.sub.push(ln.trim().replace(/^[-*]\s+/, '')); return; }
+      cur = null; rest.push(ln);
+    });
+    return { items: items, rest: items.length ? rest.join('\n').replace(/\n{3,}/g, '\n\n').trim() : String(note || '') };
+  }
+  function toggleTodoLine(note, line, label) {
+    var lines = String(note || '').replace(/\r/g, '').split('\n'), ln = lines[line] || '', m = ln.match(TODO_RE);
+    if (!m || (label != null && m[2].trim() !== label)) return null;   /* 読み直しで行がずれていたら押さない */
+    lines[line] = ln.replace(/\[( |x|X)\]/, m[1] === ' ' ? '[x]' : '[ ]');
+    return lines.join('\n');
+  }
   App.prototype.renderVals = function () {
     var marks = this.state.marks || {};
     var self = this;
@@ -2790,7 +2850,7 @@
       })
     };
     var topics = (D.topics || []).filter(function (t) { return t.high; }).concat((D.topics || []).filter(function (t) { return !t.high; })).map(function (t) {
-      return { isNew: !!marks['topics:' + t.id], newLabel: (marks['topics:' + t.id] || {}).r || '新着', title: t.title, note: t.note, more: moreOf('topics', t.id), titleStyle: clamp(2, 'font-size: var(--t-body); font-weight: 700; line-height: 1.4'), noteStyle: clamp(5, 'font-size: var(--t-foot); color: var(--label); line-height: 1.6'), url: t.url, hasUrl: !!t.url, date: t.date || '', editing: !!st.topicEdit, open: function () { self.openTopic(t); },
+      return { isNew: !!marks['topics:' + t.id], newLabel: (marks['topics:' + t.id] || {}).r || '新着', title: t.title, note: self.todoVM('topics', t).rest, todo: self.todoVM('topics', t, false), more: moreOf('topics', t.id), titleStyle: clamp(2, 'font-size: var(--t-body); font-weight: 700; line-height: 1.4'), noteStyle: clamp(parseTodo(t.note).items.length ? 2 : 5, 'font-size: var(--t-foot); color: var(--label); line-height: 1.6'), url: t.url, hasUrl: !!t.url, date: t.date || '', editing: !!st.topicEdit, open: function () { self.openTopic(t); },
         archive: function () { self.archiveTopic(t, true); },
         high: !!t.high, highLabel: t.high ? '優先度 高' : '優先度を高く', highPressed: t.high ? 'true' : 'false', toggleHigh: function () { self.toggleTopicHigh(t); },
         highBtnStyle: 'flex-shrink: 0; min-height: 32px; padding: 0 10px; border-radius: var(--r-chip); border: none; cursor: pointer; font-size: var(--t-cap); font-weight: 700; ' + (t.high ? 'background: #FFFFFF; color: #1D1D1F' : 'background: rgba(255,255,255,.22); color: #FFFFFF'),
@@ -2811,6 +2871,7 @@
     var myTurnOf = function (x) { return x.state !== '決まった' && !(me1 ? x.a1 : x.a2) && x.c !== (me1 ? '1' : '2') ? 0 : 1; };
     var decisions = (D.decisions || []).slice().sort(function (a, b) { return (a.state === '決まった') - (b.state === '決まった') || myTurnOf(a) - myTurnOf(b) || ((a.due || '9') < (b.due || '9') ? -1 : 1); }).map(function (x) {
       var decided = x.state === '決まった';
+      var tdv = self.todoVM('decide', x, false, decided), tdRest = String(tdv.rest || ''), tdLong = tdv.has ? (tdRest.length > 40 || tdRest.split('\n').length > 2) : (tdRest.length > 70 || tdRest.split('\n').length > 3);   /* やることがある時は説明を2行に（v143、UX） */
       var tone = TOPIC_TONES[hashIdx(x.id || x.q, TOPIC_TONES.length)];   /* 上の帯と、下の薄い色（v73） */
       var mine = me1 ? x.a1 : x.a2;
       var both = !!x.a1 && x.a1 === x.a2 && x.a1 !== '話したい', mineIsSender = x.c === (me1 ? '1' : '2'), canDec = !!self.decideAns(x);
@@ -2848,7 +2909,7 @@
         dDraft: dr['d:' + x.id] || '', setD: function (ev) { var m = Object.assign({}, self.state.decDraft || {}); m['d:' + x.id] = ev.target.value; self.setState({ decDraft: m }); },
         decideW: function () { self.decideNow(x, false, dr['d:' + x.id]); },
         turn: myTurnOf(x) === 0 && !x.arch,   /* 「あなたの番」の数に入る相談（タブの数字・ホームの「あなたの番」と同じ決め方） */
-        isNew: !!marks['decide:' + x.id], showNew: !!marks['decide:' + x.id] && !(myTurnOf(x) === 0 && !x.arch), newFlag: marks['decide:' + x.id] ? '1' : '0', newLabel: (marks['decide:' + x.id] || {}).r || '新着', more: Object.assign(moreOf('decide', x.id), { label: '詳細を見る' }), qStyle: clamp(2, 'font-size: var(--t-body); font-weight: 700; line-height: 1.45'), noteStyle: (function () { var lg = String(x.note || '').length > 70 || String(x.note || '').split('\n').length > 3, o = !!(st.decNoteOpen || {})[x.id]; return lg && !o ? clamp(3, 'margin: 0; font-size: var(--t-foot); color: var(--label); line-height: 1.6; white-space: pre-wrap') : 'margin: 0; font-size: var(--t-foot); color: var(--label); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere'; })(), noteOpenAria: (st.decNoteOpen || {})[x.id] ? 'true' : 'false', noteLong: String(x.note || '').length > 70 || String(x.note || '').split('\n').length > 3, noteLabel: (st.decNoteOpen || {})[x.id] ? '閉じる ⌃' : '説明を全部読む ⌄', noteToggle: function () { var m = Object.assign({}, self.state.decNoteOpen || {}); if (m[x.id]) delete m[x.id]; else m[x.id] = true; self.setState({ decNoteOpen: m }); }, q: x.q, note: x.note, hasNote: !!x.note, due: dueLabel(x.due), hasDue: !!x.due && !decided, decided: decided, open: !decided, decidedText: x.decided, viaLabel: self.viaLabel(x), opts: opts, waiting: waiting,
+        isNew: !!marks['decide:' + x.id], showNew: !!marks['decide:' + x.id] && !(myTurnOf(x) === 0 && !x.arch), newFlag: marks['decide:' + x.id] ? '1' : '0', newLabel: (marks['decide:' + x.id] || {}).r || '新着', more: Object.assign(moreOf('decide', x.id), { label: '詳細を見る' }), qStyle: clamp(2, 'font-size: var(--t-body); font-weight: 700; line-height: 1.45'), noteStyle: (function () { var lg = tdLong, o = !!(st.decNoteOpen || {})[x.id]; return lg && !o ? clamp(tdv.has ? 2 : 3, 'margin: 0; font-size: var(--t-foot); color: var(--label); line-height: 1.6; white-space: pre-wrap') : 'margin: 0; font-size: var(--t-foot); color: var(--label); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere'; })(), noteOpenAria: (st.decNoteOpen || {})[x.id] ? 'true' : 'false', noteLong: tdLong, noteLabel: (st.decNoteOpen || {})[x.id] ? '閉じる ⌃' : '説明を全部読む ⌄', noteToggle: function () { var m = Object.assign({}, self.state.decNoteOpen || {}); if (m[x.id]) delete m[x.id]; else m[x.id] = true; self.setState({ decNoteOpen: m }); }, q: x.q, note: tdRest, todo: tdv, hasNote: !!tdRest.trim(), due: dueLabel(x.due), hasDue: !!x.due && !decided, decided: decided, open: !decided, decidedText: x.decided, viaLabel: self.viaLabel(x), opts: opts, waiting: waiting,
         comments: (function () {
           var all = (D.replies || []).filter(function (r) { return r.target === 'decide:' + x.id; }).sort(function (a, b) { return a.at - b.at; });
           var tops = all.filter(function (r) { return !r.parent || !all.some(function (p) { return p.id === r.parent; }); });
@@ -3058,7 +3119,7 @@
       } else if (E.kind === 'topic') {
         ed.highPressed = E.high ? 'true' : 'false'; ed.highStyle = pill(!!E.high) + '; align-self: flex-start';
         ed.toggleHigh = function () { self.editSet('high', !self.state.editor.high); };
-        ed.topicNew = !!E.isNew; ed.topicOld = !E.isNew;
+        ed.topicNew = !!E.isNew; ed.topicOld = !E.isNew; ed.topicNoteMax = (DEMO || ((self.state.data || {}).api || 0) >= 45) ? 2000 : 200;   /* GAS 45 から説明は2000字 */
         ed.toArchivePressed = E.toArchive ? 'true' : 'false'; ed.toArchiveStyle = pill(!!E.toArchive) + '; align-self: flex-start';
         ed.toggleToArchive = function () { self.editSet('toArchive', !self.state.editor.toArchive); };
         ed.archiveNow = function () { var tt = ((self.state.data || {}).topics || []).filter(function (x) { return x.id === E.id; })[0]; if (tt) self.archiveTopic(tt, true); };
@@ -4000,13 +4061,13 @@
       rdBackdropStyle: backdrop(!!(st.rsDetail && self._rsDetailCard)), rdSheetStyle: sheetStyle(!!(st.rsDetail && self._rsDetailCard), 'max-height: 92vh; overflow-y: auto; '),
       dt: (function () {
         var x = st.detail;
-        if (!x) return { open: false, title: '', body: '', meta: '', kindLabel: '', hasUrl: false, url: '', lines: [], files: [], hasFiles: false, replies: [], empty: true, canReply: false, ctaLabel: '', hasCta: false, cta: function () {} };
+        if (!x) return { open: false, todo: { has: false, items: [] }, title: '', body: '', meta: '', kindLabel: '', hasUrl: false, url: '', lines: [], files: [], hasFiles: false, replies: [], empty: true, canReply: false, ctaLabel: '', hasCta: false, cta: function () {} };
         var KL = { topics: '話題', decide: 'ふたりで決めること', diary: '今日の日記', weekend: 'お出かけの候補', news: 'ニュース', deadline: '期限があるもの' };
         var find = function (list) { return (list || []).filter(function (y) { return String(y.id) === String(x.id); })[0]; };
-        var it = null, title = '', body = '', meta = '', url = '', lines = [], cta = null, dfiles = [];
-        if (x.kind === 'topics' && (it = find(D.topics))) { title = it.title; body = it.note; url = it.url; meta = it.date || ''; cta = ['直す・消す', function () { self.setState({ detail: null }); self.openTopic(it); }]; }
+        var it = null, title = '', body = '', meta = '', url = '', lines = [], cta = null, dfiles = [], dtodo = { has: false, items: [] };
+        if (x.kind === 'topics' && (it = find(D.topics))) { title = it.title; body = parseTodo(it.note).rest; dtodo = self.todoVM('topics', it, true); url = it.url; meta = it.date || ''; cta = ['直す・消す', function () { self.setState({ detail: null }); self.openTopic(it); }]; }
         if (x.kind === 'decide' && (it = find(D.decisions))) {
-          title = it.q; body = it.note; meta = it.due ? dueLabel(it.due) + 'まで' : '';
+          title = it.q; body = parseTodo(it.note).rest; dtodo = self.todoVM('decide', it, true); meta = it.due ? dueLabel(it.due) + 'まで' : '';
           lines = it.type === 'write' ? [names[0] + '：' + (it.a1 || 'まだ書いていません'), names[1] + '：' + (it.a2 || 'まだ書いていません')] : (it.options && it.options.length ? it.options : ['賛成', '反対']).map(function (o) { var w = []; if (it.a1 === o) w.push(names[0]); if (it.a2 === o) w.push(names[1]); return o + (w.length ? '　← ' + w.join('・') : ''); });
           if (it.state === '決まった') lines.push('決まった：' + it.decided);
           dfiles = self.attachVM(it.files);
@@ -4028,7 +4089,7 @@
             reply: function () { self.setState({ replyTo: { id: r.id, who: r.who } }); setTimeout(function () { var el = document.getElementById('reply-input'); if (el) { el.focus(); el.scrollIntoView({ block: 'center' }); } }, 60); },
             style: 'display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border-radius: var(--r-card); ' + (child ? 'margin-left: 24px; border-left: 3px solid var(--sep); ' : '') + (mine ? 'background: var(--fill)' : 'background: var(--attn-soft)') };
         });
-        return { open: true, kindLabel: KL[x.kind] || '', title: it ? title : '（見つかりません。消されたかもしれません）', body: body || '', hasBody: !!body, meta: meta, hasMeta: !!meta, url: url || '', hasUrl: !!url,
+        return { open: true, todo: dtodo, kindLabel: KL[x.kind] || '', title: it ? title : '（見つかりません。消されたかもしれません）', body: body || '', hasBody: !!body, meta: meta, hasMeta: !!meta, url: url || '', hasUrl: !!url,
           lines: lines.map(function (l) { return { text: l }; }), hasLines: lines.length > 0, files: dfiles, hasFiles: dfiles.length > 0, replies: rs, empty: rs.length === 0, canReply: !!it,
           hasCta: !!cta, ctaLabel: cta ? cta[0] : '', cta: cta ? cta[1] : function () {} };
       })(),
@@ -4906,7 +4967,7 @@
         outings: [{ id: 'o1', name: '見本：近くの公園', kind: '公園', date: '', place: '', url: '', note: '芝生が広い', like1: false, like2: true, state: '候補', go: '' }],
         weather: { place: '', code: 1, now: 15, max: 18, min: 9, pop: 20 }, streak: 3,
         topicsArchived: [{ id: 't0', title: '見本：去年の旅のしおり', url: 'https://example.com/old', note: '終わった旅行のリンク', date: '10/02' }],
-        topics: [{ id: 't1', title: '見本：旅のしおり', url: 'https://example.com', note: '持ち物と1日ずつの予定', date: '11/19' }, { id: 't2', title: '見本：年末の帰省の相談', url: '', note: '見本の長い文です。12/28の夕方に出て、実家に2泊する案。新幹線は混むので、車で行くなら途中で1回休む。おみやげは前の日に買う。ふたりの昼寝の時間に合わせて出発したい。帰りは12/30の午前。大掃除は帰ってからにするか、出る前に半分だけ済ませるか、決めたい。年賀状は今年は写真入りにする？', date: '11/20' }],
+        topics: [{ id: 't1', title: '見本：旅のしおり', url: 'https://example.com', note: '持ち物と1日ずつの予定\n- [x] 見本：宿を予約\n  - 見本の宿・2泊\n- [ ] 見本：レンタカーを予約\n- [ ] 見本：子どもの着替えを詰める\n- [x] 見本：犬の預け先を決める\n- [ ] 見本：おむつを買う\n- [ ] 見本：充電器を入れる', date: '11/19' }, { id: 't2', title: '見本：年末の帰省の相談', url: '', note: '見本の長い文です。12/28の夕方に出て、実家に2泊する案。新幹線は混むので、車で行くなら途中で1回休む。おみやげは前の日に買う。ふたりの昼寝の時間に合わせて出発したい。帰りは12/30の午前。大掃除は帰ってからにするか、出る前に半分だけ済ませるか、決めたい。年賀状は今年は写真入りにする？', date: '11/20' }],
         replies: [{ id: 'r0', target: 'notes:n1', who: 'とと', at: Date.now() - 1200e3, text: '見本の返信：了解、今夜カバンに入れておきます。' }, { id: 'r1', target: 'topics:t2', who: 'まま', at: Date.now() - 1800e3, text: '見本のコメント：出る前に半分だけ大掃除がいいと思う。' }],
         stock: [{ id: 'kdemo1', name: '洗濯洗剤', cat: 'ドラッグストア', state: 'そろそろ', at: ymd(new Date(Date.now() - 2 * 864e5)), by: 'まま', note: '' }, { id: 'kdemo2', name: 'トイレットペーパー', cat: 'ドラッグストア', state: 'ある', at: ymd(new Date(Date.now() - 9 * 864e5)), by: 'とと', note: '' }, { id: 'kdemo3', name: '犬のごはん', cat: 'ネット', state: 'ある', at: ymd(new Date(Date.now() - 4 * 864e5)), by: 'とと', note: '' }],   /* 見本（架空） */
         chores: (function () { var dd0 = function (n) { return ymd(new Date(Date.now() + n * 864e5)); };
