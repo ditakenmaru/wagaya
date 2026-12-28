@@ -1406,6 +1406,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
               <span style="font-size: var(--t-body); font-weight: 700; line-height: 1.5; overflow-wrap: anywhere">{{rk.title}}</span>
               <sc-if value="{{rk.wait}}" hint-placeholder-val="{{ true }}">
                 <sc-if value="{{rk.hasAct}}" hint-placeholder-val="{{ true }}"><span style="font-size: var(--t-sub); color: var(--label2); line-height: 1.5; overflow-wrap: anywhere">すること：{{rk.act}}</span></sc-if>
+                <sc-if value="{{rk.hasDetail}}" hint-placeholder-val="{{ false }}"><button type="button" data-rs-detail="1" onClick="{{rk.openDetail}}" style="display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0; border: none; border-top: 1px solid var(--sep); background: transparent; color: var(--label); font-size: var(--t-sub); font-weight: 600; cursor: pointer">判断の材料を読む<span aria-hidden="true" style="color: var(--label3); font-size: var(--t-body)">›</span></button></sc-if>
                 <sc-if value="{{rk.open}}" hint-placeholder-val="{{ false }}">
                   <span style="display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid var(--sep)">
                     <sc-if value="{{rk.hasBody}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-sub); line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere">{{rk.body}}</span></sc-if>
@@ -1886,6 +1887,11 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   <section role="dialog" aria-modal="true" aria-label="メニュー" style="{{accountSheetStyle}}">
     <button type="button" aria-label="閉じる" onClick="{{closeAccount}}" class="btn-close" style="position: sticky; top: 0; align-self: flex-end; flex-shrink: 0; margin: 0 0 -44px; z-index: 2">×</button>
     <div aria-hidden="true" style="align-self: center; width: 40px; height: 5px; border-radius: 3px; background: var(--line)"></div>
+    <div data-look-pick="1" style="margin-top: 24px; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-radius: var(--r-card); background: var(--fill)">
+      <p style="margin: 0; font-size: var(--t-sub); font-weight: 600">見た目</p>
+      <div class="seg seg-2 seg-slide" role="group" aria-label="見た目" style="--seg-i: {{look.i}}"><sc-for list="{{look.opts}}" as="lo" hint-placeholder-count="2"><button type="button" aria-pressed="{{lo.pressed}}" onClick="{{lo.go}}">{{lo.label}}</button></sc-for></div>
+      <p style="margin: 0; font-size: var(--t-foot); color: var(--label2); line-height: 1.6">この端末だけの設定です。</p>
+    </div>
     <nav aria-labelledby="nav-title" style="display: flex; flex-direction: column; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--line)">
       <h2 id="nav-title" style="margin: 0; font-size: var(--t-title); font-weight: 700">移動</h2>
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px; margin: 0 -8px; border-radius: calc(var(--r-card) + 4px); background: var(--fill)">
@@ -1912,11 +1918,6 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
         <button type="button" onClick="{{push.test}}" class="btn btn-tint" style="min-height: 44px; font-size: var(--t-sub)">テスト通知を送る</button>
         <button type="button" onClick="{{push.off}}" class="btn btn-link" style="min-height: 44px; font-size: var(--t-sub)">この端末の通知をオフにする</button>
       </sc-if>
-    </div>
-    <div data-look-pick="1" style="display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-radius: var(--r-card); background: var(--fill)">
-      <p style="margin: 0; font-size: var(--t-sub); font-weight: 600">見た目</p>
-      <div class="seg seg-2 seg-slide" role="group" aria-label="見た目" style="--seg-i: {{look.i}}"><sc-for list="{{look.opts}}" as="lo" hint-placeholder-count="2"><button type="button" aria-pressed="{{lo.pressed}}" onClick="{{lo.go}}">{{lo.label}}</button></sc-for></div>
-      <p style="margin: 0; font-size: var(--t-foot); color: var(--label2); line-height: 1.6">この端末だけの設定です。</p>
     </div>
     <button type="button" data-muse="1" onClick="{{openMuseAny}}" class="btn btn-tint" style="min-height: 48px; font-size: var(--t-sub)">Museに相談する</button>
     <button type="button" onClick="{{openFb}}" class="btn btn-tint" style="min-height: 48px; font-size: var(--t-sub)">要望・不具合を書く</button>
@@ -2167,6 +2168,30 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
     </sc-if>
   </section>
 
+  <button type="button" aria-label="判断の材料を閉じる" onClick="{{rd.close}}" style="{{rdBackdropStyle}}"></button>
+  <section role="dialog" aria-modal="true" aria-labelledby="rd-title" data-rs-detailsheet="1" style="{{rdSheetStyle}}">
+    <button type="button" aria-label="閉じる" onClick="{{rd.close}}" class="btn-close" style="position: sticky; top: 0; align-self: flex-end; flex-shrink: 0; margin: 0 0 -44px; z-index: 2">×</button>
+    <div aria-hidden="true" style="align-self: center; width: 40px; height: 5px; border-radius: 3px; background: var(--line)"></div>
+    <sc-if value="{{rd.open}}" hint-placeholder-val="{{ false }}">
+      <span style="font-size: var(--t-cap); font-weight: 700; color: var(--label2)">{{rd.meta}}</span>
+      <h2 id="rd-title" style="margin: 0; padding-right: 44px; font-size: var(--t-title); font-weight: 700; line-height: 1.45; overflow-wrap: anywhere">{{rd.title}}</h2>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <sc-for list="{{rd.blocks}}" as="bl" hint-placeholder-count="4">
+          <sc-if value="{{bl.isH}}" hint-placeholder-val="{{ false }}"><h3 style="margin: 16px 0 0; font-size: var(--t-body); font-weight: 700; line-height: 1.45; font-feature-settings: 'palt'">{{bl.text}}</h3></sc-if>
+          <sc-if value="{{bl.isP}}" hint-placeholder-val="{{ true }}"><p style="margin: 0; font-size: var(--t-body); line-height: 1.75; overflow-wrap: anywhere">{{bl.text}}</p></sc-if>
+          <sc-if value="{{bl.isLi}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding-left: 18px; text-indent: -12px; font-size: var(--t-body); line-height: 1.7; overflow-wrap: anywhere">・{{bl.text}}</p></sc-if>
+          <sc-if value="{{bl.isUrl}}" hint-placeholder-val="{{ false }}"><a href="{{bl.url}}" target="_blank" rel="noopener noreferrer" style="font-size: var(--t-sub); color: var(--accent); overflow-wrap: anywhere; min-height: 44px; display: inline-flex; align-items: center">{{bl.url}}</a></sc-if>
+        </sc-for>
+      </div>
+      <sc-if value="{{rd.hasUrl}}" hint-placeholder-val="{{ false }}"><a href="{{rd.url}}" target="_blank" rel="noopener noreferrer" class="btn btn-tint" style="min-height: 48px; display: flex; align-items: center; justify-content: center; font-size: var(--t-sub); text-decoration: none">図と資料を開く</a></sc-if>
+      <sc-if value="{{rd.answered}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-sub); font-weight: 700; color: var(--accent)">{{rd.ansLabel}}</span></sc-if>
+      <sc-if value="{{rd.bDo}}" hint-placeholder-val="{{ true }}"><div role="group" aria-label="{{rd.title}}への返事" style="display: flex; gap: 8px; position: sticky; bottom: calc(-24px - env(safe-area-inset-bottom)); margin-bottom: calc(-24px - env(safe-area-inset-bottom)); padding: 8px 0 calc(24px + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--sep)">
+        <button type="button" aria-pressed="{{rd.bDo.pressed}}" onClick="{{rd.bDo.go}}" style="{{rd.bDo.style}}">{{rd.bDo.label}}</button>
+        <button type="button" aria-pressed="{{rd.bNo.pressed}}" onClick="{{rd.bNo.go}}" style="{{rd.bNo.style}}">{{rd.bNo.label}}</button>
+        <button type="button" aria-pressed="{{rd.bHold.pressed}}" onClick="{{rd.bHold.go}}" style="{{rd.bHold.style}}">{{rd.bHold.label}}</button>
+      </div></sc-if>
+    </sc-if>
+  </section>
   <button type="button" aria-label="要望の入力を閉じる" onClick="{{closeFb}}" style="{{fbBackdropStyle}}"></button>
   <section role="dialog" aria-modal="true" aria-labelledby="fb-title" style="{{fbSheetStyle}}">
     <button type="button" aria-label="閉じる" onClick="{{closeFb}}" class="btn-close">×</button>
@@ -2226,7 +2251,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=138"></script>
-<script src="app.js?v=138"></script>
+<script src="config.js?v=139"></script>
+<script src="app.js?v=139"></script>
 </body>
 </html>

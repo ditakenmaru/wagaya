@@ -268,18 +268,37 @@
      一度出たかは要素でなく「タブ＋セクション＋その中の何番目」で覚える（要素は位置で使い回され、作り直されるため）。
      描いた時に画面に見えている物・上にある物は動かさない（読み直しで増えた物も）。タブを切り替えたら覚えを消す。動きを減らす設定では何もしない */
   var RISE = {
-    seen: {}, tab: null, io: null,
-    key: function (el, tab) {
-      var sec = el.getAttribute('data-sec'); if (sec) return tab + '|' + sec;
-      var host = el.closest('[data-sec]'), hk = host ? host.getAttribute('data-sec') : '';
-      var list = host ? host.querySelectorAll('[data-rise]') : [], n = Array.prototype.indexOf.call(list, el);
-      return tab + '|' + hk + '|' + n;
+    seen: {}, tab: null, io: null, live: [],
+    /* 出す単位（v139、持ち主の希望「セクションの中のカードも、それぞれふわっと」）：セクションの中にカード（インラインで background: var(--card)）があれば、
+       セクション全体ではなく、見出し・切り替え（.seg）・カードを1つずつ出す。カードの中のカード、シートの中は出さない。カードが無いセクションは丸ごと */
+    units: function () {
+      var CARD = '[style*="background: var(--card)"],[style*="background:var(--card)"]', out = [];
+      Array.prototype.forEach.call(root.querySelectorAll('[data-rise]'), function (sec) {
+        if (sec.closest('[role="dialog"]')) return;
+        var host = sec.closest('[data-sec]'), hk = host ? host.getAttribute('data-sec') : '';
+        var cards = Array.prototype.filter.call(sec.querySelectorAll(CARD), function (c) { var up = c.parentElement && c.parentElement.closest(CARD); return !(up && sec.contains(up)) && !c.closest('[role="dialog"]'); });
+        if (!cards.length) {   /* カードの無いセクションは、中の段（見出しの行・中身・ボタン）を1つずつ。段が1つならセクション丸ごと */
+          var box = sec.querySelector('section') || sec, kids = Array.prototype.filter.call(box.children, function (k) { return k.offsetHeight > 0 && !k.hasAttribute('data-lazy'); });
+          if (kids.length > 1 && !sec.querySelector('[data-lazy]')) kids.forEach(function (k) { out.push([k, hk]); }); else out.push([sec, hk]);
+          return;
+        }
+        Array.prototype.forEach.call(sec.querySelectorAll('h2, .seg'), function (h) { if (!h.closest(CARD)) out.push([h, hk]); });
+        cards.forEach(function (c) { out.push([c, hk]); });
+      });
+      /* 重なり（出す物の中にある別の出す物）は外の方だけ。セクションの中で何番目かを鍵にする */
+      var els = out.map(function (x) { return x[0]; }), n = {}, res = [];
+      out.forEach(function (x) {
+        if (res.some(function (y) { return y[0] === x[0]; })) return;
+        if (els.some(function (o) { return o !== x[0] && o.contains(x[0]); })) return;
+        n[x[1]] = (n[x[1]] || 0) + 1; res.push([x[0], x[1] + '|' + n[x[1]]]);
+      });
+      return res;
     },
     show: function (el) { if (el.__ra) { el.__ra.forEach(function (a) { try { a.cancel(); } catch (e) {} }); el.__ra = null; } },
     scan: function () {
       if (!root) return;
       if (typeof IntersectionObserver === 'undefined' || !Element.prototype.animate) {
-        Array.prototype.forEach.call(root.querySelectorAll('[data-rise]'), function (el) { RISE.show(el); });
+        Array.prototype.forEach.call(root.querySelectorAll('[data-rise], [data-rise] *'), function (el) { RISE.show(el); });
         if (RISE.io) { RISE.io.disconnect(); RISE.io = null; }
         document.documentElement.classList.remove('rise-on');
         return;
@@ -287,6 +306,7 @@
       document.documentElement.classList.add('rise-on');   /* lazy の包みの薄く出る動きと重ねない（index.html） */
       var tab = (comp && comp.state && comp.state.nav) || '';
       if (tab !== RISE.tab) {
+        RISE.live.forEach(function (el) { RISE.show(el); }); RISE.live = [];   /* 見張りを消す前に、止めてある物を全部出す */
         RISE.tab = tab; RISE.seen = {};
         if (RISE.io) RISE.io.disconnect(); RISE.io = null;
       }
@@ -297,27 +317,30 @@
           go.forEach(function (e, i) {
             var el = e.target; RISE.io.unobserve(el); RISE.seen[el.__rk] = 1;
             if (e.boundingClientRect.bottom < 0) { RISE.show(el); return; }
-            var a = el.__ra; setTimeout(function () { if (el.__ra === a) { a[0].onfinish = function () { if (el.__ra === a) el.__ra = null; }; a.forEach(function (x) { x.play(); }); } }, Math.min(i, 2) * 50);
+            var a = el.__ra; setTimeout(function () { if (el.__ra === a) { a[0].onfinish = function () { if (el.__ra === a) el.__ra = null; }; a.forEach(function (x) { x.play(); }); } }, Math.min(i, 3) * 40);
           });
         }, { rootMargin: '100000px 0px -' + bh + 'px 0px', threshold: 0 });   /* 上を広く取り、速く上へ抜けた物も知らせを受けて、そのまま出す */
       }
       var bar2 = document.querySelector('.tabbar'), vh = window.innerHeight - (bar2 ? bar2.offsetHeight : 0);   /* タブバーの裏は見えていない扱い */
-      Array.prototype.forEach.call(root.querySelectorAll('[data-rise]'), function (el) {
-        var k = RISE.key(el, tab);
+      var units = RISE.units(), now = units.map(function (u) { return u[0]; });
+      /* 前に止めた物で、今の単位から外れた物は出して見張りも外す（薄いまま残さない） */
+      RISE.live = RISE.live.filter(function (el) { if (now.indexOf(el) >= 0 && el.__ra) return true; if (el.__ra) { RISE.io.unobserve(el); RISE.show(el); } return false; });
+      units.forEach(function (u) {
+        var el = u[0], k = tab + '|' + u[1];
         if (el.__rk === k) return;
         if (el.__rk) { RISE.io.unobserve(el); RISE.show(el); }
         el.__rk = k;
         if (RISE.seen[k]) return;
         var r = el.getBoundingClientRect();
         if (r.top < vh || (r.width === 0 && r.height === 0)) { RISE.seen[k] = 1; return; }
-        /* ふわっと（v138、持ち主の要望で決まりの0.35秒より長い例外。docs/design.md）：先に見えて（薄さ 0.26秒）、ゆっくり止まりきる（動き 24px・0.52秒）。長い方の終わりで片づける */
+        /* ふわっと（v140、持ち主の要望で決まりの0.35秒より長い例外。docs/design.md）：先に見えて（薄さ 0.24秒）、ゆっくり止まりきる（動き 32px（低い行は16px）・0.64秒）。長い方の終わりで片づける */
         /* 「視差効果を減らす」の時は動かさず、その場で薄く出すだけ（0.2秒。HIG の動きの代わりのフェード） */
         el.__ra = REDUCE() ? [el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out', fill: 'backwards' })] : [
-          el.animate([{ transform: 'translateY(24px)' }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' }),
-          el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' })
+          el.animate([{ transform: 'translateY(' + (el.offsetHeight < 88 ? 16 : 32) + 'px)' }, { transform: 'none' }], { duration: 640, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' }),   /* 低い行は16px（行の間が乱れないように） */
+          el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' })
         ];
         el.__ra.forEach(function (x) { x.pause(); });
-        RISE.io.observe(el);
+        RISE.io.observe(el); RISE.live.push(el);
       });
     }
   };
@@ -600,6 +623,7 @@
   };
   App.prototype.logout = function () {
     var self = this;
+    this._rsDetailCard = null; this.setState({ rsDetail: null });
     USAGE.flush();
     /* この端末の通知も止める（ログアウトした端末に家族の通知を出さない） */
     var ep = LS.get('pushEp'), bye = function () { return api('logout', {}).catch(function () {}); };
@@ -3106,6 +3130,7 @@
        アクション（次の一手）のある物を上に出し、未読の印と下のタブの数字はそれだけに付ける。テーマの情報は下に小さく。8日より前は「過去の分」へ */
     var R0 = st.research, rs = { ok: false, hasMsg: false, msg: '', updatedLabel: '', hasChips: false, chips: [], acts: [], infos: [], picks: [], hasPicks: false, hasActs: false, hasInfos: false, hasUnread: false, unread: 0, asks: [], hasAsks: false, waiting: 0, askHead: '',
       infoMore: { show: false, label: '', go: function () {} }, past: { show: false, open: false, expanded: 'false', label: '', items: [], toggle: function () {}, more: { show: false, label: '', go: function () {} } }, reload: function () {}, readAll: function () {} };
+    self._rsDetailCard = null;   /* 判断の材料のシート：今の一覧に残っているカードだけを開く（消えた物・前の人の物を残さない） */
     if (D.canResearch) {
       rs.reload = function () { if (!self._rsRun) self.loadResearch(true); USAGE.add('act:research_reload'); };
       /* 判断待ち（種類「判断」）：夜の見直しが出した「やる？」を、やる／やらない／保留＋一言で返す。ほかの一覧には混ぜない */
@@ -3148,10 +3173,12 @@
         };
         var btn = function (a, main) { var on = an.a === a; return { label: a, go: function () { send(a); }, pressed: on ? 'true' : 'false',
           style: 'flex: 1; min-height: 44px; border-radius: var(--r-btn); border: none; font-size: var(--t-sub); font-weight: 700; cursor: pointer; ' + (main ? 'background: var(--accent-bg); color: #FFFFFF' : 'background: var(--fill); color: var(--label)') }; };
+        if (st.rsDetail === x.id) self._rsDetailCard = { x: x, btn: btn, an: an, meta: [rThemeLabel0(x.theme), md].filter(String).join('・') };
         return { id: x.id, title: x.title, meta: [rThemeLabel0(x.theme), md].filter(String).join('・'), act: act, hasAct: !!act, body: x.body, hasBody: !!x.body,
+          hasDetail: !!x.detail, openDetail: function () { self.setState({ rsDetail: x.id }); USAGE.add('act:ask_detail'); },
           url: /^https:\/\//.test(x.url || '') ? x.url : '', hasUrl: /^https:\/\//.test(x.url || ''),
           wait: !done, done: done, ansLabel: an.a ? an.a + (an.at ? '・' + Number(String(an.at).slice(5, 7)) + '/' + Number(String(an.at).slice(8, 10)) : '') : '', ansNote: an.note || '', hasAnsNote: !!an.note,
-          open: open, expanded: open ? 'true' : 'false', moreLabel: open ? '閉じる' : (x.body ? '詳細とひとこと' : 'ひとことを書く'),
+          open: open, expanded: open ? 'true' : 'false', moreLabel: open ? '閉じる' : (x.detail ? 'ひとことを書く' : (x.body ? '詳細とひとこと' : 'ひとことを書く')),
           more: function () { var o = Object.assign({}, self.state.rsOpen || {}); if (o[x.id]) delete o[x.id]; else o[x.id] = 1; self.setState({ rsOpen: o }); },
           note: rNotes[x.id] != null ? rNotes[x.id] : (an.note || ''),
           setNote: function (ev) { var n = Object.assign({}, self.state.rsAskNote || {}); n[x.id] = ev.target.value; self.setState({ rsAskNote: n }); },
@@ -3883,6 +3910,26 @@
       closeFb: function () { self.setState({ fbOpen: false }); },
       sendFb: function () { self.sendFeedback(); },
       fbBackdropStyle: backdrop(st.fbOpen), fbSheetStyle: sheetStyle(st.fbOpen, ''),
+      /* 判断の材料（API 44 の「詳細」）：カードの「判断の材料を読む」で全画面に近いシートで読み、その場で返事もできる */
+      rd: (function () {
+        var c = st.rsDetail && self._rsDetailCard && self._rsDetailCard.x.id === st.rsDetail ? self._rsDetailCard : null, x = c ? c.x : null;
+        var blocks = [];
+        if (x) String(x.detail || '').split(/\r?\n/).forEach(function (ln) {
+          var t = ln.replace(/\s+$/, ''); if (!t.trim()) return;
+          var h = /^#{1,3}\s+/.test(t), li = /^\s*[-・*]\s+/.test(t), tx = t.replace(/^#{1,3}\s+/, '').replace(/^\s*[-・*]\s+/, '');
+          var url = /^https:\/\/\S+$/.test(tx.trim()) ? tx.trim() : '';
+          blocks.push({ isH: h, isLi: li && !url, isP: !h && !li && !url, isUrl: !!url, text: tx, url: url });
+        });
+        var an = c ? (c.an || {}) : {};
+        /* 返事をしたら、押した状態を少し見せてから閉じる（動きを減らす時はすぐ） */
+        var shut = function (b) { var go = b.go; b.go = function () { go(); setTimeout(function () { self.setState({ rsDetail: null }); }, REDUCE() ? 0 : 300); }; return b; };
+        return { open: !!x, title: x ? x.title : '', meta: x ? c.meta : '', blocks: blocks,
+          hasUrl: !!(x && /^https:\/\//.test(x.url || '')), url: x && /^https:\/\//.test(x.url || '') ? x.url : '',
+          answered: !!an.a, ansLabel: an.a ? '返事：' + an.a : '',
+          bDo: x ? shut(c.btn('やる', true)) : null, bNo: x ? shut(c.btn('やらない', false)) : null, bHold: x ? shut(c.btn('保留', false)) : null,
+          close: function () { self.setState({ rsDetail: null }); } };
+      })(),
+      rdBackdropStyle: backdrop(!!(st.rsDetail && self._rsDetailCard)), rdSheetStyle: sheetStyle(!!(st.rsDetail && self._rsDetailCard), 'max-height: 92vh; overflow-y: auto; '),
       dt: (function () {
         var x = st.detail;
         if (!x) return { open: false, title: '', body: '', meta: '', kindLabel: '', hasUrl: false, url: '', lines: [], files: [], hasFiles: false, replies: [], empty: true, canReply: false, ctaLabel: '', hasCta: false, cta: function () {} };
@@ -4834,7 +4881,7 @@
             { id: 'rdemo4', date: rd(0), kind: 'ニュース', theme: '1 健康', title: '見本：テーマの情報（アクションなし）', body: '見本の要点です。読むだけの情報。', act: '', url: 'https://example.com/research4', from: '見本通信' },
             { id: 'rdemo5', date: rd(2), kind: 'ニュース', theme: '4 仕事', title: '見本：もう1つのテーマの情報', body: '', act: '', url: '', from: '' },
             { id: 'rdemo6', date: rd(12), kind: '調べもの', theme: '4 仕事', title: '見本：12日前の調べもの', body: '見本の要点です。', act: '', url: '', from: '夜の調べもの' },
-            { id: 'rdemoask1aaa', date: rd(0), kind: '判断', theme: '1 健康', title: '見本：直す——夜の片づけの時刻を決める', body: 'なぜ今か：見本の理由です。\n事実と推測を分けて書く欄。', act: '見本：明日の朝、時刻を1つ決める（AI案）', url: '', from: '統括レビュー' },
+            { id: 'rdemoask1aaa', date: rd(0), kind: '判断', theme: '1 健康', title: '見本：直す——夜の片づけの時刻を決める', detail: '## 推奨（AI案）と理由\n見本：やる。15分で済み、寝る時刻が平均20分早まる見込みです（推測）。\n## 何の話か\n見本：夜の片づけが毎晩ずれ込み、寝る時刻が遅くなっている話です。\n## なぜ今決めるか\n見本：来週から朝が早くなるため、今週のうちに夜の流れを決めたいからです。\n## 「やる」を押すと\n- 見本：毎晩21時に片づけの担当が「今日の流れ」に入ります\n## 「やらない」を押すと\n- 見本：今のまま。来週もう一度考えます\n## 出典\nhttps://example.com/', body: 'なぜ今か：見本の理由です。\n事実と推測を分けて書く欄。', act: '見本：明日の朝、時刻を1つ決める（AI案）', url: '', from: '統括レビュー' },
             { id: 'rdemoask2bbb', date: rd(0), kind: '判断', theme: '7 自由時間', title: '見本：広げる——近場の公園を1つ試す', body: '', act: '見本：週末の候補を1つ選ぶ（AI案）', url: '', from: '統括レビュー' },
             { id: 'rdemoask3ccc', date: rd(1), kind: '判断', theme: '2 お金', title: '見本：返事済みの判断', body: '', act: '', url: '', from: '統括レビュー' }
           ], answers: { rdemoask3ccc: { a: '保留', note: '見本：来週もう一度', at: rd(0) + ' 08:10' } } } }); }
