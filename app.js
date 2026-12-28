@@ -1877,7 +1877,7 @@
   };
   /* やることの塊の見た目（v143。UXデザイナー役の P1 入り）：カード（色の上の白い文字）は3件まで・補足1行、残りは詳細で。詳細のシート（白い地）は全件・補足2行。
      済は薄く（.72）だけ（打ち消し線なし、純正のメモと同じ）。済の丸は白で塗り、チェックはカードの濃い方の色 */
-  App.prototype.todoVM = function (kind, x, sheet, pale) {
+  App.prototype.todoVM = function (kind, x, sheet, pale, more) {
     var light = sheet || pale;   /* 白い地（詳細のシート・決まった相談の薄い灰のカード）の色。件数の切り方は sheet だけで決める */
     var self = this, td = parseTodo(x.note), n = td.items.length;
     if (!n) return { has: false, items: [], rest: td.rest };
@@ -1897,7 +1897,7 @@
           toggle: function () { self.toggleTodo(kind, x.id, t.line, t.label); }
         };
       }),
-      hasMore: n > LIM, moreLabel: 'ほか ' + (n - LIM) + ' 件'   /* 下の「詳細を見る」と同じ所へ行くリンクを2つ並べない（UX） */
+      hasMore: n > LIM, moreLabel: 'ほか ' + (n - LIM) + ' 件を見る', moreGo: more || function () {}   /* v144 持ち主「ほか N 件が押せない」：押すと詳細で全件 */
     };
   };
   App.prototype.toggleTodo = function (kind, id, line, label) {
@@ -2002,7 +2002,7 @@
           old.a1 = ''; old.a2 = ''; old.n1 = ''; old.n2 = ''; old.state = '相談中'; old.decided = '';
         }
         Object.assign(old, item);
-      } else list.push(Object.assign({ state: '相談中', a1: '', a2: '', n1: '', n2: '', decided: '', c: senderC }, item));
+      } else list.push(Object.assign({ state: '相談中', a1: '', a2: '', n1: '', n2: '', decided: '', c: senderC, created: ymd(new Date()) }, item));   /* 足した直後も左（新しい順）に出す */
       d.decisions = list;
     });
     this.setState({ editor: null });
@@ -2850,7 +2850,7 @@
       })
     };
     var topics = (D.topics || []).filter(function (t) { return t.high; }).concat((D.topics || []).filter(function (t) { return !t.high; })).map(function (t) {
-      return { isNew: !!marks['topics:' + t.id], newLabel: (marks['topics:' + t.id] || {}).r || '新着', title: t.title, note: self.todoVM('topics', t).rest, todo: self.todoVM('topics', t, false), more: moreOf('topics', t.id), titleStyle: clamp(2, 'font-size: var(--t-body); font-weight: 700; line-height: 1.4'), noteStyle: clamp(parseTodo(t.note).items.length ? 2 : 5, 'font-size: var(--t-foot); color: var(--label); line-height: 1.6'), url: t.url, hasUrl: !!t.url, date: t.date || '', editing: !!st.topicEdit, open: function () { self.openTopic(t); },
+      return { isNew: !!marks['topics:' + t.id], newLabel: (marks['topics:' + t.id] || {}).r || '新着', title: t.title, note: self.todoVM('topics', t).rest, todo: self.todoVM('topics', t, false, false, moreOf('topics', t.id).go), more: moreOf('topics', t.id), titleStyle: clamp(2, 'font-size: var(--t-body); font-weight: 700; line-height: 1.4'), noteStyle: clamp(parseTodo(t.note).items.length ? 2 : 5, 'font-size: var(--t-foot); color: var(--label); line-height: 1.6'), url: t.url, hasUrl: !!t.url, date: t.date || '', editing: !!st.topicEdit, open: function () { self.openTopic(t); },
         archive: function () { self.archiveTopic(t, true); },
         high: !!t.high, highLabel: t.high ? '優先度 高' : '優先度を高く', highPressed: t.high ? 'true' : 'false', toggleHigh: function () { self.toggleTopicHigh(t); },
         highBtnStyle: 'flex-shrink: 0; min-height: 32px; padding: 0 10px; border-radius: var(--r-chip); border: none; cursor: pointer; font-size: var(--t-cap); font-weight: 700; ' + (t.high ? 'background: #FFFFFF; color: #1D1D1F' : 'background: rgba(255,255,255,.22); color: #FFFFFF'),
@@ -2869,9 +2869,11 @@
     };
     var todayStr0 = ymd(now);
     var myTurnOf = function (x) { return x.state !== '決まった' && !(me1 ? x.a1 : x.a2) && x.c !== (me1 ? '1' : '2') ? 0 : 1; };
-    var decisions = (D.decisions || []).slice().sort(function (a, b) { return (a.state === '決まった') - (b.state === '決まった') || myTurnOf(a) - myTurnOf(b) || ((a.due || '9') < (b.due || '9') ? -1 : 1); }).map(function (x) {
+    /* 並び（v144、持ち主「新しいやつを左に」）：決まった物は後ろ、それ以外は新しい順（作った日が新しい物が左。同じ日はシートの下の行＝後から作った物が先） */
+    var decOrder = {}; (D.decisions || []).forEach(function (x, i) { decOrder[x.id] = i; });
+    var decisions = (D.decisions || []).slice().sort(function (a, b) { return (a.state === '決まった') - (b.state === '決まった') || String(b.created || '').localeCompare(String(a.created || '')) || decOrder[b.id] - decOrder[a.id]; }).map(function (x) {
       var decided = x.state === '決まった';
-      var tdv = self.todoVM('decide', x, false, decided), tdRest = String(tdv.rest || ''), tdLong = tdv.has ? (tdRest.length > 40 || tdRest.split('\n').length > 2) : (tdRest.length > 70 || tdRest.split('\n').length > 3);   /* やることがある時は説明を2行に（v143、UX） */
+      var tdv = self.todoVM('decide', x, false, decided, function () { self.openDetail('decide', x.id); }), tdRest = String(tdv.rest || ''), tdLong = tdv.has ? (tdRest.length > 40 || tdRest.split('\n').length > 2) : (tdRest.length > 70 || tdRest.split('\n').length > 3);   /* やることがある時は説明を2行に（v143、UX） */
       var tone = TOPIC_TONES[hashIdx(x.id || x.q, TOPIC_TONES.length)];   /* 上の帯と、下の薄い色（v73） */
       var mine = me1 ? x.a1 : x.a2;
       var both = !!x.a1 && x.a1 === x.a2 && x.a1 !== '話したい', mineIsSender = x.c === (me1 ? '1' : '2'), canDec = !!self.decideAns(x);
