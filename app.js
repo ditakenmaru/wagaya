@@ -333,10 +333,10 @@
         if (RISE.seen[k]) return;
         var r = el.getBoundingClientRect();
         if (r.top < vh || (r.width === 0 && r.height === 0)) { RISE.seen[k] = 1; return; }
-        /* ふわっと（v140、持ち主の要望で決まりの0.35秒より長い例外。docs/design.md）：先に見えて（薄さ 0.24秒）、ゆっくり止まりきる（動き 32px（低い行は16px）・0.64秒）。長い方の終わりで片づける */
+        /* ふわっと（v140、持ち主の要望で決まりの0.35秒より長い例外。docs/design.md）：先に見えて（薄さ 0.24秒）、ゆっくり止まりきる（動き 40px（低い行は20px）・0.76秒）。長い方の終わりで片づける */
         /* 「視差効果を減らす」の時は動かさず、その場で薄く出すだけ（0.2秒。HIG の動きの代わりのフェード） */
         el.__ra = REDUCE() ? [el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out', fill: 'backwards' })] : [
-          el.animate([{ transform: 'translateY(' + (el.offsetHeight < 88 ? 16 : 32) + 'px)' }, { transform: 'none' }], { duration: 640, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' }),   /* 低い行は16px（行の間が乱れないように） */
+          el.animate([{ transform: 'translateY(' + (el.tagName === 'H2' ? 16 : el.offsetHeight < 88 ? 20 : 40) + 'px)' }, { transform: 'none' }], { duration: 760, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' }),   /* 低い行は20px（行の半分を超えない。行の間が乱れないように） */
           el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' })
         ];
         el.__ra.forEach(function (x) { x.pause(); });
@@ -1016,14 +1016,17 @@
     }, 120);
   };
 
+  /* 見た目ごとの上のバーの色（ライト・ダーク）。index.html の head の表と同じ */
+  var LOOK_TC = { std: ['#F2F2F7', '#000000'], glass: ['#DCE7FA', '#060E1C'], tactile: ['#F4EFE6', '#1C1814'], sprout: ['#F4F6F1', '#0F1A15'] };
   /* 見た目を切り替える（この端末だけ）。上のバーの色（theme-color）もそろえる */
   App.prototype.setLook = function (v) {
-    var glass = v === 'glass', de = document.documentElement;
-    if (glass) de.setAttribute('data-look', 'glass'); else de.removeAttribute('data-look');
-    LS.set('look', glass ? 'glass' : 'std');
+    if (!LOOK_TC[v]) v = 'std';
+    var de = document.documentElement;
+    if (v === 'std') de.removeAttribute('data-look'); else de.setAttribute('data-look', v);
+    LS.set('look', v);
     var tc = document.querySelectorAll('meta[name="theme-color"]');
-    if (tc.length > 1) { tc[0].content = glass ? '#EAF1FA' : '#F2F2F7'; tc[1].content = glass ? '#07111F' : '#000000'; }
-    USAGE.add('look:' + (glass ? 'glass' : 'std'));
+    if (tc.length > 1) { tc[0].content = LOOK_TC[v][0]; tc[1].content = LOOK_TC[v][1]; }
+    USAGE.add('look:' + v);
     this.setState({ lookRev: (this.state.lookRev || 0) + 1 });
   };
   App.prototype.showToast = function (msg, undo) {
@@ -2873,7 +2876,7 @@
         goLabel: planned ? (gd.getMonth() + 1) + '/' + gd.getDate() + '（' + DOWS[gd.getDay()] + '）に行く' : '',
         days: wkDays.map(function (w) { return { label: w.label + 'に行く', pick: function () { self.planOuting(x, w.ymd); } }; }),
         unplan: function () { self.planOuting(x, ''); }, edit: function () { self.openOuting(x); }, muse: function () { self.openMuse('outing', x); },
-        likeStyle: 'min-height: 44px; padding: 0 16px; border-radius: var(--r-btn); font-size: var(--t-sub); font-weight: 700; cursor: pointer; border: none; ' + (mineLike ? 'background: var(--accent-bg); color: #FFFFFF' : 'background: var(--accent-soft); color: var(--accent)'),
+        likeStyle: 'min-height: 44px; padding: 0 16px; border-radius: var(--r-btn); font-size: var(--t-sub); font-weight: 700; cursor: pointer; border: none; ' + (mineLike ? 'background: var(--accent-bg); color: var(--on-accent)' : 'background: var(--accent-soft); color: var(--accent)'),
         cardStyle: 'flex-shrink: 0; width: var(--w-slide); scroll-snap-align: start; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: var(--r-card); background: ' + (planned ? 'var(--done-soft)' : 'var(--card)') };
     });
 
@@ -3172,7 +3175,7 @@
           USAGE.add('act:ask_' + ({ 'やる': 'do', 'やらない': 'no', '保留': 'hold' }[a] || 'x'));
         };
         var btn = function (a, main) { var on = an.a === a; return { label: a, go: function () { send(a); }, pressed: on ? 'true' : 'false',
-          style: 'flex: 1; min-height: 44px; border-radius: var(--r-btn); border: none; font-size: var(--t-sub); font-weight: 700; cursor: pointer; ' + (main ? 'background: var(--accent-bg); color: #FFFFFF' : 'background: var(--fill); color: var(--label)') }; };
+          style: 'flex: 1; min-height: 44px; border-radius: var(--r-btn); border: none; font-size: var(--t-sub); font-weight: 700; cursor: pointer; ' + (main ? 'background: var(--accent-bg); color: var(--on-accent)' : 'background: var(--fill); color: var(--label)') }; };
         if (st.rsDetail === x.id) self._rsDetailCard = { x: x, btn: btn, an: an, meta: [rThemeLabel0(x.theme), md].filter(String).join('・') };
         return { id: x.id, title: x.title, meta: [rThemeLabel0(x.theme), md].filter(String).join('・'), act: act, hasAct: !!act, body: x.body, hasBody: !!x.body,
           hasDetail: !!x.detail, openDetail: function () { self.setState({ rsDetail: x.id }); USAGE.add('act:ask_detail'); },
@@ -3211,7 +3214,7 @@
         var cnt = rAll.filter(function (x) { return inT(x) && rUnread(x); }).length, live = c.id === '_pick' || rAll.some(function (x) { return inT(x) && rLive(x); });
         return { label: c.label, count: cnt, hasCount: cnt > 0, pressed: on ? 'true' : 'false', aria: c.label + (cnt ? '（未読 ' + cnt + '件）' : ''),
           pick: function () { self.setState({ rsTheme: c.id, rsOpen: {}, rsInfoAll: false, rsPastOpen: false, rsPastAll: false }); USAGE.add('act:research_theme'); },
-          style: 'flex-shrink: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: var(--r-chip); border: none; font-size: var(--t-sub); font-weight: 700; cursor: pointer; transition: background .2s, color .2s; ' + (on ? 'background: var(--accent-bg); color: #FFFFFF' : 'background: var(--card); color: ' + (live ? 'var(--label)' : 'var(--label2)')),
+          style: 'flex-shrink: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: var(--r-chip); border: none; font-size: var(--t-sub); font-weight: 700; cursor: pointer; transition: background .2s, color .2s; ' + (on ? 'background: var(--accent-bg); color: var(--on-accent)' : 'background: var(--card); color: ' + (live ? 'var(--label)' : 'var(--label2)')),
           countStyle: 'min-width: 20px; height: 20px; padding: 0 4px; box-sizing: border-box; border-radius: var(--r-btn); display: inline-flex; align-items: center; justify-content: center; font-size: var(--t-cap); ' + (on ? 'background: rgba(255,255,255,.2)' : 'background: var(--accent-soft); color: var(--accent)') };
       });
       var rFl = rTheme === 'all' ? rAll : rAll.filter(function (x) { return x.theme === rTheme; });
@@ -3386,7 +3389,7 @@
       gl.noBig = !gl.hasBig; gl.hasSmalls = gl.smalls.length > 0; gl.canAddSmall = gl.smalls.length < 3;
       var gChecks = G0.data.checks || [], gThis = gChecks.filter(function (c) { return c.week === gWeek; })[0] || { week: gWeek, fun: 0, push: '', rest: '', note: '' };
       var gPick = function (v, cur, patch, label) { var on = cur === v; return { label: label || String(v), pressed: on ? 'true' : 'false', go: function () { self.saveCheck(gWeek, patch); },
-        style: 'flex: 1; min-height: 44px; border-radius: var(--r-btn); border: none; font-size: var(--t-sub); font-weight: 700; cursor: pointer; ' + (on ? 'background: var(--accent-bg); color: #FFFFFF' : 'background: var(--fill); color: var(--label)') }; };
+        style: 'flex: 1; min-height: 44px; border-radius: var(--r-btn); border: none; font-size: var(--t-sub); font-weight: 700; cursor: pointer; ' + (on ? 'background: var(--accent-bg); color: var(--on-accent)' : 'background: var(--fill); color: var(--label)') }; };
       gl.check = { title: '今週の振り返り（' + Number(gWeek.slice(5, 7)) + '/' + Number(gWeek.slice(8, 10)) + 'の週）',
         funs: [1, 2, 3, 4, 5].map(function (n) { return gPick(n, gThis.fun, { fun: n }); }),
         push: ['はい', 'いいえ'].map(function (v) { return gPick(v, gThis.push, { push: v }); }),
@@ -3415,7 +3418,7 @@
       return {
         label: g.label, count: cnt, pressed: on ? 'true' : 'false',
         pick: function () { self.setState({ goal: g.id, newsOpen: {}, goalAnim: (self.state.goalAnim || 0) + 1 }); },
-        style: 'flex-shrink: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: var(--r-chip); border: none; font-size: var(--t-sub); font-weight: 700; cursor: pointer; transition: background .2s, color .2s; ' + (on ? 'background: var(--accent-bg); color: #FFFFFF' : 'background: var(--card); color: var(--label)'),
+        style: 'flex-shrink: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: var(--r-chip); border: none; font-size: var(--t-sub); font-weight: 700; cursor: pointer; transition: background .2s, color .2s; ' + (on ? 'background: var(--accent-bg); color: var(--on-accent)' : 'background: var(--card); color: var(--label)'),
         countStyle: 'min-width: 20px; height: 20px; padding: 0 4px; box-sizing: border-box; border-radius: var(--r-btn); display: inline-flex; align-items: center; justify-content: center; font-size: var(--t-cap); ' + (on ? 'background: rgba(255,255,255,.2)' : 'background: var(--fill); color: var(--label2)')
       };
     });
@@ -3979,11 +3982,12 @@
       openMuseAny: function () { self.openMuse('any'); }, openMuseMenu: function () { self.openMuse('menu'); },
       museBackdropStyle: backdrop(st.museOpen), museSheetStyle: sheetStyle(st.museOpen, 'max-height: 90vh; overflow-y: auto; '),
       appVersion: 'v' + APP_VERSION,
-      /* 見た目（端末ごと）：標準／ガラス。html[data-look] は index.html の head でも最初に付けている */
+      /* 見た目（端末ごと）：標準／ガラス／手ざわり／双葉。html[data-look] は index.html の head でも最初に付けている */
       look: (function () {
-        var cur = document.documentElement.getAttribute('data-look') === 'glass' ? 'glass' : 'std';
-        var opts = [['std', '標準'], ['glass', 'ガラス']];
-        return { i: cur === 'glass' ? 1 : 0, opts: opts.map(function (o) { return { label: o[1], pressed: String(cur === o[0]), go: function () { self.setLook(o[0]); } }; }) };
+        var opts = [['std', '標準'], ['glass', 'ガラス'], ['tactile', '手ざわり'], ['sprout', '双葉']];
+        var cur = document.documentElement.getAttribute('data-look') || 'std', ci = opts.map(function (o) { return o[0]; }).indexOf(cur);
+        if (ci < 0) { ci = 0; cur = 'std'; }
+        return { i: ci, opts: opts.map(function (o) { return { label: o[1], pressed: String(cur === o[0]), go: function () { self.setLook(o[0]); } }; }) };
       })(),
       lazy: lazy, hl: hl, rs: rs, goalChips: goalChips, news: news, newsPast: newsPast, newsCount: news.length, newsEmpty: news.length === 0,
       goalOn: goalId !== 'all', goalNext: curGoal.next || '', goalDue: curGoal.due || '',
