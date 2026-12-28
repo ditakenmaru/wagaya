@@ -240,6 +240,7 @@
     FLIP.play(before);
     numTick();
     RISE.scan();
+    INFO.scan();
     checkTitle();
   }
 
@@ -342,6 +343,83 @@
         el.__ra.forEach(function (x) { x.pause(); });
         RISE.io.observe(el); RISE.live.push(el);
       });
+    }
+  };
+  /* インフォグラフィックの動き（v142、持ち主「インフォグラフィックのアニメーションをふんだんに」。UXデザイナー役の P1 入り。docs/design.md）：
+     今日の進み具合の輪は、そのタブで初めて画面に入った1回だけ 0 から描く（1.0秒）。% も同じ時間で数え上げ、人ごとの棒は 0.2秒遅れて 0.8秒・80ms ずつ伸ばす。
+     その後は変わった分だけ（%・輪・棒をそろえて 0.5秒。持ち主の「もっとふわっと」に合わせて決まりの0.35秒より長い）。上がった時は輪が少しはずみ（0.3秒）、100% になった時だけ光の輪と --hl の点10個（0.6秒）。動きを減らす設定では何もしない */
+  var INFO = {
+    seen: {}, last: {}, tab: null, io: null,
+    scan: function () {
+      if (!root || !Element.prototype.animate) return;
+      var tab = (comp && comp.state && comp.state.nav) || '';
+      if (tab !== INFO.tab) { INFO.tab = tab; INFO.seen = {}; INFO.last = {}; if (INFO.io) { INFO.io.disconnect(); INFO.io = null; } }
+      Array.prototype.forEach.call(root.querySelectorAll('[data-ring]'), function (box, idx) {
+        var k = tab + '|ring' + idx, p = parseFloat(box.getAttribute('data-ring')) || 0, lp = INFO.last[k];
+        INFO.last[k] = p;
+        if (INFO.seen[k]) { if (lp != null && p !== lp) INFO.change(box, lp, p); return; }
+        if (box.__iw === k) return;
+        box.__iw = k;
+        if (typeof IntersectionObserver === 'undefined') { INFO.seen[k] = 1; return; }
+        if (!INFO.io) INFO.io = new IntersectionObserver(function (es) {
+          es.forEach(function (e) {
+            if (!e.isIntersecting) return;
+            var b = e.target; INFO.io.unobserve(b);
+            if (INFO.seen[b.__iw]) return;
+            INFO.seen[b.__iw] = 1; INFO.play(b);
+          });
+        }, { threshold: 0.3 });
+        INFO.io.observe(box);
+      });
+    },
+    play: function (box) {
+      if (REDUCE()) return;
+      var c = box.querySelector('[data-draw]');
+      if (c) {
+        var dash = parseFloat(c.style.strokeDasharray), off = parseFloat(c.style.strokeDashoffset);
+        if (!isNaN(dash) && !isNaN(off) && off < dash) c.animate([{ strokeDashoffset: String(dash) }, { strokeDashoffset: String(off) }], { duration: 1000, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      }
+      INFO.count(box.querySelector('[data-cnt]'), 0, parseFloat(box.getAttribute('data-ring')) || 0, 1000);
+      var host = box.parentElement;
+      if (host) Array.prototype.forEach.call(host.querySelectorAll('[data-grow]'), function (bar, i) {
+        if (!bar.offsetWidth) return;
+        bar.animate([{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: 800, delay: 200 + i * 80, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+      });
+    },
+    change: function (box, a, b) {
+      /* 最初の描き（1.0秒）の途中で新しい値が届いたら、その描きはやめて transition（0.5秒）に任せる（古い値で止まってから跳ばない） */
+      var host = box.parentElement;
+      Array.prototype.forEach.call((host || box).querySelectorAll('[data-draw],[data-grow]'), function (el) { el.getAnimations().forEach(function (x) { try { x.cancel(); } catch (e) {} }); });
+      if (REDUCE()) return;
+      INFO.count(box.querySelector('[data-cnt]'), a, b, 500);   /* 輪（stroke-dashoffset .5s）・棒（width .5s）と同じ時間で同時に終わる */
+      if (b <= a) return;
+      box.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.06)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+      if (b >= 100) INFO.burst(box);
+    },
+    /* 数字の文字（最初の文字の部分だけ）を a→b に動かす。動いている間に描き直されて文字が変わったら、そこでやめる（新しい値を優先） */
+    count: function (el, a, b, dur) {
+      if (!el || !window.requestAnimationFrame) return;
+      var node = null; for (var i = 0; i < el.childNodes.length; i++) { if (el.childNodes[i].nodeType === 3 && /\d/.test(el.childNodes[i].nodeValue)) { node = el.childNodes[i]; break; } }
+      if (!node) return;
+      var tpl = node.nodeValue, t0 = performance.now(), wrote = null;
+      var put = function (v) { wrote = tpl.replace(/\d+/, String(v)); node.nodeValue = wrote; };
+      put(a);
+      (function step(now) {
+        if (node.nodeValue !== wrote) return;
+        var x = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - x, 3);
+        put(Math.round(a + (b - a) * e));
+        if (x < 1) requestAnimationFrame(step); else node.nodeValue = tpl;
+      })(t0);
+    },
+    burst: function (box) {
+      var hl = getComputedStyle(document.documentElement).getPropertyValue('--hl').trim() || '#FF5A36';
+      box.animate([{ boxShadow: '0 0 0 0 ' + hl }, { boxShadow: '0 0 0 22px transparent' }], { duration: 700, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      for (var i = 0; i < 10; i++) {
+        var d = document.createElement('span'), ang = i / 10 * Math.PI * 2, r = 64 + (i % 2) * 10;
+        d.className = 'burst'; d.setAttribute('aria-hidden', 'true'); box.appendChild(d);
+        var an = d.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: 'translate(' + (Math.cos(ang) * r).toFixed(1) + 'px,' + (Math.sin(ang) * r).toFixed(1) + 'px) scale(.4)', opacity: 0 }], { duration: 600, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
+        an.onfinish = (function (el) { return function () { if (el.parentNode) el.parentNode.removeChild(el); }; })(d);
+      }
     }
   };
   /* 数字の札：値が変わった時だけ、上がる時は下から・下がる時は上から（0.14em、0.3秒）。最初に出す時・タブを切り替えた時（作り直し）は動かさない */
@@ -3990,13 +4068,13 @@
           var col = self.person(nm).ink;
           return {
             name: nm, count: c + ' / ' + list.length, nameStyle: 'color: ' + inkText(col),
-            barStyle: 'height: 100%; border-radius: var(--r-chip); background: ' + col + '; transition: width .6s cubic-bezier(.2,.8,.2,1); width: ' + (list.length ? c / list.length * 100 : 0) + '%'
+            barStyle: 'height: 100%; border-radius: var(--r-chip); background: ' + col + '; transition: width .5s cubic-bezier(.2,.8,.2,1); width: ' + (list.length ? c / list.length * 100 : 0) + '%'
           };
         });
         return {
           pct: p, count: dn + ' / ' + tot, message: msg,
           aria: '今日の担当 ' + tot + '件のうち ' + dn + '件完了（' + p + '%）',
-          ringStyle: 'stroke: ' + ring + '; stroke-width: 11; stroke-linecap: round; stroke-dasharray: ' + circ.toFixed(2) + '; stroke-dashoffset: ' + (circ * (1 - p / 100)).toFixed(2) + '; transition: stroke-dashoffset .7s cubic-bezier(.2,.8,.2,1), stroke .4s',
+          ringStyle: 'stroke: ' + ring + '; stroke-width: 11; stroke-linecap: round; stroke-dasharray: ' + circ.toFixed(2) + '; stroke-dashoffset: ' + (circ * (1 - p / 100)).toFixed(2) + '; transition: stroke-dashoffset .5s cubic-bezier(.2,.8,.2,1), stroke .4s',
           people: people
         };
       })(),

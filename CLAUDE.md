@@ -57,7 +57,7 @@
 - GAS：`node tests/gas_test.js`（SpreadsheetApp などをまねて doPost を呼ぶ。ログイン、書き込み、読み出し、まとめの競合、文字の書き込み、ログアウト）
 - GitHub ActionsなどでGoogleの鍵を預ける自動化はしない（持ち主の判断）。clasp の鍵は持ち主のパソコンにだけ置く
 - 実物：GAS と github.io は作業環境の網から届かない。持ち主のパソコンの内蔵ブラウザ（Claude_Browser）で github.io を開き、fetch で確かめる
-- 機能ごとのテスト（見本モード）：`tests/ui_plan_more.py`（予定の ‹ ›）・`tests/ui_menu_nav.py`（メニューの移動）・`tests/ui_muse_polish.py`（Museに整えてもらう）・`tests/ui_look.py`（見た目はガラス）・`tests/ui_ask_detail.py`（判断の材料）・`tests/ui_rise.py`（スクロールで出る）
+- 機能ごとのテスト（見本モード）：`tests/ui_plan_more.py`（予定の ‹ ›）・`tests/ui_menu_nav.py`（メニューの移動）・`tests/ui_muse_polish.py`（Museに整えてもらう）・`tests/ui_look.py`（見た目はガラス）・`tests/ui_glass_info.py`（リキッドグラスと図の動き）・`tests/ui_ask_detail.py`（判断の材料）・`tests/ui_rise.py`（スクロールで出る）
 
 ## アプリ側の書き込みの決まり
 - 書き込みは1本の列に並べて順に送る（取り消しが先に届いて消える、を防ぐ）

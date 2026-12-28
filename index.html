@@ -65,30 +65,53 @@ body{overscroll-behavior-y:none;font-family:var(--font)}
 
 /* ① ガラス（v140 で強めた）：はっきりした色の地、半透明のカード（光る縁）、浮いた丸い下のタブ */
 html[data-look="glass"]{
-  --card-glass:rgba(255,255,255,.55);--glass-edge:0 0 0 .5px rgba(255,255,255,.7),inset 0 1px 0 rgba(255,255,255,.95);
+  --card-glass:rgba(255,255,255,.58);--glass-edge:0 0 0 .5px rgba(255,255,255,.7),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(0,0,0,.04);
   --shadow-glass:0 8px 24px rgba(30,60,120,.12);--label2:#45474F;--label3:#5C5F68;--glass:rgba(249,251,255,.72);--glass-ground:#DCE7FA;--r-card:24px
 }
 @media (prefers-color-scheme:dark){html[data-look="glass"]{
-  --card-glass:rgba(28,34,52,.55);--glass-edge:0 0 0 .5px rgba(255,255,255,.12),inset 0 1px 0 rgba(255,255,255,.10);
+  --card-glass:rgba(28,34,52,.58);--glass-edge:0 0 0 .5px rgba(255,255,255,.12),inset 0 1px 0 rgba(255,255,255,.10),inset 0 -1px 0 rgba(0,0,0,.2);
   --shadow-glass:0 8px 24px rgba(0,0,0,.35);--label2:#B8B8BE;--label3:#9A9AA2;--glass:rgba(16,22,34,.72);--glass-ground:#060E1C
 }}
 html[data-look="glass"],html[data-look="glass"] body,html[data-look="glass"] #top{background:transparent}
-html[data-look="glass"]::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
-  radial-gradient(70vmax 70vmax at 100% 0%,rgba(120,170,255,.60),rgba(120,170,255,0) 70%),
-  radial-gradient(70vmax 70vmax at 0% 100%,rgba(190,160,255,.55),rgba(190,160,255,0) 70%),
-  radial-gradient(50vmax 50vmax at 10% 45%,rgba(140,215,255,.45),rgba(140,215,255,0) 70%),var(--glass-ground)}
-@media (prefers-color-scheme:dark){html[data-look="glass"]::before{background:
-  radial-gradient(70vmax 70vmax at 100% 0%,rgba(19,64,122,.70),rgba(19,64,122,0) 70%),
-  radial-gradient(70vmax 70vmax at 0% 100%,rgba(42,31,92,.65),rgba(42,31,92,0) 70%),
-  radial-gradient(50vmax 50vmax at 10% 45%,rgba(14,74,94,.45),rgba(14,74,94,0) 70%),var(--glass-ground)}}
+html[data-look="glass"]::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--glass-ground)}
 html[data-look="glass"] [style*="background: var(--card)"]:not([role="dialog"]):not([role="dialog"] *):not([style*="var(--card)"] *),html[data-look="glass"] [style*="background:var(--card)"]:not([role="dialog"]):not([role="dialog"] *):not([style*="var(--card)"] *){background:var(--card-glass)!important;box-shadow:var(--glass-edge),var(--shadow-glass)!important}
 html[data-look="glass"] h2{font-weight:800!important;letter-spacing:-.01em}
 html[data-look="glass"] .tabbar{left:12px;right:12px;bottom:calc(8px + env(safe-area-inset-bottom));max-width:456px;padding:4px 8px;border-radius:28px;border:.5px solid rgba(255,255,255,.55);box-shadow:0 8px 24px rgba(20,40,90,.18)}
 html[data-look="glass"] .tabbar button{min-height:48px}
 html[data-look="glass"] #top{padding-bottom:calc(136px + env(safe-area-inset-bottom))!important}
+/* リキッドグラス（v142、持ち主「リキッドグラス感をもっと。後ろに何か置く？」。UXデザイナー役の P1 入り）：
+   後ろに漂う色の玉3つ（transform だけ、32〜40秒、動きは10vmaxまで。入力中・シートが開いている時は止める）。上の ::before の地は無地にした。
+   浮く層（タブバー・上のバー）は強いぼかし＋白いふち＋固定のつや。カードは透けを増やさず、ふちの光だけ。iPhone の Safari では後ろを曲げる表現は無い */
+.gbg{display:none}
+html[data-look="glass"] .gbg{display:block;position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;contain:strict}
+.gbg i{position:absolute;border-radius:50%;will-change:transform}
+.gbg i:nth-child(1){width:85vmax;height:85vmax;top:-32vmax;right:-32vmax;background:radial-gradient(closest-side,rgba(100,150,255,.45),rgba(100,150,255,0));animation:gb1 34s ease-in-out infinite alternate}
+.gbg i:nth-child(2){width:85vmax;height:85vmax;bottom:-36vmax;left:-36vmax;background:radial-gradient(closest-side,rgba(170,140,255,.42),rgba(170,140,255,0));animation:gb2 40s ease-in-out infinite alternate}
+.gbg i:nth-child(3){width:60vmax;height:60vmax;top:32%;left:-18vmax;background:radial-gradient(closest-side,rgba(90,205,215,.38),rgba(90,205,215,0));animation:gb3 32s ease-in-out infinite alternate}
+@media (prefers-color-scheme:dark){
+.gbg i:nth-child(1){background:radial-gradient(closest-side,rgba(30,80,170,.55),rgba(30,80,170,0))}
+.gbg i:nth-child(2){background:radial-gradient(closest-side,rgba(70,45,140,.52),rgba(70,45,140,0))}
+.gbg i:nth-child(3){background:radial-gradient(closest-side,rgba(15,95,115,.50),rgba(15,95,115,0))}}
+@keyframes gb1{to{transform:translate(-10vmax,9vmax) scale(1.08)}}
+@keyframes gb2{to{transform:translate(10vmax,-8vmax) scale(.94)}}
+@keyframes gb3{to{transform:translate(9vmax,-6vmax) scale(1.1)}}
+html:has(input:focus,textarea:focus,select:focus,[role="dialog"][aria-modal="true"][style*="translateY(0)"]) .gbg i{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.gbg i{animation:none}}
+html[data-look="glass"] .tabbar,html[data-look="glass"] .appbar{isolation:isolate;background:rgba(255,255,255,.58)!important;-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%)}
+html[data-look="glass"] .tabbar{border:.5px solid rgba(255,255,255,.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(0,0,0,.04),0 12px 32px rgba(20,40,90,.18)}
+html[data-look="glass"] .tabbar::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0) 50%)}
+html[data-look="glass"] .appbar{background:rgba(255,255,255,.66)!important;box-shadow:inset 0 -.5px 0 rgba(255,255,255,.6)}
+@media (prefers-color-scheme:dark){
+html[data-look="glass"] .tabbar,html[data-look="glass"] .appbar{background:rgba(22,26,36,.62)!important}
+html[data-look="glass"] .tabbar{border-color:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(0,0,0,.2),0 12px 32px rgba(0,0,0,.45)}
+html[data-look="glass"] .tabbar::before{background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,0) 50%)}
+html[data-look="glass"] .appbar{box-shadow:inset 0 -.5px 0 rgba(255,255,255,.10)}}
+/* インフォグラフィック（v142）：100% の時にはじける点（--hl の1色） */
+[data-grow]{transform-origin:left center}
+.burst{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;background:var(--hl);pointer-events:none}
 /* 透明度を下げる・ぼかしが使えない端末：ガラスをやめて不透明に戻す（v141 から切り替えは無い。iOS の Safari ではこの設定が効かないことがあり、その時はガラスのまま） */
-@media (prefers-reduced-transparency:reduce){html[data-look="glass"] [style*="background: var(--card)"]:not([role="dialog"]):not([role="dialog"] *):not([style*="var(--card)"] *),html[data-look="glass"] [style*="background:var(--card)"]:not([role="dialog"]):not([role="dialog"] *):not([style*="var(--card)"] *){background:var(--card)!important;box-shadow:var(--shadow-card)!important}html[data-look="glass"] .tabbar{background:var(--card)}}
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){html[data-look="glass"] [style*="background: var(--card)"]:not([role="dialog"]):not([role="dialog"] *):not([style*="var(--card)"] *),html[data-look="glass"] [style*="background:var(--card)"]:not([role="dialog"]):not([role="dialog"] *):not([style*="var(--card)"] *){background:var(--card)!important;box-shadow:var(--shadow-card)!important}html[data-look="glass"] .tabbar{background:var(--card)}}
+@media (prefers-reduced-transparency:reduce){html[data-look="glass"] [style*="background: var(--card)"]:not([role="dialog"]):not([role="dialog"] *):not([style*="var(--card)"] *),html[data-look="glass"] [style*="background:var(--card)"]:not([role="dialog"]):not([role="dialog"] *):not([style*="var(--card)"] *){background:var(--card)!important;box-shadow:var(--shadow-card)!important}html[data-look="glass"] .tabbar,html[data-look="glass"] .appbar{background:var(--card)!important}.gbg{display:none!important}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){html[data-look="glass"] [style*="background: var(--card)"]:not([role="dialog"]):not([role="dialog"] *):not([style*="var(--card)"] *),html[data-look="glass"] [style*="background:var(--card)"]:not([role="dialog"]):not([role="dialog"] *):not([style*="var(--card)"] *){background:var(--card)!important;box-shadow:var(--shadow-card)!important}html[data-look="glass"] .tabbar,html[data-look="glass"] .appbar{background:var(--card)!important}.gbg{display:none!important}}
 
 .seg.seg-2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .seg-2.seg-slide::before{width:calc((100% - 4px)/2)}
@@ -271,6 +294,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
 </style>
 </head>
 <body>
+<div class="gbg" aria-hidden="true"><i></i><i></i><i></i></div>
 <div id="ptr" aria-hidden="true"><i></i><span>引っぱって更新</span></div>
 <div id="app"><div id="boot">読み込んでいます…</div></div>
 <template id="tpl">
@@ -542,13 +566,13 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
     <button type="button" onClick="{{openDepart}}" aria-label="{{departAria}}" style="align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: -4px 0 0 4px; padding: 0 14px; border-radius: var(--r-chip); border: none; background: var(--card); color: var(--label); font-size: var(--t-sub); font-weight: 600; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"></path><path d="M5 10v10h14V10"></path><path d="M14 20v-5h-4"></path></svg>{{departLabel}}<span style="font-size: var(--t-cap); font-weight: 400; color: var(--accent)">変える</span></button>
 
     <div style="display: flex; align-items: center; gap: 16px; background: var(--card); border-radius: var(--r-card); padding: 16px 16px">
-      <div style="position: relative; width: 104px; height: 104px; flex-shrink: 0">
+      <div data-ring="{{prog.pct}}" style="position: relative; width: 104px; height: 104px; flex-shrink: 0; border-radius: 50%">
         <svg width="104" height="104" viewBox="0 0 104 104" aria-hidden="true" style="transform: rotate(-90deg)">
           <circle cx="52" cy="52" r="44" fill="none" style="stroke: var(--fill); stroke-width: 11"></circle>
-          <circle cx="52" cy="52" r="44" fill="none" style="{{prog.ringStyle}}"></circle>
+          <circle data-draw="1" cx="52" cy="52" r="44" fill="none" style="{{prog.ringStyle}}"></circle>
         </svg>
         <div role="img" aria-label="{{prog.aria}}" style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center">
-          <span style="font-size: var(--t-large); font-weight: 700; line-height: 1">{{prog.pct}}<span style="font-size: var(--t-sub); font-weight: 700">%</span></span>
+          <span data-cnt="1" style="font-size: var(--t-large); font-weight: 700; line-height: 1">{{prog.pct}}<span style="font-size: var(--t-sub); font-weight: 700">%</span></span>
           <span style="font-size: var(--t-cap); font-weight: 700; color: var(--label2); margin-top: 2px">{{prog.count}}</span>
         </div>
       </div>
@@ -559,7 +583,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
             <div style="display: flex; justify-content: space-between; font-size: var(--t-cap); font-weight: 700">
               <span style="{{pp.nameStyle}}">{{pp.name}}</span><span style="color: var(--label2)">{{pp.count}}</span>
             </div>
-            <div style="height: 8px; background: var(--fill); border-radius: var(--r-chip); overflow: hidden"><div style="{{pp.barStyle}}"></div></div>
+            <div style="height: 8px; background: var(--fill); border-radius: var(--r-chip); overflow: hidden"><div data-grow="1" style="{{pp.barStyle}}"></div></div>
           </div>
         </sc-for>
       </div>
@@ -2254,7 +2278,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=141"></script>
-<script src="app.js?v=141"></script>
+<script src="config.js?v=142"></script>
+<script src="app.js?v=142"></script>
 </body>
 </html>
