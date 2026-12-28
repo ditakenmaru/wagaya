@@ -317,7 +317,7 @@
           go.forEach(function (e, i) {
             var el = e.target; RISE.io.unobserve(el); RISE.seen[el.__rk] = 1;
             if (e.boundingClientRect.bottom < 0) { RISE.show(el); return; }
-            var a = el.__ra; setTimeout(function () { if (el.__ra === a) { a[0].onfinish = function () { if (el.__ra === a) el.__ra = null; }; a.forEach(function (x) { x.play(); }); } }, Math.min(i, 3) * 40);
+            var a = el.__ra; setTimeout(function () { if (el.__ra === a) { a[0].onfinish = function () { if (el.__ra === a) el.__ra = null; }; a.forEach(function (x) { x.play(); }); } }, Math.min(i, 3) * 70);
           });
         }, { rootMargin: '100000px 0px -' + bh + 'px 0px', threshold: 0 });   /* 上を広く取り、速く上へ抜けた物も知らせを受けて、そのまま出す */
       }
@@ -333,11 +333,11 @@
         if (RISE.seen[k]) return;
         var r = el.getBoundingClientRect();
         if (r.top < vh || (r.width === 0 && r.height === 0)) { RISE.seen[k] = 1; return; }
-        /* ふわっと（v140、持ち主の要望で決まりの0.35秒より長い例外。docs/design.md）：先に見えて（薄さ 0.24秒）、ゆっくり止まりきる（動き 40px（低い行は20px）・0.76秒）。長い方の終わりで片づける */
+        /* ふわっと（v140、持ち主の要望で決まりの0.35秒より長い例外。docs/design.md）：先に見えて（薄さ 0.42秒）、ゆっくり止まりきる（動き 48px（低い行は26px・見出し20px）・1.05秒）。長い方の終わりで片づける */
         /* 「視差効果を減らす」の時は動かさず、その場で薄く出すだけ（0.2秒。HIG の動きの代わりのフェード） */
         el.__ra = REDUCE() ? [el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out', fill: 'backwards' })] : [
-          el.animate([{ transform: 'translateY(' + (el.tagName === 'H2' ? 16 : el.offsetHeight < 88 ? 20 : 40) + 'px)' }, { transform: 'none' }], { duration: 760, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' }),   /* 低い行は20px（行の半分を超えない。行の間が乱れないように） */
-          el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' })
+          el.animate([{ transform: 'translateY(' + (el.tagName === 'H2' ? 20 : el.offsetHeight < 88 ? Math.min(26, Math.round(el.offsetHeight / 2)) : 48) + 'px)' }, { transform: 'none' }], { duration: 1050, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' }),   /* 低い行は26px（行の半分まで）（行の半分を超えない。行の間が乱れないように） */
+          el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' })
         ];
         el.__ra.forEach(function (x) { x.pause(); });
         RISE.io.observe(el); RISE.live.push(el);
@@ -1016,19 +1016,6 @@
     }, 120);
   };
 
-  /* 見た目ごとの上のバーの色（ライト・ダーク）。index.html の head の表と同じ */
-  var LOOK_TC = { std: ['#F2F2F7', '#000000'], glass: ['#DCE7FA', '#060E1C'], tactile: ['#F4EFE6', '#1C1814'], sprout: ['#F4F6F1', '#0F1A15'] };
-  /* 見た目を切り替える（この端末だけ）。上のバーの色（theme-color）もそろえる */
-  App.prototype.setLook = function (v) {
-    if (!LOOK_TC[v]) v = 'std';
-    var de = document.documentElement;
-    if (v === 'std') de.removeAttribute('data-look'); else de.setAttribute('data-look', v);
-    LS.set('look', v);
-    var tc = document.querySelectorAll('meta[name="theme-color"]');
-    if (tc.length > 1) { tc[0].content = LOOK_TC[v][0]; tc[1].content = LOOK_TC[v][1]; }
-    USAGE.add('look:' + v);
-    this.setState({ lookRev: (this.state.lookRev || 0) + 1 });
-  };
   App.prototype.showToast = function (msg, undo) {
     var self = this;
     clearTimeout(this.toastTimer);
@@ -3982,13 +3969,6 @@
       openMuseAny: function () { self.openMuse('any'); }, openMuseMenu: function () { self.openMuse('menu'); },
       museBackdropStyle: backdrop(st.museOpen), museSheetStyle: sheetStyle(st.museOpen, 'max-height: 90vh; overflow-y: auto; '),
       appVersion: 'v' + APP_VERSION,
-      /* 見た目（端末ごと）：標準／ガラス／手ざわり／双葉。html[data-look] は index.html の head でも最初に付けている */
-      look: (function () {
-        var opts = [['std', '標準'], ['glass', 'ガラス'], ['tactile', '手ざわり'], ['sprout', '双葉']];
-        var cur = document.documentElement.getAttribute('data-look') || 'std', ci = opts.map(function (o) { return o[0]; }).indexOf(cur);
-        if (ci < 0) { ci = 0; cur = 'std'; }
-        return { i: ci, opts: opts.map(function (o) { return { label: o[1], pressed: String(cur === o[0]), go: function () { self.setLook(o[0]); } }; }) };
-      })(),
       lazy: lazy, hl: hl, rs: rs, goalChips: goalChips, news: news, newsPast: newsPast, newsCount: news.length, newsEmpty: news.length === 0,
       goalOn: goalId !== 'all', goalNext: curGoal.next || '', goalDue: curGoal.due || '',
       goalCardStyle: 'margin: 0 16px; padding: 12px 16px; border-radius: var(--r-card); background: var(--done-soft); display: flex; flex-direction: column; gap: 4px; animation: rise .35s cubic-bezier(.2,.8,.2,1) both',
