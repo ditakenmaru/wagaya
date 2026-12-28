@@ -24,6 +24,7 @@ with sync_playwright() as p:
     pg.evaluate("[...V().querySelectorAll('button')].find(b=>b.textContent.includes('ほか')).click()"); pg.wait_for_timeout(800)
     ok(pg.evaluate("[...document.querySelectorAll('[role=dialog] [data-todo]')].some(d=>d.querySelectorAll('button[aria-pressed]').length===6)"), '詳細では6件')
     ok(pg.evaluate("[...document.querySelectorAll('[role=dialog] [data-todo]')].some(d=>d.textContent.includes('3/6'))"), '詳細でも 3/6')
+    ok(pg.evaluate("[...document.querySelectorAll('[role=dialog] [data-todo] button[aria-pressed] span span')].every(s=>getComputedStyle(s).webkitLineClamp==='none')"), '詳細では補足を切らない')
     ok(not errs, 'エラーなし %s' % errs)
     b.close()
 print('ALL OK' if not fails else '%d NG' % fails)

@@ -1875,7 +1875,7 @@
   App.prototype.openTopic = function (t) {
     this.setState({ editor: { kind: 'topic', isNew: !t, id: t ? t.id : uid('t'), title: t ? t.title : '', url: t ? t.url : '', note: t ? t.note : '', high: t ? !!t.high : false } });
   };
-  /* やることの塊の見た目（v143。UXデザイナー役の P1 入り）：カード（色の上の白い文字）は3件まで・補足1行、残りは詳細で。詳細のシート（白い地）は全件・補足2行。
+  /* やることの塊の見た目（v143。UXデザイナー役の P1 入り）：カード（色の上の白い文字）は3件まで・補足1行、残りは詳細で。詳細のシート（白い地）は全件・補足は全部。
      済は薄く（.72）だけ（打ち消し線なし、純正のメモと同じ）。済の丸は白で塗り、チェックはカードの濃い方の色 */
   App.prototype.todoVM = function (kind, x, sheet, pale, more) {
     var light = sheet || pale;   /* 白い地（詳細のシート・決まった相談の薄い灰のカード）の色。件数の切り方は sheet だけで決める */
@@ -1891,7 +1891,7 @@
         return {
           label: t.label, done: t.done, pressed: t.done ? 'true' : 'false', aria: t.label + '、' + (t.done ? '済' : 'まだ'), hasSub: !!t.sub.length, sub: t.sub.join('\n'),
           labelStyle: 'font-size: var(--t-sub); font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; ' + (t.done ? 'opacity: .72' : ''),
-          subStyle: 'font-size: var(--t-foot); line-height: 1.5; opacity: .85; white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: ' + (sheet ? 2 : 1) + '; -webkit-box-orient: vertical; overflow: hidden',
+          subStyle: 'font-size: var(--t-foot); line-height: 1.5; opacity: .85; white-space: pre-line; overflow-wrap: anywhere; ' + (sheet ? '' : 'display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden'),   /* v145 持ち主「詳細が見えない」：詳細では補足を全部出す（カードは1行） */
           markStyle: 'flex-shrink: 0; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; box-sizing: border-box; display: flex; align-items: center; justify-content: center; ' +
             (light ? (t.done ? 'background: var(--accent-bg); --tick: var(--on-accent)' : 'border: 2px solid var(--label3)') : (t.done ? 'background: #FFFFFF; --tick: ' + tone : 'border: 2px solid #FFFFFF; background: rgba(255,255,255,.18)')),
           toggle: function () { self.toggleTodo(kind, x.id, t.line, t.label); }
