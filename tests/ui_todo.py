@@ -25,6 +25,8 @@ with sync_playwright() as p:
     ok(pg.evaluate("[...document.querySelectorAll('[role=dialog] [data-todo]')].some(d=>d.querySelectorAll('button[aria-pressed]').length===6)"), '詳細では6件')
     ok(pg.evaluate("[...document.querySelectorAll('[role=dialog] [data-todo]')].some(d=>d.textContent.includes('3/6'))"), '詳細でも 3/6')
     ok(pg.evaluate("[...document.querySelectorAll('[role=dialog] [data-todo] button[aria-pressed] span span')].every(s=>getComputedStyle(s).webkitLineClamp==='none')"), '詳細では補足を切らない')
+    bg = pg.evaluate("""(()=>{const d=document.createElement('div');d.className='dcard';d.setAttribute('style','background: linear-gradient(red, blue)');d.innerHTML='<button class=\"todo-row\" aria-pressed=\"false\"><span></span><span><span id=\"tl\">x</span></span></button>';document.body.appendChild(d);const c=getComputedStyle(document.getElementById('tl')).backgroundColor;d.remove();return c})()""")
+    ok(bg in ('rgba(0, 0, 0, 0)', 'transparent'), '相談の色のカードで、まだの項目の名前が白く塗られない（%s）' % bg)
     ok(not errs, 'エラーなし %s' % errs)
     b.close()
 print('ALL OK' if not fails else '%d NG' % fails)

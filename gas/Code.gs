@@ -18,7 +18,7 @@ var TZ = 'Asia/Tokyo';
 var DOWS = ['日', '月', '火', '水', '木', '金', '土'];
 var SESSION_DAYS = 180;
 var SNAP_SECONDS = 600;   // まとめたデータを覚えておく時間（予定・写真の更新の目安）
-var API_VERSION = 45;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
+var API_VERSION = 46;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
 var BACKUP_KEEP = 8;      // バックアップを何週分残すか
 
 /* 各シートの見出し（setupで足りない列を足すのに使う。並べ替えは自由） */
@@ -1262,17 +1262,24 @@ function saveTopic(t) {
 function toggleTodo(x) {
   var isDec = x.kind === 'decide', sheet = isDec ? '相談' : '話題', keys = isDec ? ['問い'] : TOPIC_KEYS, col = isDec ? 'メモ' : '説明';
   if (!x.id || (x.kind !== 'decide' && x.kind !== 'topics')) return { ok: false, code: 'bad_request' };
-  var r = findById(sheet, x.id, keys);
-  if (!r) return { ok: false, code: 'not_found' };
-  var re = /^\s*[-*]\s*\[( |x|X)\]\s*(.*)$/, lines = String(r[col] == null ? '' : r[col]).replace(/\r/g, '').split('\n'), label = String(x.label || '').trim();
-  var hit = function (i) { var m = (lines[i] || '').match(re); return m && m[2].trim() === label ? m : null; };
-  var idx = hit(Number(x.line)) ? Number(x.line) : -1;
-  for (var i = 0; idx < 0 && i < lines.length; i++) if (hit(i)) idx = i;
-  if (idx < 0) return { ok: false, code: 'not_found' };
-  var want = x.done == null ? hit(idx)[1] === ' ' : !!x.done;
-  lines[idx] = lines[idx].replace(/\[( |x|X)\]/, want ? '[x]' : '[ ]');
-  var o = {}; o[col] = lines.join('\n'); setCells(sheet, r._row, o);
-  return { ok: true, done: want };
+  /* 名前は空白（全角も）を除き、全角・半角をそろえて比べる（Muse などが書いた文の空白の違いで見つからない、を防ぐ）。
+     同じ id の行が2つある時（作り直しなど）は、その名前がある行を使う */
+  var norm = function (v) { v = String(v || ''); try { v = v.normalize('NFKC'); } catch (e) {} return v.replace(/[\s\u3000\u00a0]+/g, ''); };
+  var re = /^\s*[-*]\s*\[( |x|X)\]\s*(.*)$/, label = norm(x.label);
+  var rows = rowsOf(sheet).filter(function (r) { return idOf(r, keys) === String(x.id); });
+  if (!rows.length) return { ok: false, code: 'not_found', why: 'row' };
+  for (var k = 0; k < rows.length; k++) {
+    var r = rows[k], lines = String(r[col] == null ? '' : r[col]).replace(/\r/g, '').split('\n');
+    var hit = function (i) { var m = (lines[i] || '').match(re); return m && norm(m[2]) === label ? m : null; };
+    var idx = hit(Number(x.line)) ? Number(x.line) : -1;
+    for (var i = 0; idx < 0 && i < lines.length; i++) if (hit(i)) idx = i;
+    if (idx < 0) continue;
+    var want = x.done == null ? hit(idx)[1] === ' ' : !!x.done;
+    lines[idx] = lines[idx].replace(/\[( |x|X)\]/, want ? '[x]' : '[ ]');
+    var o = {}; o[col] = lines.join('\n'); setCells(sheet, r._row, o);
+    return { ok: true, done: want };
+  }
+  return { ok: false, code: 'not_found', why: 'label' };
 }
 
 /* idで行を探す（idの列が空の行は、中身から決まるidで探す） */

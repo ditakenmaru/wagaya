@@ -956,7 +956,7 @@
       return api(action, payload).then(function (r) { if (rk && r && r.rv && r.rv !== sent) self.revChain[rk + '|' + sent] = r.rv; return r; }).catch(function (err) {
         if (err && err.code === 'no_session') { AUTH.clear(); LS.del('session'); self.setState({ needLogin: true }); return; }
         if (revert) revert();
-        if (err && err.code === 'not_found' && action === 'toggleTodo') { self.afterWrites = true; self.showToast('相手がやることを直していました。新しい内容を読み込みます', null); return; }   /* 消された・名前が変わった項目：読み直してそろえる */
+        if (err && err.code === 'not_found' && action === 'toggleTodo') { USAGE.add('err:todo_' + String(err.why || 'x').replace(/[^\w]/g, '').slice(0, 10)); self.afterWrites = true; self.showToast('相手がやることを直していました。新しい内容を読み込みます', null); return; }   /* 消された・名前が変わった項目：読み直してそろえる */
         if (err && err.code === 'stale') { self.afterWrites = true; if (!(self._staleAt > Date.now() - 4000)) self.showToast('相手が先に直していました。新しい内容を読み込むので、もう一度直してください', null); self._staleAt = Date.now(); return; }
         var why = { not_agreed: '2人の答えがそろっていないので、まだ決まりにできません', not_both: '2人とも「行きたい」を押すと、行く日を決められます', already_decided: 'もう決まった相談です。変える時は「相談に戻す」を押してください', unknown_action: 'Google側の更新がまだのため、できませんでした', past: 'もう過ぎた日のため、できませんでした', done: '済にした担当は取り消せません', not_yours: '相手が引き受けた担当は、申し送りで「戻してもらえる？」と頼んでください' }[err && err.code];
         self.showToast(why || '保存できませんでした。通信を確かめて、もう一度お試しください', null);

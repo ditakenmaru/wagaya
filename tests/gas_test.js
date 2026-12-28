@@ -425,6 +425,10 @@ post(env, { action: 'deleteTopic', session: S, id: 'tpA' }); post(env, { action:
   bt = post(env, { action: 'boot', session: S, today }).data;
   const dq = bt.decisions.find(x => x.id === 'tdQ');
   ok(rt.ok && dq.note === '- [x] 下見' && dq.q === 'やることの相談' && (dq.a1 === 'A' || dq.a2 === 'A'), 'やること: 相談は答えを消さずにメモの1行だけ');
+  post(env, { action: 'saveDecision', session: S, item: { id: 'tdW', q: '空白の違い', options: ['A'], note: '- [ ]　全角の 空白\r\n- [ ] ＡＢＣ' } });
+  rt = post(env, { action: 'toggleTodo', session: S, kind: 'decide', id: 'tdW', line: 1, label: 'ABC', done: true });
+  ok(rt.ok && post(env, { action: 'boot', session: S, today }).data.decisions.find(x => x.id === 'tdW').note.includes('- [x] ＡＢＣ'), 'やること: 全角・空白・改行の違いがあっても見つける');
+  post(env, { action: 'deleteDecision', session: S, id: 'tdW' });
   post(env, { action: 'deleteTopic', session: S, id: 'tdT' }); post(env, { action: 'deleteDecision', session: S, id: 'tdQ' });
 }
 // 買い物：前の週の履歴から買うかも
@@ -499,7 +503,7 @@ env.ss.getSheetByName('ニュース').data.push(['nx', '', 'Web', 'x', '', '危�
 env.onEdit();
 b3 = post(env, { action: 'boot', session: S, today }).data;
 ok(b3.news.find(n => n.title === '危ないリンク').url === '', 'ニュース：https 以外のリンクは空に');
-ok(b3.api === 45 && b3.v, 'boot に api の版と、変わったかを見る版');
+ok(b3.api === 46 && b3.v, 'boot に api の版と、変わったかを見る版');
 // 日本語の長いデータでもキャッシュの1件100KBを超えない
 {
   const big = 'あ'.repeat(200000);
@@ -963,7 +967,7 @@ ok(b3.api === 45 && b3.v, 'boot に api の版と、変わったかを見る版'
   const log = (email, nonce) => { e.token = { iss: 'accounts.google.com', aud: 'cid', email, email_verified: 'true', exp: Date.now() / 1000 + 600, nonce }; return post(e, { action: 'login', idToken: 'x', nonce }).session; };
   const T = log('p1@example.com', 'a1'), M = log('p2@example.com', 'a2');
   const bt = post(e, { action: 'boot', session: T, today }).data;
-  ok(bt.api === 45 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
+  ok(bt.api === 46 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
   ok(!JSON.stringify(bt).includes(e.props.vapidPrivate), '通知: 秘密の鍵はbootに出さない');
   ok(post(e, { action: 'pushSub', session: M, sub: { endpoint: 'https://evil.example.com/x/12345678' } }).code === 'bad_request', '通知: 知らない届け先は断る');
   const epM = 'https://web.push.apple.com/QAbc-123_xyz456', epT = 'https://web.push.apple.com/QTto-999_abc000';
@@ -1282,7 +1286,7 @@ ok(b2.code === 'no_session', 'logout');
   // boot：旗は人1だけ。中身・IDは boot に入らない
   const bt = post(e, { action: 'boot', session: T, today: '2026-12-15' }).data, bm = post(e, { action: 'boot', session: M, today: '2026-12-15' }).data;
   ok(bt.canResearch === true && !('canResearch' in bm) && !/RSID_TEST|ひみつ/.test(JSON.stringify(bm)) && !/RSID_TEST|ひみつ/.test(JSON.stringify(bt)), '調べもの: boot の旗は人1だけ。ID・中身は boot に入らない');
-  ok(bt.api === 45, "調べもの: API の版は 45");
+  ok(bt.api === 46, "調べもの: API の版は 46");
   // 置いた物（90秒）と fresh
   { e.gviz = null; const c1 = R(T, true); ok(c1.ok && c1.research.items[0].title === 'ひみつの見出し' && e.gviz === null, '調べもの: 置いた物を使う時はシートを読まない');
     e.researchCsv = HEAD + '"2026-12-15","調べもの","2 お金","新しい見出し","","","",""\n';
