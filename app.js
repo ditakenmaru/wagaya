@@ -2533,6 +2533,9 @@
     });
     return { items: items, rest: items.length ? rest.join('\n').replace(/\n{3,}/g, '\n\n').trim() : String(note || '') };
   }
+  /* やることだけの相談（v148、持ち主「賛成・反対・話したいはいらない。右の Todo と同じ形に」）：選ぶ相談で選択肢が空（既定の賛成・反対）、説明に - [ ] がある物。
+     選ぶボタンとひとことを出さず、「あなたの番」の数にも入れない（答える所が無いので） */
+  function todoOnly(x) { return x.type !== 'write' && !(x.options || []).length && parseTodo(x.note).items.length > 0; }
   function toggleTodoLine(note, line, label) {
     var lines = String(note || '').replace(/\r/g, '').split('\n'), ln = lines[line] || '', m = ln.match(TODO_RE);
     if (!m || (label != null && m[2].trim() !== label)) return null;   /* 読み直しで行がずれていたら押さない */
@@ -2868,7 +2871,7 @@
       return n < 0 ? md + '（' + (-n) + '日過ぎ）' : n === 0 ? md + '（今日）' : n === 1 ? md + '（明日）' : md + '（あと' + n + '日）';
     };
     var todayStr0 = ymd(now);
-    var myTurnOf = function (x) { return x.state !== '決まった' && !(me1 ? x.a1 : x.a2) && x.c !== (me1 ? '1' : '2') ? 0 : 1; };
+    var myTurnOf = function (x) { return x.state !== '決まった' && !todoOnly(x) && !(me1 ? x.a1 : x.a2) && x.c !== (me1 ? '1' : '2') ? 0 : 1; };
     /* 並び（v144、持ち主「新しいやつを左に」）：決まった物は後ろ、それ以外は新しい順（作った日が新しい物が左。同じ日はシートの下の行＝後から作った物が先） */
     var decOrder = {}; (D.decisions || []).forEach(function (x, i) { decOrder[x.id] = i; });
     var decisions = (D.decisions || []).slice().sort(function (a, b) { return (a.state === '決まった') - (b.state === '決まった') || String(b.created || '').localeCompare(String(a.created || '')) || decOrder[b.id] - decOrder[a.id]; }).map(function (x) {
@@ -2903,7 +2906,7 @@
       var skipMine = isW && mineIsSender && !mine && !decided;   /* 送った人の書く欄は出さない（やり取りはコメントで。v104） */
       var wRows = [[names[0], x.a1, 0], [names[1], x.a2, 1]].filter(function (r) { return !(skipMine && r[2] === (me1 ? 0 : 1)); }).map(function (r) { return { who: r[0], badgeStyle: self.badge(r[0]), has: !!r[1], text: r[1] || 'まだ書いていません', textStyle: 'margin: 0; font-size: var(--t-foot); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; color: ' + (r[1] ? '#1D1D1F' : 'rgba(60,60,67,.6)') }; });
       var nRows = [[names[0], x.n1], [names[1], x.n2]].filter(function (r) { return r[1]; }).map(function (r) { return { who: r[0], text: r[1], badgeStyle: self.badge(r[0]) }; });
-      return { arch: !!x.arch, isWrite: isW, wInput: !skipMine, isChoose: !isW, wRows: wRows, nRows: nRows, hasNRows: nRows.length > 0, canNote: !isW && !!mine && self.decTypesOk(), canWriteDecide: isW && bothW && !decided,
+      return { arch: !!x.arch, isWrite: isW, wInput: !skipMine, isChoose: !isW && !todoOnly(x), wRows: wRows, nRows: nRows, hasNRows: nRows.length > 0 && !todoOnly(x), canNote: !isW && !todoOnly(x) && !!mine && self.decTypesOk(), canWriteDecide: isW && bothW && !decided,
         wDraft: wDraft, setW: function (ev) { var m = Object.assign({}, self.state.decDraft || {}); m['w:' + x.id] = ev.target.value; self.setState({ decDraft: m }); },
         wLabel: myTxt ? '書き直して送る' : '送る', wSend: function () { self.answerText(x, wDraft, false); }, wAria: '「' + x.q + '」への' + (mine ? '自分の答えを書き直す' : '答え'), qAria: '「' + x.q + '」',
         nDraft: nDraft, setN: function (ev) { var m = Object.assign({}, self.state.decDraft || {}); m['n:' + x.id] = ev.target.value; self.setState({ decDraft: m }); },
@@ -2911,7 +2914,7 @@
         dDraft: dr['d:' + x.id] || '', setD: function (ev) { var m = Object.assign({}, self.state.decDraft || {}); m['d:' + x.id] = ev.target.value; self.setState({ decDraft: m }); },
         decideW: function () { self.decideNow(x, false, dr['d:' + x.id]); },
         turn: myTurnOf(x) === 0 && !x.arch,   /* 「あなたの番」の数に入る相談（タブの数字・ホームの「あなたの番」と同じ決め方） */
-        isNew: !!marks['decide:' + x.id], showNew: !!marks['decide:' + x.id] && !(myTurnOf(x) === 0 && !x.arch), newFlag: marks['decide:' + x.id] ? '1' : '0', newLabel: (marks['decide:' + x.id] || {}).r || '新着', more: Object.assign(moreOf('decide', x.id), { label: '詳細を見る' }), qStyle: clamp(2, 'font-size: var(--t-body); font-weight: 700; line-height: 1.45'), noteStyle: (function () { var lg = tdLong, o = !!(st.decNoteOpen || {})[x.id]; return lg && !o ? clamp(tdv.has ? 2 : 3, 'margin: 0; font-size: var(--t-foot); color: var(--label); line-height: 1.6; white-space: pre-wrap') : 'margin: 0; font-size: var(--t-foot); color: var(--label); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere'; })(), noteOpenAria: (st.decNoteOpen || {})[x.id] ? 'true' : 'false', noteLong: tdLong, noteLabel: (st.decNoteOpen || {})[x.id] ? '閉じる ⌃' : '説明を全部読む ⌄', noteToggle: function () { var m = Object.assign({}, self.state.decNoteOpen || {}); if (m[x.id]) delete m[x.id]; else m[x.id] = true; self.setState({ decNoteOpen: m }); }, q: x.q, note: tdRest, todo: tdv, hasNote: !!tdRest.trim(), due: dueLabel(x.due), hasDue: !!x.due && !decided, decided: decided, open: !decided, decidedText: x.decided, viaLabel: self.viaLabel(x), opts: opts, waiting: waiting,
+        isNew: !!marks['decide:' + x.id], showNew: !!marks['decide:' + x.id] && !(myTurnOf(x) === 0 && !x.arch), newFlag: marks['decide:' + x.id] ? '1' : '0', newLabel: (marks['decide:' + x.id] || {}).r || '新着', more: Object.assign(moreOf('decide', x.id), { label: '詳細を見る' }), qStyle: clamp(2, 'font-size: var(--t-body); font-weight: 700; line-height: 1.45'), noteStyle: (function () { var lg = tdLong, o = !!(st.decNoteOpen || {})[x.id]; return lg && !o ? clamp(tdv.has ? 2 : 3, 'margin: 0; font-size: var(--t-foot); color: var(--label); line-height: 1.6; white-space: pre-wrap') : 'margin: 0; font-size: var(--t-foot); color: var(--label); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere'; })(), noteOpenAria: (st.decNoteOpen || {})[x.id] ? 'true' : 'false', noteLong: tdLong, noteLabel: (st.decNoteOpen || {})[x.id] ? '閉じる ⌃' : '説明を全部読む ⌄', noteToggle: function () { var m = Object.assign({}, self.state.decNoteOpen || {}); if (m[x.id]) delete m[x.id]; else m[x.id] = true; self.setState({ decNoteOpen: m }); }, q: x.q, note: tdRest, todo: tdv, hasNote: !!tdRest.trim(), due: dueLabel(x.due), hasDue: !!x.due && !decided, decided: decided, open: !decided, decidedText: x.decided, viaLabel: self.viaLabel(x), opts: opts, waiting: todoOnly(x) && !decided ? 'やることは押すと済になります。やり取りはコメントでできます' : waiting,
         comments: (function () {
           var all = (D.replies || []).filter(function (r) { return r.target === 'decide:' + x.id; }).sort(function (a, b) { return a.at - b.at; });
           var tops = all.filter(function (r) { return !r.parent || !all.some(function (p) { return p.id === r.parent; }); });
@@ -3874,7 +3877,7 @@
     /* ホーム以外のタブは短いので、遅れて出す仕組みを使わずにすぐ出す（並べ替えで見張りが外れても空白にならない） */
     if (!isHome) Object.keys(lazy).forEach(function (id) { lazy[id].on = true; lazy[id].off = false; lazy[id].wrapStyle = 'opacity: 1; transform: none'; });
     /* 自分の番：自分宛ての未確認の申し送りと、まだ答えていない相談 */
-    var myTurnDecide = (D.decisions || []).filter(function (x) { return x.state !== '決まった' && !x.arch && !(me1 ? x.a1 : x.a2) && x.c !== (me1 ? '1' : '2'); }).length;
+    var myTurnDecide = (D.decisions || []).filter(function (x) { return x.state !== '決まった' && !x.arch && !todoOnly(x) && !(me1 ? x.a1 : x.a2) && x.c !== (me1 ? '1' : '2'); }).length;
     var twoTab = tabOf(secByKey.decide || { key: 'decide' });
     /* ホーム画面のアイコンの数字：あなたの番（自分宛ての未確認・相手からの新しい返信・まだ答えていない相談） */
     var appBadge = myUnread.length + newReplies.length + myTurnDecide;
@@ -4956,7 +4959,7 @@
         goals: [{ id: 'ai', label: 'AI・仕組み', next: '家族の道具をそろえる', due: '12月末' }],
         news: [{ id: 'w1', goals: ['ai'], src: 'Web', from: '見本', date: '', nd: ymd(t), pin: false, title: '見本のニュース', why: '見本モードです', body: '本番ではGASから読み込みます。', url: 'https://example.com' }, { id: 'w2', goals: ['ai'], src: 'Muse', from: '見本', date: '', nd: ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate() - 2)), pin: false, title: '見本のニュース（2日前）', why: '', body: '', url: 'https://example.com/2' }],
         newsPast: [{ id: 'w3', goals: ['ai'], src: 'Muse', from: '見本', date: '', nd: ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate() - 9)), pin: false, title: '見本の古いニュース（9日前）', why: '1週間より前', body: '', url: 'https://example.com/3' }],
-        decisions: [{ id: 'q0', q: '見本：夏の旅行はどこにする？', options: ['見本：海', '見本：山'], due: '', state: '決まった', a1: '見本：海', a2: '見本：海', decided: '見本：海', note: '' },
+        decisions: [{ id: 'qtd', q: '見本：週末の行き先、行く・行かない', options: [], due: '', state: '相談中', a1: '', a2: '', n1: '', n2: '', decided: '', c: '1', created: '2026-01-02', note: '見本：1日1つまで\n- [ ] 見本：公園\n- [ ] 見本：水族館' }, { id: 'q0', q: '見本：夏の旅行はどこにする？', options: ['見本：海', '見本：山'], due: '', state: '決まった', a1: '見本：海', a2: '見本：海', decided: '見本：海', note: '' },
           { id: 'q1', q: '見本：週末の朝ごはん、どうする？', options: ['見本：A案', '見本：B案', '話したい'], due: dd(5), state: '相談中', a1: '見本：A案', a2: '', decided: '', note: '' },
           { id: 'q2', q: '見本：来年の旅行、どう思う？', options: [], type: 'write', due: '', state: '相談中', a1: '', a2: '見本：2人で行きたいな', decided: '', note: '', n1: '', n2: '' }],
         lifeEvents: (function () { var t0 = new Date(), ym = function (n) { return ymd(new Date(t0.getFullYear(), t0.getMonth() + n, 1)).slice(0, 7); };
