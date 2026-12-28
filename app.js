@@ -275,11 +275,10 @@
       var list = host ? host.querySelectorAll('[data-rise]') : [], n = Array.prototype.indexOf.call(list, el);
       return tab + '|' + hk + '|' + n;
     },
-    show: function (el) { if (el.__ra) { try { el.__ra.cancel(); } catch (e) {} el.__ra = null; } },
+    show: function (el) { if (el.__ra) { el.__ra.forEach(function (a) { try { a.cancel(); } catch (e) {} }); el.__ra = null; } },
     scan: function () {
       if (!root) return;
-      if (REDUCE() || typeof IntersectionObserver === 'undefined' || !Element.prototype.animate) {
-        /* 途中で「動きを減らす」にした時も、止めてあった物を見えるように戻す */
+      if (typeof IntersectionObserver === 'undefined' || !Element.prototype.animate) {
         Array.prototype.forEach.call(root.querySelectorAll('[data-rise]'), function (el) { RISE.show(el); });
         if (RISE.io) { RISE.io.disconnect(); RISE.io = null; }
         document.documentElement.classList.remove('rise-on');
@@ -298,7 +297,7 @@
           go.forEach(function (e, i) {
             var el = e.target; RISE.io.unobserve(el); RISE.seen[el.__rk] = 1;
             if (e.boundingClientRect.bottom < 0) { RISE.show(el); return; }
-            var a = el.__ra; setTimeout(function () { if (el.__ra === a) { a.onfinish = function () { if (el.__ra === a) el.__ra = null; }; a.play(); } }, Math.min(i, 2) * 50);
+            var a = el.__ra; setTimeout(function () { if (el.__ra === a) { a[0].onfinish = function () { if (el.__ra === a) el.__ra = null; }; a.forEach(function (x) { x.play(); }); } }, Math.min(i, 2) * 50);
           });
         }, { rootMargin: '100000px 0px -' + bh + 'px 0px', threshold: 0 });   /* 上を広く取り、速く上へ抜けた物も知らせを受けて、そのまま出す */
       }
@@ -311,8 +310,13 @@
         if (RISE.seen[k]) return;
         var r = el.getBoundingClientRect();
         if (r.top < vh || (r.width === 0 && r.height === 0)) { RISE.seen[k] = 1; return; }
-        el.__ra = el.animate([{ opacity: 0, transform: 'translateY(20px)' }, { opacity: 1, transform: 'none' }], { duration: 350, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
-        el.__ra.pause();
+        /* ふわっと（v138、持ち主の要望で決まりの0.35秒より長い例外。docs/design.md）：先に見えて（薄さ 0.26秒）、ゆっくり止まりきる（動き 24px・0.52秒）。長い方の終わりで片づける */
+        /* 「視差効果を減らす」の時は動かさず、その場で薄く出すだけ（0.2秒。HIG の動きの代わりのフェード） */
+        el.__ra = REDUCE() ? [el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out', fill: 'backwards' })] : [
+          el.animate([{ transform: 'translateY(24px)' }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' }),
+          el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' })
+        ];
+        el.__ra.forEach(function (x) { x.pause(); });
         RISE.io.observe(el);
       });
     }
@@ -988,6 +992,16 @@
     }, 120);
   };
 
+  /* 見た目を切り替える（この端末だけ）。上のバーの色（theme-color）もそろえる */
+  App.prototype.setLook = function (v) {
+    var glass = v === 'glass', de = document.documentElement;
+    if (glass) de.setAttribute('data-look', 'glass'); else de.removeAttribute('data-look');
+    LS.set('look', glass ? 'glass' : 'std');
+    var tc = document.querySelectorAll('meta[name="theme-color"]');
+    if (tc.length > 1) { tc[0].content = glass ? '#EAF1FA' : '#F2F2F7'; tc[1].content = glass ? '#07111F' : '#000000'; }
+    USAGE.add('look:' + (glass ? 'glass' : 'std'));
+    this.setState({ lookRev: (this.state.lookRev || 0) + 1 });
+  };
   App.prototype.showToast = function (msg, undo) {
     var self = this;
     clearTimeout(this.toastTimer);
@@ -3918,6 +3932,12 @@
       openMuseAny: function () { self.openMuse('any'); }, openMuseMenu: function () { self.openMuse('menu'); },
       museBackdropStyle: backdrop(st.museOpen), museSheetStyle: sheetStyle(st.museOpen, 'max-height: 90vh; overflow-y: auto; '),
       appVersion: 'v' + APP_VERSION,
+      /* 見た目（端末ごと）：標準／ガラス。html[data-look] は index.html の head でも最初に付けている */
+      look: (function () {
+        var cur = document.documentElement.getAttribute('data-look') === 'glass' ? 'glass' : 'std';
+        var opts = [['std', '標準'], ['glass', 'ガラス']];
+        return { i: cur === 'glass' ? 1 : 0, opts: opts.map(function (o) { return { label: o[1], pressed: String(cur === o[0]), go: function () { self.setLook(o[0]); } }; }) };
+      })(),
       lazy: lazy, hl: hl, rs: rs, goalChips: goalChips, news: news, newsPast: newsPast, newsCount: news.length, newsEmpty: news.length === 0,
       goalOn: goalId !== 'all', goalNext: curGoal.next || '', goalDue: curGoal.due || '',
       goalCardStyle: 'margin: 0 16px; padding: 12px 16px; border-radius: var(--r-card); background: var(--done-soft); display: flex; flex-direction: column; gap: 4px; animation: rise .35s cubic-bezier(.2,.8,.2,1) both',

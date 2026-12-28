@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<script>/* 見た目（端末ごと。メニューの「見た目」）。最初に描く前に付け、一瞬白く光らないようにする */try{var lk=JSON.parse(localStorage.getItem((/[?&]demo=1/.test(location.search)?'demo.':'')+'look'));if(lk==='glass'){document.documentElement.setAttribute('data-look','glass');var tc=document.querySelectorAll('meta[name="theme-color"]');tc[0].content='#EAF1FA';tc[1].content='#07111F';}}catch(e){}</script>
 <meta name="color-scheme" content="light dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -59,6 +60,30 @@
 html,body{margin:0;background:var(--bg);-webkit-text-size-adjust:100%;overflow-x:clip}
 #top{overflow-x:clip;background:var(--bg);color:var(--label);font-family:var(--font);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
 body{overscroll-behavior-y:none;font-family:var(--font)}
+/* 見た目「ガラス」（v138。docs/design.md）：背景は固定の淡い色の面、中身のカードは半透明の塗り・縁・影だけ（ぼかさない）。
+   すりガラス（ぼかし）は、もともとの浮いている部品（タブバー・見出し・シート・知らせ）だけ。--card は変えない（選択の玉・吹き出し・入力欄が透けないように） */
+html[data-look="glass"]{
+  --card-glass:rgba(255,255,255,.58);--glass-edge:0 0 0 .5px rgba(255,255,255,.7),inset 0 1px 0 rgba(255,255,255,.95);
+  --shadow-glass:0 8px 24px rgba(30,60,120,.10);--label2:#5C5C61;--glass:rgba(249,251,255,.78);--glass-ground:#EAF1FA
+}
+@media (prefers-color-scheme:dark){html[data-look="glass"]{
+  --card-glass:rgba(30,34,46,.62);--glass-edge:0 0 0 .5px rgba(255,255,255,.12),inset 0 1px 0 rgba(255,255,255,.10);
+  --shadow-glass:0 8px 24px rgba(0,0,0,.35);--label2:#B8B8BE;--glass:rgba(16,22,34,.75);--glass-ground:#07111F
+}}
+html[data-look="glass"],html[data-look="glass"] body,html[data-look="glass"] #top{background:transparent}
+html[data-look="glass"]::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+  radial-gradient(70vmax 70vmax at 100% 0%,rgba(160,200,255,.70),rgba(160,200,255,0) 70%),
+  radial-gradient(70vmax 70vmax at 0% 100%,rgba(200,185,255,.60),rgba(200,185,255,0) 70%),var(--glass-ground)}
+@media (prefers-color-scheme:dark){html[data-look="glass"]::before{background:
+  radial-gradient(60vmax 60vmax at 100% 0%,rgba(18,52,95,.55),rgba(18,52,95,0) 70%),
+  radial-gradient(60vmax 60vmax at 0% 100%,rgba(31,26,61,.55),rgba(31,26,61,0) 70%),var(--glass-ground)}}
+html[data-look="glass"] [style*="background: var(--card)"]:not([role="dialog"]):not([role="dialog"] *):not([style*="var(--card)"] *),html[data-look="glass"] [style*="background:var(--card)"]:not([role="dialog"]):not([role="dialog"] *):not([style*="var(--card)"] *){background:var(--card-glass)!important;box-shadow:var(--glass-edge),var(--shadow-glass)!important}
+html[data-look="glass"] .tabbar{border-top-color:rgba(255,255,255,.5)}
+/* 透明度を下げる・ぼかしが使えない端末：ガラスをやめて不透明に戻す（iOS では透明度の設定が届かないことがあるので、メニューの切り替えが逃げ道） */
+@media (prefers-reduced-transparency:reduce){html[data-look="glass"] [style*="background: var(--card)"]:not([role="dialog"]):not([role="dialog"] *):not([style*="var(--card)"] *),html[data-look="glass"] [style*="background:var(--card)"]:not([role="dialog"]):not([role="dialog"] *):not([style*="var(--card)"] *){background:var(--card)!important;box-shadow:var(--shadow-card)!important}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){html[data-look="glass"] [style*="background: var(--card)"]:not([role="dialog"]):not([role="dialog"] *):not([style*="var(--card)"] *),html[data-look="glass"] [style*="background:var(--card)"]:not([role="dialog"]):not([role="dialog"] *):not([style*="var(--card)"] *){background:var(--card)!important;box-shadow:var(--shadow-card)!important}}
+.seg.seg-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.seg-2.seg-slide::before{width:calc((100% - 4px)/2)}
 *{-webkit-tap-highlight-color:transparent}
 #boot{min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:var(--font);color:var(--label2);font-size:15px}
 a{color:var(--accent)}
@@ -1888,6 +1913,11 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
         <button type="button" onClick="{{push.off}}" class="btn btn-link" style="min-height: 44px; font-size: var(--t-sub)">この端末の通知をオフにする</button>
       </sc-if>
     </div>
+    <div data-look-pick="1" style="display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-radius: var(--r-card); background: var(--fill)">
+      <p style="margin: 0; font-size: var(--t-sub); font-weight: 600">見た目</p>
+      <div class="seg seg-2 seg-slide" role="group" aria-label="見た目" style="--seg-i: {{look.i}}"><sc-for list="{{look.opts}}" as="lo" hint-placeholder-count="2"><button type="button" aria-pressed="{{lo.pressed}}" onClick="{{lo.go}}">{{lo.label}}</button></sc-for></div>
+      <p style="margin: 0; font-size: var(--t-foot); color: var(--label2); line-height: 1.6">この端末だけの設定です。</p>
+    </div>
     <button type="button" data-muse="1" onClick="{{openMuseAny}}" class="btn btn-tint" style="min-height: 48px; font-size: var(--t-sub)">Museに相談する</button>
     <button type="button" onClick="{{openFb}}" class="btn btn-tint" style="min-height: 48px; font-size: var(--t-sub)">要望・不具合を書く</button>
     <button type="button" onClick="{{logout}}" class="btn btn-gray" style="min-height: 48px; font-size: var(--t-sub)">ログアウト</button>
@@ -2196,7 +2226,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=137"></script>
-<script src="app.js?v=137"></script>
+<script src="config.js?v=138"></script>
+<script src="app.js?v=138"></script>
 </body>
 </html>
