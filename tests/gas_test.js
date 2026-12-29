@@ -404,6 +404,32 @@ post(env, { action: 'saveTopic', session: S, topic: { id: 'tpA', title: '話題A
 b3 = post(env, { action: 'boot', session: S, today }).data;
 ok(b3.topics.some(x => x.id === 'tpA'), 'リンク集: 話題に戻せる');
 post(env, { action: 'deleteTopic', session: S, id: 'tpA' }); post(env, { action: 'deleteTopic', session: S, id: 'tpB' }); post(env, { action: 'deleteTopic', session: S, id: 'tpC' });
+// 行った（API 47）：過去のお出かけへ。戻すと候補に（過ぎた行く日は消す）
+{
+  post(env, { action: 'saveOuting', session: S, item: { id: 'otW', name: '行った見本', kind: '公園' } });
+  let rw = post(env, { action: 'wentOuting', session: S, id: 'otW', went: true });
+  let bw = post(env, { action: 'boot', session: S, today }).data;
+  ok(rw.ok && !bw.outings.some(x => x.id === 'otW') && bw.outingsPast.some(x => x.id === 'otW' && x.state === '行った'), '行った: 過去のお出かけに移る');
+  rw = post(env, { action: 'wentOuting', session: S, id: 'otW', went: false });
+  bw = post(env, { action: 'boot', session: S, today }).data;
+  ok(rw.ok && bw.outings.some(x => x.id === 'otW' && x.state === '候補'), '行った: 戻すと今週末の候補に戻る');
+  ok(post(env, { action: 'wentOuting', session: S, id: 'nope', went: true }).code === 'not_found', '行った: 無い行は not_found');
+  const fy = '2099-02-01';
+  env.ss.getSheetByName('設定').data.find(r => r[0] === 'カレンダーID')[1] = '';
+  post(env, { action: 'likeOuting', session: S, id: 'otW', like: true });
+  { const sh = env.ss.getSheetByName('お出かけ').data, rw = sh.find(x => x.includes('otW')); rw[sh[0].indexOf('人2')] = true; env.onEdit(); }
+  const pr = post(env, { action: 'planOuting', session: S, id: 'otW', date: fy });
+  ok(pr.ok, '行った: 準備（行く日を決める）');
+  if (pr.ok) {
+    post(env, { action: 'wentOuting', session: S, id: 'otW', went: true });
+    let bf = post(env, { action: 'boot', session: S, today }).data;
+    ok(!env.ss.getSheetByName('予定').data.some(r => r.includes('おでかけ：行った見本')), '行った: 決めた日より前に行ったら、その日の予定を消す');
+    post(env, { action: 'wentOuting', session: S, id: 'otW', went: false });
+    bf = post(env, { action: 'boot', session: S, today }).data;
+    ok(bf.outings.some(x => x.id === 'otW' && x.state === '決めた' && x.go === fy), '行った: 戻すと決めた日に戻る');
+    ok(env.ss.getSheetByName('予定').data.some(r => r.includes('おでかけ：行った見本')), '行った: 戻すと予定の行も戻る');
+  }
+}
 // やることのチェック（API 45）：1行だけ書き換える。行がずれても名前で探す。ほかの列・答えには触らない
 {
   const long = '持ち物\n- [ ] 宿\n  - 2泊\n- [x] 車\n' + 'x'.repeat(400);
@@ -503,7 +529,7 @@ env.ss.getSheetByName('ニュース').data.push(['nx', '', 'Web', 'x', '', '危�
 env.onEdit();
 b3 = post(env, { action: 'boot', session: S, today }).data;
 ok(b3.news.find(n => n.title === '危ないリンク').url === '', 'ニュース：https 以外のリンクは空に');
-ok(b3.api === 46 && b3.v, 'boot に api の版と、変わったかを見る版');
+ok(b3.api === 47 && b3.v, 'boot に api の版と、変わったかを見る版');
 // 日本語の長いデータでもキャッシュの1件100KBを超えない
 {
   const big = 'あ'.repeat(200000);
@@ -967,7 +993,7 @@ ok(b3.api === 46 && b3.v, 'boot に api の版と、変わったかを見る版'
   const log = (email, nonce) => { e.token = { iss: 'accounts.google.com', aud: 'cid', email, email_verified: 'true', exp: Date.now() / 1000 + 600, nonce }; return post(e, { action: 'login', idToken: 'x', nonce }).session; };
   const T = log('p1@example.com', 'a1'), M = log('p2@example.com', 'a2');
   const bt = post(e, { action: 'boot', session: T, today }).data;
-  ok(bt.api === 46 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
+  ok(bt.api === 47 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
   ok(!JSON.stringify(bt).includes(e.props.vapidPrivate), '通知: 秘密の鍵はbootに出さない');
   ok(post(e, { action: 'pushSub', session: M, sub: { endpoint: 'https://evil.example.com/x/12345678' } }).code === 'bad_request', '通知: 知らない届け先は断る');
   const epM = 'https://web.push.apple.com/QAbc-123_xyz456', epT = 'https://web.push.apple.com/QTto-999_abc000';
@@ -1286,7 +1312,7 @@ ok(b2.code === 'no_session', 'logout');
   // boot：旗は人1だけ。中身・IDは boot に入らない
   const bt = post(e, { action: 'boot', session: T, today: '2026-12-15' }).data, bm = post(e, { action: 'boot', session: M, today: '2026-12-15' }).data;
   ok(bt.canResearch === true && !('canResearch' in bm) && !/RSID_TEST|ひみつ/.test(JSON.stringify(bm)) && !/RSID_TEST|ひみつ/.test(JSON.stringify(bt)), '調べもの: boot の旗は人1だけ。ID・中身は boot に入らない');
-  ok(bt.api === 46, "調べもの: API の版は 46");
+  ok(bt.api === 47, "調べもの: API の版は 47");
   // 置いた物（90秒）と fresh
   { e.gviz = null; const c1 = R(T, true); ok(c1.ok && c1.research.items[0].title === 'ひみつの見出し' && e.gviz === null, '調べもの: 置いた物を使う時はシートを読まない');
     e.researchCsv = HEAD + '"2026-12-15","調べもの","2 お金","新しい見出し","","","",""\n';

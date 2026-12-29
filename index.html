@@ -1079,12 +1079,12 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
             <button type="button" data-muse="1" onClick="{{ou.muse}}" class="btn btn-tint" style="min-height: 44px; padding: 0 12px; font-size: var(--t-foot)">Museに相談</button>
             <sc-for list="{{ou.likes}}" as="lk" hint-placeholder-count="1"><span style="{{lk.style}}">{{lk.label}}</span></sc-for>
           </div>
-          <sc-if value="{{ou.needBoth}}" hint-placeholder-val="{{ false }}"><span style="margin-top: auto; font-size: var(--t-cap); color: var(--label2); line-height: 1.6">{{ou.needText}}</span></sc-if>
+          <sc-if value="{{ou.needBoth}}" hint-placeholder-val="{{ false }}"><div style="margin-top: auto; display: flex; align-items: center; gap: 8px"><span style="flex: 1; min-width: 0; font-size: var(--t-cap); color: var(--label2); line-height: 1.6">{{ou.needText}}</span><sc-if value="{{ou.canWent}}" hint-placeholder-val="{{ false }}"><button type="button" data-went="1" aria-label="{{ou.wentAria}}" onClick="{{ou.went}}" class="btn btn-gray" style="min-height: 44px; padding: 0 16px; font-size: var(--t-foot)">✓ 行った</button></sc-if></div></sc-if>
           <sc-if value="{{ou.notPlanned}}" hint-placeholder-val="{{ true }}">
-            <div style="display: flex; flex-direction: column; gap: 8px; margin-top: auto"><sc-for list="{{ou.days}}" as="wd" hint-placeholder-count="2"><button type="button" onClick="{{wd.pick}}" class="btn btn-gray" style="min-height: 44px; padding: 0 16px; font-size: var(--t-foot)">{{wd.label}}</button></sc-for></div>
+            <div style="display: flex; flex-direction: column; gap: 8px; margin-top: auto"><sc-for list="{{ou.days}}" as="wd" hint-placeholder-count="2"><button type="button" onClick="{{wd.pick}}" class="btn btn-gray" style="min-height: 44px; padding: 0 16px; font-size: var(--t-foot)">{{wd.label}}</button></sc-for><span style="display: flex; justify-content: flex-end"><sc-if value="{{ou.canWent}}" hint-placeholder-val="{{ false }}"><button type="button" data-went="1" aria-label="{{ou.wentAria}}" onClick="{{ou.went}}" class="btn btn-gray" style="min-height: 44px; padding: 0 16px; font-size: var(--t-foot)">✓ 行った</button></sc-if></span></div>
           </sc-if>
           <sc-if value="{{ou.planned}}" hint-placeholder-val="{{ false }}">
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto"><span style="font-size: var(--t-sub); font-weight: 700; color: var(--done)">{{ou.goLabel}}</span><button type="button" onClick="{{ou.unplan}}" class="btn btn-gray" style="min-height: 44px; padding: 0 16px; font-size: var(--t-foot)">やめる</button></div>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto"><span style="font-size: var(--t-sub); font-weight: 700; color: var(--done)">{{ou.goLabel}}</span><span style="display: flex; gap: 8px"><button type="button" onClick="{{ou.unplan}}" class="btn btn-gray" style="min-height: 44px; padding: 0 16px; font-size: var(--t-foot)">やめる</button><sc-if value="{{ou.canWent}}" hint-placeholder-val="{{ false }}"><button type="button" data-went="1" aria-label="{{ou.wentAria}}" onClick="{{ou.went}}" class="btn btn-gray" style="min-height: 44px; padding: 0 16px; font-size: var(--t-foot)">✓ 行った</button></sc-if></span></div>
           </sc-if>
         </article>
       </sc-for>
@@ -1095,8 +1095,9 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
       <sc-if value="{{outingsPast.open}}" hint-placeholder-val="{{ false }}">
         <div role="list" aria-label="過去のお出かけ" style="display: flex; flex-direction: column; background: var(--card); border-radius: var(--r-card); overflow: hidden">
           <sc-for list="{{outingsPast.items}}" as="op" hint-placeholder-count="1">
-            <div role="listitem" style="display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--sep)">
-              <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: var(--t-body); font-weight: 600; overflow-wrap: anywhere">{{op.name}}</span><span style="font-size: var(--t-cap); color: var(--label2)">{{op.meta}}</span></div>
+            <div role="listitem" data-past-id="{{op.id}}" style="{{op.rowStyle}}">
+              <button type="button" aria-label="{{op.openLabel}}" onClick="{{op.open}}" style="flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 0; border: none; background: transparent; color: inherit; text-align: left; font: inherit; cursor: pointer"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: var(--t-body); font-weight: 600; overflow-wrap: anywhere">{{op.name}}</span><span style="font-size: var(--t-cap); color: var(--label2)">{{op.meta}}</span></span><span aria-hidden="true" style="color: var(--label3)">›</span></button>
+              <sc-if value="{{op.canUnwent}}" hint-placeholder-val="{{ false }}"><button type="button" aria-label="{{op.unwentLabel}}" onClick="{{op.unwent}}" class="btn btn-gray" style="min-height: 44px; padding: 0 14px; font-size: var(--t-foot)">戻す</button></sc-if>
               <sc-if value="{{op.canRestore}}" hint-placeholder-val="{{ false }}"><button type="button" aria-label="{{op.restoreLabel}}" onClick="{{op.restore}}" class="btn btn-gray" style="min-height: 44px; padding: 0 14px; font-size: var(--t-foot)">戻す</button></sc-if>
             </div>
           </sc-for>
@@ -2285,7 +2286,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=148"></script>
-<script src="app.js?v=148"></script>
+<script src="config.js?v=149"></script>
+<script src="app.js?v=149"></script>
 </body>
 </html>

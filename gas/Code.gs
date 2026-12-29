@@ -18,7 +18,7 @@ var TZ = 'Asia/Tokyo';
 var DOWS = ['日', '月', '火', '水', '木', '金', '土'];
 var SESSION_DAYS = 180;
 var SNAP_SECONDS = 600;   // まとめたデータを覚えておく時間（予定・写真の更新の目安）
-var API_VERSION = 46;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
+var API_VERSION = 47;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
 var BACKUP_KEEP = 8;      // バックアップを何週分残すか
 
 /* 各シートの見出し（setupで足りない列を足すのに使う。並べ替えは自由） */
@@ -183,6 +183,7 @@ function doPost(e) {
       case 'deleteDeadline': return out(withLock(function () { return deleteById('期限', req.id, ['内容', '期限']); }));
       case 'saveOuting': return out(withLock(function () { return saveOuting(req.item || {}); }));
       case 'likeOuting': return out(withLock(function () { return likeOuting(req.id, !!req.like, me); }));
+      case 'wentOuting': return out(withLock(function () { return wentOuting(req.id, !!req.went); }));   /* API 47 */
       case 'planOuting': return out(withLock(function () { return planOuting(req.id, req.date, me); }));
       case 'deleteOuting': return out(withLock(function () { return deleteById('お出かけ', req.id, ['名前']); }));
       case 'saveMenu': return out(withLock(function () { return saveMenu(req.menu || {}); }));
@@ -1480,6 +1481,20 @@ function saveOuting(x) {
   if (staleOf(r, x.rv)) return { ok: false, code: 'stale' };
   if (r) setCells('お出かけ', r._row, obj); else { obj['状態'] = '候補'; appendObj('お出かけ', obj); }
   return { ok: true, rv: revAfter('お出かけ', x.id, ['名前']) };
+}
+/* 行った（API 47、2026-12-29 持ち主「行ったボタンを付けて、行った所は過去のお出かけに」）：状態を「行った」に（行く日はそのまま）。went=false で候補（今日以降の行く日があれば決めた）に戻す */
+function wentOuting(id, went) {
+  var r = findById('お出かけ', id, ['名前']);
+  if (!r) return { ok: false, code: 'not_found' };
+  var o = {}, g = normDate(r['行く日']), today = ymd(new Date()), label = 'おでかけ：' + text(r['名前']);
+  var dropPlan = function () { var plans = rowsOf('予定'); for (var i = plans.length - 1; i >= 0; i--) if (text(plans[i]['内容']) === label) sheet('予定').deleteRow(plans[i]._row); delete _tables['予定']; };
+  if (went) { o['状態'] = '行った'; if (g && g > today && !settings()['カレンダーID']) dropPlan(); }   /* 決めた日より前に行った：その日の予定は消す */
+  else if (g && g >= today) {
+    o['状態'] = '決めた';
+    if (!settings()['カレンダーID'] && !rowsOf('予定').some(function (p) { return text(p['内容']) === label; })) appendObj('予定', { '日付': g, '時刻': '', '内容': label, '誰': '家族' });
+  } else { o['状態'] = '候補'; o['行く日'] = ''; }   /* 戻す時、過ぎた行く日は消す（残すと「日が過ぎた」で過去のまま）。過去の予定の行は記録として残す */
+  setCells('お出かけ', r._row, o);
+  return { ok: true };
 }
 function likeOuting(id, like, me) {
   var r = findById('お出かけ', id, ['名前']);

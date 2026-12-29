@@ -2356,6 +2356,31 @@
     this.mutate(function (d) { (d.outings || []).forEach(function (y) { if (y.id === x.id) y[key] = v; }); });
     this.send('likeOuting', { id: x.id, like: v }, this.snapshot());
   };
+  /* 行った（v149・API 47、持ち主「行ったボタンを付けて、行った所は過去のお出かけで、そこに飛べるように」）：今週末から過去のお出かけの先頭へ移し、
+     画面は動かさず、次にリストを開いた時にその行を少し光らせる。元に戻すで今週末の候補に戻す */
+  App.prototype.wentOuting = function (x, went) {
+    if (this.stale()) return;
+    var self = this, revert = this.snapshot(), at = (this.state.data.outings || []).map(function (y) { return y.id; }).indexOf(x.id);
+    this.mutate(function (d) {
+      if (went) {
+        d.outings = (d.outings || []).filter(function (y) { return y.id !== x.id; });
+        d.outingsPast = [Object.assign({}, x, { state: '行った' })].concat((d.outingsPast || []).filter(function (y) { return y.id !== x.id; }));
+      } else {
+        d.outingsPast = (d.outingsPast || []).filter(function (y) { return y.id !== x.id; });
+        var keep = x.go && x.go >= (d.today || ''), back = Object.assign({}, x, { state: keep ? '決めた' : '候補', go: keep ? x.go : '', arch: false });
+        var list = (d.outings || []).filter(function (y) { return y.id !== x.id; }), pos = x._at != null && x._at >= 0 ? Math.min(x._at, list.length) : list.length;
+        list.splice(pos, 0, back); d.outings = list;   /* 元の場所に戻す（押しても並びが動かない、と同じ考え） */
+      }
+    });
+    this.send('wentOuting', { id: x.id, went: !!went }, revert);
+    if (!went) this.afterWrites = true;   /* 戻した後はシートから読み直してそろえる（並び・予定） */
+    if (went) {
+      /* UX：画面は動かさず、リストも開かない（純正のリマインダーと同じ）。次にリストを開いた時だけ、その行を少し光らせる */
+      this.setState({ outingFlash: x.id });
+      if (this.state.outingsPastOpen) setTimeout(function () { if (self.state.outingFlash === x.id) self.setState({ outingFlash: null }); }, 1200);
+      this.showToast('過去のお出かけに移しました', function () { self.wentOuting(Object.assign({}, x, { _at: at }), false); });
+    }
+  };
   App.prototype.planOuting = function (x, date) {
     var self = this;
     var label = 'おでかけ：' + x.name;
@@ -2986,12 +3011,16 @@
     var sat = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ((6 - now.getDay() + 7) % 7));
     var sun = now.getDay() === 0 ? new Date(now.getFullYear(), now.getMonth(), now.getDate()) : new Date(sat.getFullYear(), sat.getMonth(), sat.getDate() + 1);
     var wkDays = (now.getDay() === 0 ? [sun] : [sat, sun]).map(function (d) { return { ymd: ymd(d), label: (d.getMonth() + 1) + '/' + d.getDate() + '（' + DOWS[d.getDay()] + '）' }; });
+    var apiWent = DEMO || (D.api || 0) >= 47;   /* 行ったボタン（GAS 47 から） */
     var outingsPastVM = {
       show: (D.outingsPast || []).length > 0, open: !!st.outingsPastOpen, expanded: st.outingsPastOpen ? 'true' : 'false',
       label: st.outingsPastOpen ? '過去のお出かけを閉じる ⌃' : '過去のお出かけ（' + (D.outingsPast || []).length + '件）⌄',
-      toggle: function () { self.setState({ outingsPastOpen: !self.state.outingsPastOpen }); },
+      toggle: function () { var op = !self.state.outingsPastOpen, fl = self.state.outingFlash; self.setState({ outingsPastOpen: op }); if (op && fl) { setTimeout(function () { var el = document.querySelector('[data-past-id="' + String(fl).replace(/["\\]/g, '') + '"]'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest', behavior: REDUCE() ? 'auto' : 'smooth' }); }, 60); setTimeout(function () { self.setState({ outingFlash: null }); }, 1200); } },   /* 読み直すとシートの順になるので、光らせる行まで動かす */
       items: (D.outingsPast || []).map(function (x) {
-        return { name: x.name, meta: [x.arch ? 'アーカイブ' : (x.state === '行った' ? '行った' : x.state === 'やめた' ? 'やめた' : '日が過ぎた'), x.place, x.go || x.date].filter(String).join('・'), canRestore: !!x.arch && self.archiveOk() && x.state !== '行った' && x.state !== 'やめた' && !(x.date && x.date < D.today) && !(x.go && x.go < D.today), restoreLabel: '「' + x.name + '」を戻す', restore: function () { self.archiveItem('outing', x.id, false, 'お出かけ'); } };
+        return { name: x.name, meta: [x.arch ? 'アーカイブ' : (x.state === '行った' ? '行った' : x.state === 'やめた' ? 'やめた' : '日が過ぎた'), x.place, x.go || x.date].filter(String).join('・'), canRestore: !!x.arch && self.archiveOk() && x.state !== '行った' && x.state !== 'やめた' && !(x.date && x.date < D.today) && !(x.go && x.go < D.today), restoreLabel: '「' + x.name + '」を戻す', restore: function () { self.archiveItem('outing', x.id, false, 'お出かけ'); },
+          id: x.id, canUnwent: x.state === '行った' && !x.arch && apiWent && !(x.date && x.date < D.today), unwentLabel: '「' + x.name + '」を今週末の候補に戻す', unwent: function () { self.wentOuting(x, false); },
+          open: function () { self.openDetail('weekend', x.id); }, openLabel: x.name + 'の詳細を見る',
+          rowStyle: 'display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--sep); transition: background 1s ease-out; ' + (st.outingFlash === x.id ? 'background: var(--accent-soft)' : '') };
       })
     };
     var outings = (D.outings || []).slice().map(function (x) {   /* 押しても並びが動かないよう、シートの順のまま */
@@ -3001,7 +3030,7 @@
       var planned = x.state === '決めた' && x.go;
       var gd = planned ? parseYmd(x.go) : null;
       return { isNew: !!marks['weekend:' + x.id], more: moreOf('weekend', x.id), noteStyle: clamp(5, 'font-size: var(--t-foot); color: var(--label); line-height: 1.6'), name: x.name, kind: x.kind, meta: [x.date ? dueLabel(x.date).replace(/（.*）/, '') + 'のイベント' : '', x.place].filter(String).join('・'), note: x.note, url: x.url, hasUrl: !!x.url,
-        likes: likes, likeLabel: mineLike ? '行きたい（取り消す）' : '行きたい', like: function () { self.likeOuting(x); },
+        likes: likes, likeLabel: mineLike ? '行きたい（取り消す）' : '行きたい', like: function () { self.likeOuting(x); }, canWent: apiWent, went: function () { self.wentOuting(x, true); }, wentAria: '「' + x.name + '」に行った',
         planned: !!planned, notPlanned: !planned && x.like1 && x.like2, needBoth: !planned && !(x.like1 && x.like2),
         needText: (x.like1 || x.like2) ? (x.like1 ? names[1] : names[0]) + 'も「行きたい」を押すと、行く日を決められます' : '2人とも「行きたい」を押すと、行く日を決められます',
         goLabel: planned ? (gd.getMonth() + 1) + '/' + gd.getDate() + '（' + DOWS[gd.getDay()] + '）に行く' : '',
@@ -4079,7 +4108,7 @@
           cta = ['閉じて、カードで答える', function () { self.setState({ detail: null }); }];
         }
         if (x.kind === 'diary' && (it = find(D.diary))) { title = (it.by || '') + 'の日記'; body = it.text; meta = it.time || ''; }
-        if (x.kind === 'weekend' && (it = find(D.outings))) { title = it.name; body = it.note; url = it.url; meta = [it.kind, it.date, it.place].filter(String).join('・'); cta = ['直す・消す', function () { self.setState({ detail: null }); self.openOuting(it); }]; }
+        if (x.kind === 'weekend' && (it = find(D.outings) || find(D.outingsPast))) { title = it.name; body = it.note; url = it.url; meta = [it.kind, it.date, it.place].filter(String).join('・'); cta = ['直す・消す', function () { self.setState({ detail: null }); self.openOuting(it); }]; }
         if (x.kind === 'news' && (it = find(D.news) || find(D.newsPast))) { title = it.title; body = [it.why, it.body].filter(String).join('\n\n'); url = it.url; meta = it.from + (it.date ? '（' + it.date + '）' : ''); }
         var tgt = x.kind + ':' + x.id;
         var all0 = (D.replies || []).filter(function (r) { return r.target === tgt; }).sort(function (a, b) { return a.at - b.at; });
