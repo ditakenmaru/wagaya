@@ -4884,7 +4884,7 @@
 
   /* ホームでは長い一覧を数件にしぼり、「すべて見る」を付ける。
      そのセクションの居場所が別のタブならそのタブへ、ホームの中ならその場で広げる */
-  var HOME_LIMIT = { flow: ['flow', 8], decisions: ['decide', 10], deadlines: ['deadline', 4], topics: ['topics', 10], diary: ['diary', 3], shop: ['shop', 8], outings: ['weekend', 3], news: ['news', 5], planList: ['plan', 3] };
+  var HOME_LIMIT = { flow: ['flow', 8], decisions: ['decide', 10], deadlines: ['deadline', 4], topics: ['topics', 10], diary: ['diary', 3], shop: ['shop', 8], outings: ['weekend', 10], news: ['news', 5], planList: ['plan', 3] };
   App.prototype.homeMore = function (R, isHome, secTab, curTab, flowAll) {
     var self = this, st = this.state, more = {};
     this._fTrim = false;
