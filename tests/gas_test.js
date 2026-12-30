@@ -529,7 +529,7 @@ env.ss.getSheetByName('ニュース').data.push(['nx', '', 'Web', 'x', '', '危�
 env.onEdit();
 b3 = post(env, { action: 'boot', session: S, today }).data;
 ok(b3.news.find(n => n.title === '危ないリンク').url === '', 'ニュース：https 以外のリンクは空に');
-ok(b3.api === 47 && b3.v, 'boot に api の版と、変わったかを見る版');
+ok(b3.api === 48 && b3.v, 'boot に api の版と、変わったかを見る版');
 // 日本語の長いデータでもキャッシュの1件100KBを超えない
 {
   const big = 'あ'.repeat(200000);
@@ -993,7 +993,7 @@ ok(b3.api === 47 && b3.v, 'boot に api の版と、変わったかを見る版'
   const log = (email, nonce) => { e.token = { iss: 'accounts.google.com', aud: 'cid', email, email_verified: 'true', exp: Date.now() / 1000 + 600, nonce }; return post(e, { action: 'login', idToken: 'x', nonce }).session; };
   const T = log('p1@example.com', 'a1'), M = log('p2@example.com', 'a2');
   const bt = post(e, { action: 'boot', session: T, today }).data;
-  ok(bt.api === 47 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
+  ok(bt.api === 48 && /^[\w-]{87}$/.test(bt.push.key) && bt.push.subs === 0, '通知: bootに公開の鍵（65バイト）');
   ok(!JSON.stringify(bt).includes(e.props.vapidPrivate), '通知: 秘密の鍵はbootに出さない');
   ok(post(e, { action: 'pushSub', session: M, sub: { endpoint: 'https://evil.example.com/x/12345678' } }).code === 'bad_request', '通知: 知らない届け先は断る');
   const epM = 'https://web.push.apple.com/QAbc-123_xyz456', epT = 'https://web.push.apple.com/QTto-999_abc000';
@@ -1312,7 +1312,7 @@ ok(b2.code === 'no_session', 'logout');
   // boot：旗は人1だけ。中身・IDは boot に入らない
   const bt = post(e, { action: 'boot', session: T, today: '2026-12-15' }).data, bm = post(e, { action: 'boot', session: M, today: '2026-12-15' }).data;
   ok(bt.canResearch === true && !('canResearch' in bm) && !/RSID_TEST|ひみつ/.test(JSON.stringify(bm)) && !/RSID_TEST|ひみつ/.test(JSON.stringify(bt)), '調べもの: boot の旗は人1だけ。ID・中身は boot に入らない');
-  ok(bt.api === 47, "調べもの: API の版は 47");
+  ok(bt.api === 48, "調べもの: API の版は 48");
   // 置いた物（90秒）と fresh
   { e.gviz = null; const c1 = R(T, true); ok(c1.ok && c1.research.items[0].title === 'ひみつの見出し' && e.gviz === null, '調べもの: 置いた物を使う時はシートを読まない');
     e.researchCsv = HEAD + '"2026-12-15","調べもの","2 お金","新しい見出し","","","",""\n';
@@ -1440,6 +1440,18 @@ ok(b2.code === 'no_session', 'logout');
   ok(post(e, { action: 'saveGoal', session: T, item: { id: 'gs3', kind: '小目標', what: '見本3' } }).ok && post(e, { action: 'saveGoal', session: T, item: { id: 'gs4', kind: '小目標', what: '見本4' } }).code === 'too_many', '目標: 小目標は3つまで');
   post(e, { action: 'deleteGoal', session: T, id: 'gs3' });
   ok(post(e, { action: 'deleteGoal', session: T, id: 'gnew' }).ok && !post(e, { action: 'goals', session: T }).goals.items.some(x => x.id === 'gnew'), '目標: 消せる');
+  // やりたいこと（API 48）：人1だけ。シートが無くても足せる。1か月8件まで。済・消す
+  ok(JSON.stringify(post(e, { action: 'saveWish', session: M, item: { id: 'w0', year: 2027, month: 1, what: 'x', cat: '家族' } })) === NA, 'やりたいこと: 人2は書けない');
+  ok(post(e, { action: 'saveWish', session: T, item: { id: 'w1', year: 2027, month: 10, what: '見本：ハイキング', cat: 'お出かけ', memo: '涼しくなる' } }).ok && !!e.ss.getSheetByName('やりたいこと'), 'やりたいこと: 足せる（シートを作る）');
+  let gw = post(e, { action: 'goals', session: T }).goals.wishes;
+  ok(gw.length === 1 && gw[0].month === 10 && gw[0].cat === 'お出かけ' && gw[0].done === false, 'やりたいこと: 読める');
+  ok(post(e, { action: 'doneWish', session: T, id: 'w1', done: true }).ok && post(e, { action: 'goals', session: T }).goals.wishes[0].done === true, 'やりたいこと: 済にできる');
+  for (let i = 2; i <= 8; i++) post(e, { action: 'saveWish', session: T, item: { id: 'w' + i, year: 2027, month: 10, what: '見本' + i, cat: '' } });
+  ok(post(e, { action: 'saveWish', session: T, item: { id: 'w9', year: 2027, month: 10, what: '見本9', cat: '' } }).code === 'too_many', 'やりたいこと: 1か月8件まで');
+  ok(post(e, { action: 'saveWish', session: T, item: { id: 'w2', year: 2027, month: 10, what: '見本2直し', cat: '自分' } }).ok, 'やりたいこと: 8件ある月でも、その月の物は直せる');
+  ok(post(e, { action: 'saveWish', session: T, item: { id: 'wb', year: 2027, month: 13, what: 'x', cat: '' } }).code === 'bad_request' && post(e, { action: 'saveWish', session: T, item: { id: 'wb', year: 2027, month: 1, what: 'x', cat: '趣味' } }).code === 'bad_request', 'やりたいこと: 月・カテゴリが変なら断る');
+  ok(post(e, { action: 'deleteWish', session: T, id: 'w3' }).ok && post(e, { action: 'goals', session: T }).goals.wishes.length === 7, 'やりたいこと: 消せる');
+  ok(!JSON.stringify(boot(M)).includes('見本：ハイキング'), 'やりたいこと: 人2の boot には出ない');
   ok(post(e, { action: 'saveCheck', session: T, item: { week: '2026-12-14', fun: 4, push: 'はい', rest: 'いいえ', note: '=見本' } }).ok, '振り返り: 書ける');
   ok(post(e, { action: 'saveCheck', session: T, item: { week: '2026-12-14', fun: 5, push: 'はい', rest: 'はい' } }).ok && e.ss.getSheetByName('週の振り返り').data.length === 2, '振り返り: 同じ週は上書き');
   g = post(e, { action: 'goals', session: T });

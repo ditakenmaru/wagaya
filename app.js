@@ -3048,9 +3048,9 @@
       self._edKey = ek;
       if (ek) { self.editRev = self.editRev || {}; self.editRev[ek] = (self.baseRev || (self.baseRev = revMapOf(D)))[ek] || ''; }
     })();
-    var ed = { open: !!E, showSave: !(E && E.kind === 'who'), whoSheet: !!E && E.kind === 'who', duty: !!E && E.kind === 'duty', depart: !!E && E.kind === 'depart', shop: !!E && E.kind === 'shop', topic: !!E && E.kind === 'topic', decide: !!E && E.kind === 'decide', deadline: !!E && E.kind === 'deadline', life: !!E && E.kind === 'life', goal: !!E && E.kind === 'goal', outing: !!E && E.kind === 'outing', menu: !!E && E.kind === 'menu', stock: !!E && E.kind === 'stock', chore: !!E && E.kind === 'chore', toshop: !!E && E.kind === 'toShop', textEdit: !!E && (E.kind === 'reply' || E.kind === 'diary' || E.kind === 'verbal'), isNew: !!(E && E.isNew), canDelete: !!(E && !E.isNew && E.kind !== 'depart' && E.kind !== 'who' && E.kind !== 'reply' && E.kind !== 'diary' && E.kind !== 'verbal'), saveLabel: '保存する' };
+    var ed = { open: !!E, showSave: !(E && E.kind === 'who'), whoSheet: !!E && E.kind === 'who', duty: !!E && E.kind === 'duty', depart: !!E && E.kind === 'depart', shop: !!E && E.kind === 'shop', topic: !!E && E.kind === 'topic', decide: !!E && E.kind === 'decide', deadline: !!E && E.kind === 'deadline', life: !!E && E.kind === 'life', goal: !!E && E.kind === 'goal', wish: !!E && E.kind === 'wish', outing: !!E && E.kind === 'outing', menu: !!E && E.kind === 'menu', stock: !!E && E.kind === 'stock', chore: !!E && E.kind === 'chore', toshop: !!E && E.kind === 'toShop', textEdit: !!E && (E.kind === 'reply' || E.kind === 'diary' || E.kind === 'verbal'), isNew: !!(E && E.isNew), canDelete: !!(E && !E.isNew && E.kind !== 'depart' && E.kind !== 'who' && E.kind !== 'reply' && E.kind !== 'diary' && E.kind !== 'verbal'), saveLabel: '保存する' };
     if (E) {
-      var HEAD = { stock: ['家にあるかを足す', '家にあるかを直す'], chore: ['たまの家事を足す', 'たまの家事を直す'], who: ['担当を替える・キャンセル', '担当を替える・キャンセル'], depart: ['家を出る時刻', '家を出る時刻'], duty: ['担当を足す', '担当を直す'], shop: ['買い物を直す', '買い物を直す'], topic: ['話題を足す', '話題を直す'], decide: ['相談を足す', '相談を直す'], deadline: ['期限を足す', '期限を直す'], life: ['イベントを足す', 'イベントを直す'], goal: ['目標を足す', '目標を直す'], outing: ['お出かけの候補を足す', 'お出かけの候補を直す'], menu: ['献立を入れる', '献立を直す'], toShop: ['材料を買い物リストへ', '材料を買い物リストへ'], verbal: ['口頭で決まったこと', '口頭で決まったこと'], reply: ['コメントを直す', 'コメントを直す'], diary: ['日記を直す', '日記を直す'] };
+      var HEAD = { wish: ['やりたいことを足す', 'やりたいことを直す'], stock: ['家にあるかを足す', '家にあるかを直す'], chore: ['たまの家事を足す', 'たまの家事を直す'], who: ['担当を替える・キャンセル', '担当を替える・キャンセル'], depart: ['家を出る時刻', '家を出る時刻'], duty: ['担当を足す', '担当を直す'], shop: ['買い物を直す', '買い物を直す'], topic: ['話題を足す', '話題を直す'], decide: ['相談を足す', '相談を直す'], deadline: ['期限を足す', '期限を直す'], life: ['イベントを足す', 'イベントを直す'], goal: ['目標を足す', '目標を直す'], outing: ['お出かけの候補を足す', 'お出かけの候補を直す'], menu: ['献立を入れる', '献立を直す'], toShop: ['材料を買い物リストへ', '材料を買い物リストへ'], verbal: ['口頭で決まったこと', '口頭で決まったこと'], reply: ['コメントを直す', 'コメントを直す'], diary: ['日記を直す', '日記を直す'] };
       ed.heading = HEAD[E.kind][E.isNew ? 0 : 1];
       var FIELDS = ['task', 'time', 'rel', 'name', 'qty', 'title', 'url', 'note', 'q', 'options', 'due', 'what', 'place', 'date', 'dish', 'ings', 'how', 'servings', 'ym', 'from', 'next', 'every'];
       FIELDS.forEach(function (k) { ed[k] = E[k] || ''; });
@@ -3197,6 +3197,11 @@
         ed.heading = E.gkind + (E.isNew ? 'を足す' : 'を直す'); ed.goalSmall = E.gkind === '小目標';
         ed.gstateChips = ['進行中', '済', '遅れ'].map(function (v) { var on = (E.gstate || '進行中') === v; return { label: v, pressed: on ? 'true' : 'false', style: pill(on, 'var(--accent)'), pick: function () { self.editSet('gstate', v); } }; });
         ed.save = function () { self.saveGoal(); }; ed.del = function () { self.deleteGoal(); };
+      } else if (E.kind === 'wish') {
+        ed.heading = E.isNew ? 'やりたいことを足す' : 'やりたいことを直す';
+        ed.wmonthChips = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (m) { var on = E.wmonth === m; return { label: m + '月', pressed: on ? 'true' : 'false', style: pill(on, 'var(--accent)') + '; min-width: 0; padding: 0 4px', pick: function () { self.editSet('wmonth', m); } }; });
+        ed.wcatChips = ['家族', 'お出かけ', '自分', '仕事', '家'].map(function (c) { var on = E.wcat === c; return { label: c, pressed: on ? 'true' : 'false', style: pill(on, 'var(--accent)'), pick: function () { self.editSet('wcat', on ? '' : c); } }; });
+        ed.save = function () { self.saveWish(); }; ed.del = function () { self.deleteWish(); };
       } else if (E.kind === 'life') {
         var lPrepEd = E.lkind === '準備';
         if (lPrepEd) ed.heading = E.isNew ? '準備を足す' : '準備を直す';
@@ -3535,7 +3540,7 @@
       life.empty = lEv.length === 0 && !(lKids._ && lKids._.length);
     }
     /* 今年の目標（人1だけ。v123）：大目標1つ・小目標・週の振り返り（日曜の3つの問い） */
-    var G0 = st.goals, gl = { noBig: false, ok: !!(G0 && G0.data), loading: !G0 || (!G0.data && G0.st !== 'err'), err: !!(G0 && G0.st === 'err' && !G0.data), big: null, hasBig: false, smalls: [], hasSmalls: false, canAddSmall: true,
+    var G0 = st.goals, gl = { noBig: false, ok: !!(G0 && G0.data), loading: !G0 || (!G0.data && G0.st !== 'err'), err: !!(G0 && G0.st === 'err' && !G0.data), big: null, hasBig: false, smalls: [], hasSmalls: false, canAddSmall: true, wish: { has: false, need: false, bars: [], items: [] },
       addBig: function () { self.openGoal(null, '大目標'); }, addSmall: function () { self.openGoal(null, '小目標'); }, reload: function () { if (!self._glRun) self.loadGoals(); } };
     var gWeek = (function () { var d0 = parseYmd(todayStr0); d0.setDate(d0.getDate() - ((d0.getDay() + 6) % 7)); return ymd(d0); })();
     var gStateStyle = function (v) { return 'flex-shrink: 0; padding: 2px 10px; border-radius: 999px; font-size: var(--t-cap); font-weight: 700; ' + (v === '遅れ' ? 'background: var(--fill); color: var(--danger)' : v === '済' ? 'background: var(--fill); color: var(--label2)' : 'background: var(--fill); color: var(--label)'); };   /* 強調色は使わない（目立たせるのは遅れだけ） */
@@ -3560,6 +3565,39 @@
       gl.trend = gPast.map(function (c) { return { label: Number(c.week.slice(5, 7)) + '/' + Number(c.week.slice(8, 10)), fun: c.fun || '–', aria: c.week + 'の週：楽しく働けたか ' + (c.fun || 'なし') + '・追い詰めていない ' + (c.push || 'なし') + '・休めた ' + (c.rest || 'なし'),
         barStyle: 'width: 100%; border-radius: 4px 4px 0 0; background: ' + (c.week === gWeek ? 'var(--accent)' : 'var(--label3)') + '; height: ' + Math.max(4, (c.fun || 0) * 12) + 'px' }; });
       gl.hasTrend = gl.trend.length >= 2;
+      /* 年間のやりたいこと（v151・GAS 48。docs/health.md）：12月は来年、1月からはその年。月を選ぶ図（今月を最初に選ぶ、年の前なら1月）と、選んだ月の項目。輪は使わない（じぶんの輪は歩数だけ。UX） */
+      /* 年：ふだんは今年。12月だけ来年も選べる（今年に項目があれば今年、無ければ来年を最初に出す。開発担当 P1：12月に今年の項目が見えなくならないように） */
+      var wNow = parseYmd(todayStr0), wY0 = wNow.getFullYear(), wDec = wNow.getMonth() === 11, wHas = Array.isArray(G0.data.wishes);
+      var wYear = st.wishYear === wY0 || (wDec && st.wishYear === wY0 + 1) ? st.wishYear : (wDec && !(G0.data.wishes || []).some(function (w) { return w.year === wY0; }) ? wY0 + 1 : wY0);
+      var wCur = wY0 === wYear ? wNow.getMonth() + 1 : 1;
+      var wAll = (G0.data.wishes || []).filter(function (w) { return w.year === wYear && w.month >= 1; });
+      var wSel = st.wishMonth >= 1 && st.wishMonth <= 12 ? st.wishMonth : wCur;
+      var wDn = wAll.filter(function (w) { return w.done; }).length, wN = wAll.length;
+      var WEX = { 1: '初詣に行く', 2: '節分の豆まき', 3: '春の服を出す', 4: 'お花見に行く', 5: '公園でピクニック', 6: '雨の日に遊べる所を探す', 7: '水遊びの道具をそろえる', 8: '夏祭りに行く', 9: '防災の備えを見直す', 10: '家族でハイキング（涼しくなる）', 11: '紅葉を見に行く', 12: '大掃除の分担を決める' };
+      var setWm = function (m) { self.setState({ wishMonth: m }); if (!REDUCE()) setTimeout(function () { var el = document.querySelector('[data-wish-list]'); if (el && el.animate) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' }); }, 0); };
+      var wMonth = function (m) { var l = wAll.filter(function (w) { return w.month === m; }); return { list: l, n: l.length, dn: l.filter(function (w) { return w.done; }).length }; };
+      var wS = wMonth(wSel);
+      gl.wish = {
+        has: wHas, need: !wHas, title: wYear + '年のやりたいこと', canYear: wDec, yearLabel: (wYear === wY0 ? wY0 + 1 : wY0) + '年へ', yearGo: function () { self.setState({ wishYear: wYear === wY0 ? wY0 + 1 : wY0, wishMonth: null }); },
+        pct: wN ? Math.round(wDn / wN * 100) + '%' : '0%', count: wDn + ' / ' + wN + ' 件済', aria: wYear + '年 ' + wN + '件のうち ' + wDn + '件済',
+        bars: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (m) {
+          var o = wMonth(m), pc = o.n ? o.dn / o.n : 0, on = m === wSel;
+          return { label: String(m), pressed: on ? 'true' : 'false', aria: m + '月 ' + (o.n ? o.n + '件のうち' + o.dn + '件済' : 'まだ無し'), pick: function () { setWm(m); },
+            full: o.n > 0 && o.dn === o.n,
+            barStyle: 'display: block; width: 12px; border-radius: 4px; transition: height .3s cubic-bezier(.2,.8,.2,1); height: ' + (o.n ? Math.max(4, Math.round(pc * 96)) : 2) + 'px; background: ' + (on ? 'var(--accent)' : 'var(--label3)'),
+            labelStyle: 'font-size: var(--t-cap); font-weight: ' + (on ? 700 : 400) + '; color: ' + (on ? 'var(--accent)' : 'var(--label2)') };
+        }),
+        selLabel: wSel + '月', selCount: wS.n ? wS.dn + ' / ' + wS.n : 'まだ無し',
+        prev: function () { setWm(wSel === 1 ? 12 : wSel - 1); }, next: function () { setWm(wSel === 12 ? 1 : wSel + 1); },
+        items: wS.list.slice().sort(function (a, b) { return (a.done ? 1 : 0) - (b.done ? 1 : 0) || (a.order || 0) - (b.order || 0); }).map(function (w) {
+          return { what: w.what, cat: w.cat, hasCat: !!w.cat, done: w.done, pressed: w.done ? 'true' : 'false', aria: w.what + '、' + (w.done ? '済' : 'まだ'),
+            markStyle: 'flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%; box-sizing: border-box; display: flex; align-items: center; justify-content: center; ' + (w.done ? 'background: var(--accent-bg); --tick: var(--on-accent)' : 'border: 2px solid var(--label3)'),
+            whatStyle: 'flex: 1; min-width: 0; font-size: var(--t-sub); font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; ' + (w.done ? 'opacity: .72' : ''),
+            toggle: function () { self.doneWish(w, !w.done); }, edit: function () { self.openWish(w); }, editAria: w.what + 'を直す' };
+        }),
+        empty: !wS.n, exText: '例：' + WEX[wSel], useEx: function () { self.openWish(null, wSel, WEX[wSel], wYear); },
+        canAdd: wS.n < 8, full: wS.n >= 8, addLabel: '＋ ' + wSel + '月に足す', add: function () { self.openWish(null, wSel, '', wYear); }
+      };
       gl.homeText = [gl.hasSmalls ? '小目標 済' + gl.smalls.filter(function (x) { return x.done; }).length + '/' + gl.smalls.length : '', rs.waiting ? '判断待ち ' + rs.waiting + '件' : '', (!gl.check.done && [0, 6].indexOf(parseYmd(todayStr0).getDay()) >= 0) ? '今週の振り返りがまだ' : ''   /* 土日だけ促す */].filter(String).join('・') || '今年の目標を見る';
     }
     /* ホームの入口（v123）：人1は「じぶん」へ、2人とも「これから」の次の準備へ。1行ずつ */
@@ -4835,6 +4873,33 @@
     this.goalsSend('saveGoal', { item: item });
     this.showToast(e.isNew ? '足しました' : '直しました', null);
   };
+  /* やりたいこと（v151・GAS 48） */
+  App.prototype.openWish = function (w, month, ex, year) {
+    var all = ((this.state.goals || {}).data || {}).wishes || [], mx = all.reduce(function (a, x) { return Math.max(a, x.order || 0); }, 0);
+    this.setState({ editor: { kind: 'wish', isNew: !w, id: w ? w.id : uid('wi'), year: w ? w.year : (year || new Date().getFullYear()), wmonth: w ? w.month : (month || 1), what: w ? w.what : (ex || ''), wcat: w ? w.cat : '', note: w ? w.memo : '', order: w ? w.order : mx + 1 } });
+  };
+  App.prototype.saveWish = function () {
+    var e = this.state.editor, what = (e.what || '').trim();
+    if (!what) { this.showToast('内容を入力してください', null); return; }
+    var all = ((this.state.goals || {}).data || {}).wishes || [];
+    if (all.filter(function (w) { return w.year === e.year && w.month === e.wmonth && w.id !== e.id; }).length >= 8) { this.showToast(e.wmonth + '月はもう8件あります（1か月8件まで）', null); return; }
+    var item = { id: e.id, year: e.year, month: e.wmonth, what: what, cat: e.wcat || '', memo: (e.note || '').trim(), order: e.order || 0 };
+    this.goalsMutate(function (d) { d.wishes = d.wishes || []; var o = d.wishes.filter(function (x) { return x.id === item.id; })[0]; if (o) Object.assign(o, item); else d.wishes.push(Object.assign({ done: false }, item)); });
+    this.setState({ editor: null, wishMonth: item.month });
+    this.goalsSend('saveWish', { item: item });
+    this.showToast(e.isNew ? '足しました' : '直しました', null);
+  };
+  App.prototype.deleteWish = function () {
+    var e = this.state.editor;
+    this.goalsMutate(function (d) { d.wishes = (d.wishes || []).filter(function (x) { return x.id !== e.id; }); });
+    this.setState({ editor: null });
+    this.goalsSend('deleteWish', { id: e.id });
+    this.showToast('消しました', null);
+  };
+  App.prototype.doneWish = function (w, done) {
+    this.goalsMutate(function (d) { (d.wishes || []).forEach(function (x) { if (x.id === w.id) { x.done = done; } }); });
+    this.goalsSend('doneWish', { id: w.id, done: !!done });
+  };
   App.prototype.deleteGoal = function () {
     var self = this, e = this.state.editor;
     this.goalsMutate(function (d) { d.items = d.items.filter(function (x) { return x.id !== e.id; }); });
@@ -5044,7 +5109,7 @@
           ], answers: { rdemoask3ccc: { a: '保留', note: '見本：来週もう一度', at: rd(0) + ' 08:10' } } } }); }
         if (a === 'goals') { if (db.me.who !== 'とと') return res({ ok: false, code: 'not_allowed' });   /* 見本（架空）。人2には返さない */
           var gw = function (n) { var d0 = new Date(); d0.setDate(d0.getDate() - ((d0.getDay() + 6) % 7) - 7 * n); return ymd(d0); };
-          return res({ ok: true, goals: { items: [{ id: 'gdemo0', kind: '大目標', what: '見本：毎日を気持ちよく過ごす', due: '', state: '進行中', next: '', order: 0 },
+          return res({ ok: true, goals: { wishes: (function () { var t = new Date(), y = t.getMonth() === 11 ? t.getFullYear() + 1 : t.getFullYear(); return [{ id: 'wd1', year: y, month: 1, what: '見本：初詣に行く', cat: '家族', memo: '', done: true, order: 1 }, { id: 'wd2', year: y, month: 1, what: '見本：今年の写真の置き場を作る', cat: '家', memo: '', done: false, order: 2 }, { id: 'wd3', year: y, month: 10, what: '見本：家族でハイキング', cat: 'お出かけ', memo: '見本：涼しくなる', done: false, order: 3 }]; })(), items: [{ id: 'gdemo0', kind: '大目標', what: '見本：毎日を気持ちよく過ごす', due: '', state: '進行中', next: '', order: 0 },
             { id: 'gdemo1', kind: '小目標', what: '見本：本を月に2冊読む', due: '来月中', state: '進行中', next: '見本：読む本を先に決める', order: 1 },
             { id: 'gdemo2', kind: '小目標', what: '見本：週末に1回体を動かす', due: '3月末', state: '', next: '', order: 2 }],
             checks: [{ week: gw(3), fun: 3, push: 'はい', rest: 'いいえ', note: '' }, { week: gw(2), fun: 4, push: 'はい', rest: 'はい', note: '' }, { week: gw(1), fun: 2, push: 'いいえ', rest: 'いいえ', note: '見本の一言' }] } }); }

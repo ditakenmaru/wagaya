@@ -1430,6 +1430,30 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
           </div>
         </sc-if>
       </div>
+      <sc-if value="{{gl.wish.need}}" hint-placeholder-val="{{ false }}"><p style="margin: 8px 4px 0; font-size: var(--t-foot); color: var(--label2)">やりたいことは、Google側の更新（版48）の後で使えます</p></sc-if>
+      <sc-if value="{{gl.wish.has}}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; align-items: center; gap: 8px; margin: 16px 4px 0"><h3 style="flex: 1; margin: 0; font-size: var(--t-body); font-weight: 700">{{gl.wish.title}}</h3><sc-if value="{{gl.wish.canYear}}" hint-placeholder-val="{{ false }}"><button type="button" data-wish-year="1" onClick="{{gl.wish.yearGo}}" class="btn-link" style="min-height: 44px; padding: 0 4px">{{gl.wish.yearLabel}} ›</button></sc-if></div>
+      <div data-wish="1" style="background: var(--card); border-radius: var(--r-card); padding: 16px; display: flex; flex-direction: column; gap: 8px">
+        <div role="img" aria-label="{{gl.wish.aria}}" style="display: flex; align-items: baseline; gap: 8px"><span style="font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums">{{gl.wish.pct}}</span><span style="font-size: var(--t-foot); color: var(--label2); font-variant-numeric: tabular-nums">{{gl.wish.count}}</span></div>
+        <div role="group" aria-label="月を選ぶ" style="display: flex; align-items: stretch; height: 140px">
+          <sc-for list="{{gl.wish.bars}}" as="wb" hint-placeholder-count="12"><button type="button" aria-pressed="{{wb.pressed}}" aria-label="{{wb.aria}}" onClick="{{wb.pick}}" style="flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; padding: 0; border: none; background: transparent; color: inherit; cursor: pointer"><sc-if value="{{wb.full}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="font-size: 12px; color: var(--done)">✓</span></sc-if><span style="{{wb.barStyle}}"></span><span style="{{wb.labelStyle}}">{{wb.label}}</span></button></sc-for>
+        </div>
+        <div style="display: flex; align-items: center; gap: 4px; border-top: 1px solid var(--sep); padding-top: 4px">
+          <button type="button" aria-label="前の月" onClick="{{gl.wish.prev}}" style="width: 44px; height: 44px; border: none; background: transparent; color: var(--accent); font-size: 20px; cursor: pointer">‹</button>
+          <span style="flex: 1; text-align: center; font-size: var(--t-sub); font-weight: 700">{{gl.wish.selLabel}}<span style="margin-left: 8px; font-weight: 400; color: var(--label2); font-variant-numeric: tabular-nums">{{gl.wish.selCount}}</span></span>
+          <button type="button" aria-label="次の月" onClick="{{gl.wish.next}}" style="width: 44px; height: 44px; border: none; background: transparent; color: var(--accent); font-size: 20px; cursor: pointer">›</button>
+        </div>
+        <div data-wish-list="1" style="display: flex; flex-direction: column">
+          <sc-for list="{{gl.wish.items}}" as="wi" hint-placeholder-count="3"><div style="display: flex; align-items: center; gap: 4px; min-height: 44px">
+            <button type="button" aria-pressed="{{wi.pressed}}" aria-label="{{wi.aria}}" onClick="{{wi.toggle}}" style="flex-shrink: 0; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; margin-left: -11px; border: none; background: transparent; cursor: pointer"><span style="{{wi.markStyle}}"><sc-if value="{{wi.done}}" hint-placeholder-val="{{ false }}"><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path class="chk-draw" d="M2.5 7.5l3 3 6-7" fill="none" style="stroke: var(--tick)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-if></span></button>
+            <button type="button" aria-label="{{wi.editAria}}" onClick="{{wi.edit}}" style="flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 0; border: none; background: transparent; color: inherit; text-align: left; font: inherit; cursor: pointer"><span style="{{wi.whatStyle}}">{{wi.what}}</span><sc-if value="{{wi.hasCat}}" hint-placeholder-val="{{ false }}"><span style="flex-shrink: 0; height: 20px; line-height: 20px; padding: 0 8px; border-radius: 999px; background: var(--fill); font-size: 12px; color: var(--label2)">{{wi.cat}}</span></sc-if></button>
+          </div></sc-for>
+          <sc-if value="{{gl.wish.empty}}" hint-placeholder-val="{{ false }}"><button type="button" data-wish-ex="1" onClick="{{gl.wish.useEx}}" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0; border: none; background: transparent; color: var(--label3); text-align: left; font: inherit; font-size: var(--t-sub); cursor: pointer"><span aria-hidden="true" style="flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%; border: 2px dashed var(--label3); box-sizing: border-box"></span>{{gl.wish.exText}}</button></sc-if>
+          <sc-if value="{{gl.wish.canAdd}}" hint-placeholder-val="{{ true }}"><button type="button" data-wish-add="1" onClick="{{gl.wish.add}}" class="btn-link" style="align-self: flex-start; min-height: 44px; padding: 0 4px">{{gl.wish.addLabel}}</button></sc-if>
+          <sc-if value="{{gl.wish.full}}" hint-placeholder-val="{{ false }}"><span style="padding: 8px 4px; font-size: var(--t-foot); color: var(--label2)">1か月8件まで</span></sc-if>
+        </div>
+      </div>
+      </sc-if>
     </sc-if>
   </section>
   </div></sc-if>
@@ -2133,6 +2157,16 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
         <input id="ed-gnext" type="text" maxlength="200" value="{{ed.next}}" onInput="{{ed.set.next}}" placeholder="例：最初の一歩を書く" class="field" style="box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 12px">
       </sc-if>
     </sc-if>
+    <sc-if value="{{ed.wish}}" hint-placeholder-val="{{ false }}">
+      <label for="ed-wwhat" class="lbl">やりたいこと</label>
+      <input id="ed-wwhat" type="text" maxlength="120" value="{{ed.what}}" onInput="{{ed.set.what}}" placeholder="例：家族でハイキング" class="field" style="box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 12px">
+      <span class="lbl">やる月</span>
+      <div role="group" aria-label="やる月" style="display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px"><sc-for list="{{ed.wmonthChips}}" as="c" hint-placeholder-count="12"><button type="button" aria-pressed="{{c.pressed}}" onClick="{{c.pick}}" style="{{c.style}}">{{c.label}}</button></sc-for></div>
+      <span class="lbl">カテゴリ</span>
+      <div role="group" aria-label="カテゴリ" style="display: flex; gap: 8px; flex-wrap: wrap"><sc-for list="{{ed.wcatChips}}" as="c" hint-placeholder-count="5"><button type="button" aria-pressed="{{c.pressed}}" onClick="{{c.pick}}" style="{{c.style}}">{{c.label}}</button></sc-for></div>
+      <label for="ed-wnote" class="lbl">メモ</label>
+      <input id="ed-wnote" type="text" maxlength="300" value="{{ed.note}}" onInput="{{ed.set.note}}" class="field" style="box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 12px">
+    </sc-if>
     <sc-if value="{{ed.life}}" hint-placeholder-val="{{ false }}">
       <sc-if value="{{ed.hasLifeParent}}" hint-placeholder-val="{{ false }}"><span style="font-size: var(--t-foot); color: var(--label2)">{{ed.lifeParent}}</span></sc-if>
       <label for="ed-lwhat" class="lbl">内容</label>
@@ -2286,7 +2320,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
   </section>
 </div>
 </template>
-<script src="config.js?v=150"></script>
-<script src="app.js?v=150"></script>
+<script src="config.js?v=151"></script>
+<script src="app.js?v=151"></script>
 </body>
 </html>

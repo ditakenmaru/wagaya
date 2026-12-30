@@ -18,7 +18,7 @@ var TZ = 'Asia/Tokyo';
 var DOWS = ['日', '月', '火', '水', '木', '金', '土'];
 var SESSION_DAYS = 180;
 var SNAP_SECONDS = 600;   // まとめたデータを覚えておく時間（予定・写真の更新の目安）
-var API_VERSION = 47;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
+var API_VERSION = 48;     // 画面（app.js の API_EXPECTED）と合わせる。ずれたら画面に「Google側の更新がまだ」と出る
 var BACKUP_KEEP = 8;      // バックアップを何週分残すか
 
 /* 各シートの見出し（setupで足りない列を足すのに使う。並べ替えは自由） */
@@ -52,6 +52,7 @@ var SHEETS = {
   '判断の返事': ['id', '日付', '種類', 'テーマ', '見出し', '返事', '一言', '返した日時'],
   'ライフイベント': ['id', '種類', '親', '年月', '内容', 'いつから', '担当', '済', '分類', '確かさ', '出どころ', 'メモ', '足した人'],
   '今年の目標': ['id', '種類', '内容', '期日', '状態', '次の一手', '並び', '更新'],
+  'やりたいこと': ['id', '年', '月', '内容', 'カテゴリ', 'メモ', '済', '済んだ日', '並び', '更新'],   /* v151・API 48：年間のやりたいこと（人1だけ） */
   '週の振り返り': ['週', '楽しく働けたか', '追い詰めていないか', '休めたか', '一言', '日時']
 };
 
@@ -130,6 +131,9 @@ function doPost(e) {
       case 'research': return out(researchFor(req, me));   // 調べもの（人1だけ）。人1以外には何も返さない
       case 'goals': return out(goalsFor(me));   // 今年の目標と週の振り返り（人1だけ。人2には何も返さない）
       case 'saveGoal': return out(withLock(function () { return saveGoal(req.item || {}, me); }));
+      case 'saveWish': return out(withLock(function () { return saveWish(req.item || {}, me); }));   /* API 48 */
+      case 'doneWish': return out(withLock(function () { if (!healthOwner(me)) return { ok: false, code: 'not_allowed' }; if (!sheet('やりたいこと')) return { ok: false, code: 'not_found' }; var r = findById('やりたいこと', req.id, ['年', '月', '内容']); if (!r) return { ok: false, code: 'not_found' }; setCells('やりたいこと', r._row, { '済': !!req.done, '済んだ日': req.done ? ymd(new Date()) : '' }); return { ok: true }; }));
+      case 'deleteWish': return out(withLock(function () { if (!healthOwner(me)) return { ok: false, code: 'not_allowed' }; if (!sheet('やりたいこと')) return { ok: false, code: 'not_found' }; return deleteById('やりたいこと', req.id, ['年', '月', '内容']); }));
       case 'deleteGoal': return out(withLock(function () { if (!healthOwner(me)) return { ok: false, code: 'not_allowed' }; return deleteById('今年の目標', req.id, ['種類', '内容']); }));
       case 'saveCheck': return out(withLock(function () { return saveCheck(req.item || {}, me); }));
       case 'saveLife': return out(withLock(function () { return saveLife(req.item || {}, me); }));   // ライフイベントと準備（2人とも）
@@ -1995,7 +1999,13 @@ function goalsFor(me) {
     var w = r['週'] instanceof Date ? ymd(r['週']) : text(r['週']).slice(0, 10);
     return { week: w, fun: Number(r['楽しく働けたか']) || 0, push: text(r['追い詰めていないか']), rest: text(r['休めたか']), note: text(r['一言']).slice(0, 200) };
   }).filter(function (c) { return /^\d{4}-\d{2}-\d{2}$/.test(c.week); }).sort(function (a, b) { return a.week < b.week ? -1 : 1; }).slice(-26);
-  return { ok: true, goals: { items: goals, checks: checks } };
+  var y0 = new Date().getFullYear();
+  var wishes = sheet('やりたいこと') ? rowsOf('やりたいこと').filter(function (r) { return text(r['内容']) && Number(r['年']) >= y0; }).slice(0, 400).map(function (r) {
+    var m = Number(r['月']) || 0;
+    return { id: idOf(r, ['年', '月', '内容']), year: Number(r['年']), month: m >= 1 && m <= 12 ? m : 0, what: text(r['内容']).slice(0, 120), cat: WISH_CATS.indexOf(text(r['カテゴリ'])) >= 0 ? text(r['カテゴリ']) : '',
+      memo: text(r['メモ']).slice(0, 300), done: truthy(r['済']), doneAt: r['済んだ日'] instanceof Date ? ymd(r['済んだ日']) : text(r['済んだ日']).slice(0, 10), order: Number(r['並び']) || 0 };
+  }) : [];
+  return { ok: true, goals: { items: goals, checks: checks, wishes: wishes } };
 }
 function saveGoal(x, me) {
   if (!healthOwner(me)) return { ok: false, code: 'not_allowed' };
@@ -2009,6 +2019,23 @@ function saveGoal(x, me) {
     if (same >= (x.kind === '大目標' ? 1 : 3)) return { ok: false, code: 'too_many' };
   }
   if (r) setCells('今年の目標', r._row, obj); else appendObj('今年の目標', obj);
+  return { ok: true };
+}
+/* 年間のやりたいこと（v151・API 48、2026-12-31 持ち主「年間プランナーを自分の機能として」）：年・月（1〜12）・内容・カテゴリ・メモ・済。1か月8件まで（新しく足す時と月を変えた時に数える）。
+   シートが無ければ作る（setup を待たない）。人1だけ */
+var WISH_CATS = ['家族', 'お出かけ', '自分', '仕事', '家', ''];
+function saveWish(x, me) {
+  if (!healthOwner(me)) return { ok: false, code: 'not_allowed' };
+  var what = String(x.what || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 120), y = Number(x.year), m = Number(x.month);
+  if (!what || !/^[\w-]{1,40}$/.test(String(x.id || '')) || !(y >= 2020 && y <= 2100) || !(m >= 1 && m <= 12 && Math.round(m) === m) || WISH_CATS.indexOf(String(x.cat || '')) < 0) return { ok: false, code: 'bad_request' };
+  ensureSheet('やりたいこと');
+  var r = findById('やりたいこと', x.id, ['年', '月', '内容']);
+  if (!r || Number(r['年']) !== y || Number(r['月']) !== m) {
+    var same = rowsOf('やりたいこと').filter(function (w) { return text(w['内容']) && Number(w['年']) === y && Number(w['月']) === m && (!r || w._row !== r._row); }).length;
+    if (same >= 8) return { ok: false, code: 'too_many' };
+  }
+  var obj = { id: String(x.id), '年': y, '月': m, '内容': what, 'カテゴリ': String(x.cat || ''), 'メモ': String(x.memo || '').replace(/[\r\n]+/g, ' ').slice(0, 300), '並び': Number(x.order) || 0, '更新': ymd(new Date()) };
+  if (r) setCells('やりたいこと', r._row, obj); else { obj['済'] = false; appendObj('やりたいこと', obj); }
   return { ok: true };
 }
 function saveCheck(x, me) {
