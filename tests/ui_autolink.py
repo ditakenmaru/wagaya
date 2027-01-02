@@ -12,6 +12,7 @@ with sync_playwright() as p:
     pg = b.new_page(viewport={'width': 390, 'height': 844}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto('http://localhost:%s/index.html?demo=1' % PORT); pg.wait_for_timeout(1500)
     # 相談の説明（dc.note）に入れて描画させる：見本モードの状態は画面から作る
+    pg.locator('[data-dec-menu]:visible').first.click(); pg.wait_for_timeout(300)
     pg.locator('button:text-is("編集"):visible').first.click(); pg.wait_for_timeout(300)
     ta = pg.locator('#ed-qnote')
     ok(ta.count() == 1, '相談の編集画面が開く')

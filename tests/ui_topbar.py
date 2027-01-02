@@ -22,7 +22,7 @@ with sync_playwright() as p:
         pg.locator('.brand').click(); pg.wait_for_timeout(800)
         ok((pg.locator('nav.tabbar button[aria-current="page"]').get_attribute('aria-label') or '').startswith('ホーム'), who + ': ロゴでホームへ戻る')
         if who == '人1':
-            ok(pg.locator('.topdot').count() == 0 and pg.locator('[data-home-link]').count() == 0, '人1: 上のバーに赤い点は出さず、ホームにじぶん・これからの入口も出さない（v130）')
+            ok(pg.evaluate("() => [...document.querySelectorAll('.topdot')].every(d => getComputedStyle(d).backgroundColor !== 'rgb(255, 59, 48)')") and pg.locator('[data-home-link]').count() == 0, '人1: 上のバーの点は赤にしない（v152で青い点）。ホームにじぶん・これからの入口も出さない（v130）')
             box = pg.locator('.appbar').bounding_box()
             ok(box['height'] < 80, '上のバーが2段にならない（%d）' % box['height'])
     ok(not errs, 'エラーなし %s' % errs)

@@ -14,6 +14,7 @@ with sync_playwright() as p:
     pg.add_init_script("window.open = function (u) { window.__opened = u; return null; }")
     pg.goto('http://localhost:%s/?demo=1' % PORT); pg.wait_for_timeout(1200)
     # 気づきの入力を開く（アプリの関数を直接呼ぶ：入口のボタンは写真の見出しの中）
+    pg.evaluate("() => { const m = document.querySelector('[data-photo-menu]'); if (m) m.click(); }"); pg.wait_for_timeout(300)
     opened = pg.evaluate("""() => { const b = [...document.querySelectorAll('button')].find(x => /気づき/.test(x.getAttribute('aria-label') || x.textContent || '') && !/閉じる/.test(x.getAttribute('aria-label') || '')); if (b) { b.click(); return true; } return false; }""")
     ok(opened, '気づきの入力を開くボタンがある')
     pg.wait_for_timeout(400)

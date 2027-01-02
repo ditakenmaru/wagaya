@@ -8,6 +8,7 @@ async def main():
         errs = []; page.on('pageerror', lambda e: errs.append(str(e)))
         await page.goto(f'http://localhost:{PORT}/?demo=1'); await page.wait_for_timeout(1500)
         await page.evaluate("localStorage.removeItem('fixes')")
+        await page.evaluate("() => document.querySelector('[data-photo-menu]').click()"); await page.wait_for_timeout(300)
         await page.evaluate("""() => { const b = [...document.querySelectorAll('button')].find(x => /気づき/.test(x.getAttribute('aria-label') || x.textContent || '') && !/閉じる/.test(x.getAttribute('aria-label') || '')); b.click(); }"""); await page.wait_for_timeout(500)
         dlg = page.locator('section[aria-labelledby=kizuki-title]')
         await dlg.get_by_role('button', name='言い間違いの辞書（0件）').click(); await page.wait_for_timeout(300)

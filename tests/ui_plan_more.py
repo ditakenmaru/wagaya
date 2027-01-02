@@ -50,7 +50,7 @@ with sync_playwright() as p:
     # 先へ
     nxt.click(); pg.wait_for_timeout(700)
     txt = sec.inner_text()
-    ok('見本：その先の予定' in txt and '見本：帰省' in txt and '保育園お迎え' not in txt, '次の4週間：そのページの予定だけが出る')
+    ok('見本：その先の予定' in txt and '見本：帰省' in txt and '見本：お迎え' not in txt, '次の4週間：そのページの予定だけが出る')
     ok('今日' not in grid.inner_text() and grid.locator('button').count() == 28 and '〜' in nav.inner_text(), '先のページ：カレンダーに「今日」は無く、真ん中は日付の範囲')
     ok(grid.locator('button').first.get_attribute('aria-label') != first and prev.get_attribute('aria-disabled') == 'false', '先のページでは ‹ が押せる')
     ok(sec.locator('span', has_text='見本：帰省').count() >= 1, 'カレンダーに続く予定の帯が出る')
@@ -61,7 +61,7 @@ with sync_playwright() as p:
     ok(grid.locator('button').first.get_attribute('aria-label') != second and '見本：その先の予定' in sec.inner_text(), '‹ で1つ戻る（読んだページは覚えている）')
     nxt.click(); pg.wait_for_timeout(400)
     sec.get_by_role('button', name='今日へ').click(); pg.wait_for_timeout(400)
-    ok(grid.locator('button').first.get_attribute('aria-label') == first and '保育園お迎え' in sec.inner_text() and sec.get_by_role('button', name='今日へ').count() == 0, '「今日へ」で今日のページに戻る')
+    ok(grid.locator('button').first.get_attribute('aria-label') == first and '見本：お迎え' in sec.inner_text() and sec.get_by_role('button', name='今日へ').count() == 0, '「今日へ」で今日のページに戻る')
     # 一覧の下の「次の4週間へ ›」も同じ動き
     sec.get_by_role('button', name='次の4週間へ ›').click(); pg.wait_for_timeout(500)
     ok('見本：その先の予定' in sec.inner_text(), '一覧の下の「次の4週間へ」でも進む')

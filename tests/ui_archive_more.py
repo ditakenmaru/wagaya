@@ -14,8 +14,11 @@ with sync_playwright() as p:
     # 相談
     sec = pg.locator('section[aria-labelledby="sec-decide"]'); sec.scroll_into_view_if_needed(); pg.wait_for_timeout(500)
     cards = sec.locator('article.dcard'); n0 = cards.count()
-    ok(sec.get_by_role('button', name='消す', exact=True).count() == 0 and sec.get_by_role('button', name='アーカイブ', exact=True).count() == n0, '相談：カードに「消す」はなく「アーカイブ」がある')
-    sec.get_by_role('button', name='アーカイブ', exact=True).first.click(); pg.wait_for_timeout(600)
+    ok(sec.locator('[data-dec-menu]').count() == n0, '相談：どのカードにも操作の「…」がある（v152）')
+    sec.locator('[data-dec-menu]').first.click(); pg.wait_for_timeout(300)
+    sh = pg.locator('.actsheet')
+    ok(sh.get_by_role('button', name='消す', exact=True).count() == 0 and sh.get_by_role('button', name='アーカイブ', exact=True).count() == 1, '相談：「…」の中に「消す」はなく「アーカイブ」がある')
+    sh.get_by_role('button', name='アーカイブ', exact=True).first.click(); pg.wait_for_timeout(600)
     ok(cards.count() == n0 - 1, '相談：1回押すだけでカードから消える')
     sec.locator('[data-dec-archive]').click(); pg.wait_for_timeout(300)
     ok(sec.get_by_text('アーカイブ（まだ決まっていません）').count() == 1 and sec.get_by_role('button', name='過去から戻す').count() == 1, '相談：過去の相談に入り、戻すボタンが出る')

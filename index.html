@@ -97,12 +97,12 @@ html[data-look="glass"] .gbg{display:block;position:fixed;inset:0;z-index:-1;ove
 @keyframes gb3{to{transform:translate(9vmax,-6vmax) scale(1.1)}}
 html:has(input:focus,textarea:focus,select:focus,[role="dialog"][aria-modal="true"][style*="translateY(0)"]) .gbg i{animation-play-state:paused}
 @media (prefers-reduced-motion:reduce){.gbg i{animation:none}}
-html[data-look="glass"] .tabbar,html[data-look="glass"] .appbar{isolation:isolate;background:rgba(255,255,255,.58)!important;-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%)}
+html[data-look="glass"] .tabbar,html[data-look="glass"] .appbar{isolation:isolate;background:rgba(255,255,255,.78)!important;-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%)}
 html[data-look="glass"] .tabbar{border:.5px solid rgba(255,255,255,.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(0,0,0,.04),0 12px 32px rgba(20,40,90,.18)}
 html[data-look="glass"] .tabbar::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0) 50%)}
 html[data-look="glass"] .appbar{background:rgba(255,255,255,.66)!important;box-shadow:inset 0 -.5px 0 rgba(255,255,255,.6)}
 @media (prefers-color-scheme:dark){
-html[data-look="glass"] .tabbar,html[data-look="glass"] .appbar{background:rgba(22,26,36,.62)!important}
+html[data-look="glass"] .tabbar,html[data-look="glass"] .appbar{background:rgba(22,26,36,.82)!important}
 html[data-look="glass"] .tabbar{border-color:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(0,0,0,.2),0 12px 32px rgba(0,0,0,.45)}
 html[data-look="glass"] .tabbar::before{background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,0) 50%)}
 html[data-look="glass"] .appbar{box-shadow:inset 0 -.5px 0 rgba(255,255,255,.10)}}
@@ -132,7 +132,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 .btn-tint{background:var(--accent-soft);color:var(--accent)}
 .btn-gray{background:var(--fill);color:var(--label)}
 .btn-danger{background:var(--danger-soft);color:var(--danger)}
-.btn-link{border:none;background:transparent;color:var(--accent);font-weight:600;cursor:pointer}
+.btn-link{min-width:44px;border:none;background:transparent;color:var(--accent);font-weight:600;cursor:pointer}
 .btn-close{position:absolute;top:8px;right:8px;width:44px;height:44px;padding:6px;border:none;border-radius:50%;background:var(--fill);background-clip:content-box;color:var(--label2);font-size:20px;line-height:1;cursor:pointer}
 .field{box-sizing:border-box;border:1px solid transparent;border-radius:var(--r-btn);background:var(--field);color:var(--label);font-size:var(--t-body)}
 .field:focus{border-color:var(--accent);outline:none;background:var(--card)}
@@ -145,14 +145,24 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 .brand{display:flex;align-items:center;gap:8px;min-width:0;padding:0;border:none;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:44px}
 .barbtns{display:flex;align-items:center;gap:2px;flex-shrink:0}
 .lnrow+.lnrow{border-top:1px solid var(--sep)}
-.sumrow{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 16px 8px 0;border:none;background:none;color:var(--label);text-align:left;cursor:pointer;font:inherit;width:100%;box-sizing:border-box}
+.sumrow{display:flex;align-items:center;gap:12px;min-height:48px;padding:4px 16px 4px 0;border:none;background:none;color:var(--label);text-align:left;cursor:pointer;font:inherit;width:100%;box-sizing:border-box}
 .sumrow+.sumrow{border-top:1px solid var(--sep)}
+.pmitem{display:flex;align-items:center;width:100%;min-height:44px;padding:0 16px;border:none;background:none;color:var(--label);font:inherit;font-size:var(--t-body);text-align:left;cursor:pointer}
+.pmitem+.pmitem{border-top:1px solid var(--sep)}
+.actsheet{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:96;max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:8px;animation:sheetUp .28s cubic-bezier(.2,.8,.2,1) both}
+.actgroup{border-radius:14px;background:var(--card)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:0 8px 24px rgba(0,0,0,.18);overflow:hidden}
+.actgroup .pmitem{min-height:52px;justify-content:center;font-size:var(--t-body)}
+.acttitle{margin:0;padding:12px 16px;font-size:var(--t-cap);color:var(--label2);text-align:center;border-bottom:1px solid var(--sep);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes sheetUp{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.actsheet,[data-act-backdrop]{animation:none!important}}
+@media (prefers-color-scheme:dark){.actgroup{background:#2C2C2E!important}}
 .sumtxt{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
 .sumt{font-size:var(--t-sub);font-weight:700}
 .sums{font-size:var(--t-foot);color:var(--label2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sumch{font-size:var(--t-title);color:var(--label3)}
 .topbtn{position:relative;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border:none;background:none;border-radius:50%;cursor:pointer}
-.topdot{position:absolute;top:9px;right:9px;width:8px;height:8px;border-radius:50%;background:#FF3B30;box-shadow:0 0 0 2px var(--bg)}
+.topdot{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--bg)}
 .logomark{width:32px;height:32px;flex-shrink:0;border-radius:9px;background:linear-gradient(140deg,#2EE88A 0%,#00C2A0 55%,#0090C8 100%);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,160,170,.3)}
 .brandtext{display:grid;min-width:0}
 .brandtext>*{grid-area:1/1;transition:opacity .25s var(--ease),transform .35s var(--ease-spring)}
@@ -194,7 +204,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 }
 
 /* 数字の札 */
-.statchip{flex-shrink:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:88px;min-height:56px;padding:8px 12px;box-sizing:border-box;border:none;border-radius:var(--r-card);background:var(--card);color:var(--label);text-align:left;cursor:pointer}
+.statchip{flex-shrink:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;min-height:56px;padding:8px 12px;box-sizing:border-box;border:none;border-radius:var(--r-card);background:var(--card);color:var(--label);text-align:left;cursor:pointer}
 .statchip .k{font-size:var(--t-cap);font-weight:600;color:var(--label2)}
 .statchip .v{font-size:var(--t-title);font-weight:700;line-height:1.15}
 .statchip[data-k="あなたの番"][data-on="1"] .v{color:var(--attn)}
@@ -452,8 +462,8 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
       </sc-if>
     </sc-for>
     <sc-if value="{{noPhotos}}" hint-placeholder-val="{{ false }}">
-      <div style="position: absolute; inset: 0; background: linear-gradient(160deg, #2C6B52 0%, #3E8A6B 45%, #C99A1E 100%); display: flex; align-items: center; justify-content: center; padding: 72px 24px 120px; box-sizing: border-box">
-        <p style="margin: 0; max-width: 240px; color: rgba(255,255,255,0.92); font-size: var(--t-foot); line-height: 1.7; text-align: center">{{photoHint}}</p>
+      <div style="position: absolute; inset: 0; background: linear-gradient(160deg, #2C6B52 0%, #3E8A6B 45%, #C99A1E 100%); display: flex; align-items: flex-start; justify-content: flex-start; padding: 28px 72px 0 20px; box-sizing: border-box">
+        <p style="margin: 0; color: rgba(255,255,255,0.92); font-size: var(--t-foot); line-height: 1.6">{{photoHint}}</p>
       </div>
     </sc-if>
     <div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 220px; background: linear-gradient(to top, rgba(10,20,15,0.78), rgba(10,20,15,0))"></div>
@@ -465,9 +475,8 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
       </sc-for>
     </div>
     <button type="button" aria-label="次の写真へ" onClick="{{nextSlide}}" style="position: absolute; inset: 0; width: 100%; height: 100%; border: none; padding: 0; background: transparent; cursor: pointer"></button>
-    <sc-if value="{{capAge}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; left: 14px; top: 26px; padding: 4px 12px; border-radius: var(--r-chip); background: rgba(0,0,0,0.3); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: #FFFFFF; font-size: var(--t-cap); font-weight: 700; pointer-events: none">{{capAge}}</span></sc-if>
     <figcaption style="{{capStyle}}">
-      <span style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--t-foot); font-weight: 700"><span style="opacity: .92">{{hdr.date}}</span>
+      <span style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--t-foot); font-weight: 700"><span style="opacity: .92">{{hdr.date}}</span><sc-if value="{{capAge}}" hint-placeholder-val="{{ true }}"><span style="opacity: .92">{{capAge}}</span></sc-if>
         <sc-if value="{{hdr.hasWx}}" hint-placeholder-val="{{ false }}"><span style="display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 8px; border-radius: var(--r-chip); background: rgba(255,255,255,0.18)">
           <sc-if value="{{hdr.wx.sun}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"></path></svg></sc-if>
           <sc-if value="{{hdr.wx.part}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3"></circle><path d="M9 3v1M3 9h1M4.8 4.8l.7.7M13.2 4.8l-.7.7"></path><path d="M8 19h9a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.6 1.2A3 3 0 0 0 8 19z"></path></svg></sc-if>
@@ -479,23 +488,12 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
       </span>
       <span style="margin-top: 4px; font-size: var(--t-large); font-weight: 700; line-height: 1.2; letter-spacing: .01em; text-shadow: 0 1px 8px rgba(0,0,0,0.25)">{{hdr.greet}}</span>
     </figcaption>
-    <button type="button" aria-label="{{pauseLabel}}" onClick="{{togglePause}}" style="position: absolute; right: 12px; top: 22px; width: 44px; height: 44px; border-radius: 50%; border: none; background: rgba(0,0,0,0.28); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; cursor: pointer">
-      <sc-if value="{{paused}}" hint-placeholder-val="{{ false }}">
-        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5l9 5.5-9 5.5z" fill="#FFFFFF"></path></svg>
-      </sc-if>
-      <sc-if value="{{playing}}" hint-placeholder-val="{{ true }}">
-        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="2.5" width="3" height="11" rx="1" fill="#FFFFFF"></rect><rect x="9.5" y="2.5" width="3" height="11" rx="1" fill="#FFFFFF"></rect></svg>
-      </sc-if>
-    </button>
-    <button type="button" aria-label="写真を足す" onClick="{{pickPhotos}}" style="position: absolute; right: 116px; top: 22px; width: 44px; height: 44px; border-radius: 50%; border: none; background: rgba(0,0,0,0.28); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; cursor: pointer; color: #FFFFFF">
-      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="14" height="12" rx="2.5"></rect><circle cx="10" cy="12" r="2.6"></circle><path d="M19.5 3.5v5M17 6h5"></path></svg>
-    </button>
-    <button type="button" aria-label="今日の日記に気づきを残す" onClick="{{openDiaryNote}}" style="position: absolute; right: 64px; top: 22px; width: 44px; height: 44px; border-radius: 50%; border: none; background: rgba(0,0,0,0.28); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; cursor: pointer; color: #FFFFFF">
-      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 10-10-3-3L5 16z"></path><path d="M13 7l3 3"></path></svg>
+    <button type="button" data-photo-menu="1" aria-label="写真の操作" aria-expanded="{{photoMenuExpanded}}" onClick="{{togglePhotoMenu}}" style="position: absolute; right: 12px; top: 22px; width: 44px; height: 44px; border-radius: 50%; border: none; background: rgba(0,0,0,0.28); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; cursor: pointer">
+      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="#FFFFFF"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg>
     </button>
   </figure>
   <sc-if value="{{hdr.inPhoto}}" hint-placeholder-val="{{ true }}">
-    <div style="display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 12px 16px 0">
+    <div style="display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; padding: 12px 16px 0">
       <sc-for list="{{hdr.chips}}" as="c" hint-placeholder-count="3">
         <button type="button" class="statchip" data-k="{{c.k}}" data-on="{{c.on}}" onClick="{{c.go}}">
           <span class="k">{{c.k}}</span>
@@ -628,7 +626,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
             <button type="button" aria-label="{{r.noteLabel}}" onClick="{{r.openNote}}" style="{{r.noteBtnStyle}}">
               <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14v10H9l-4 4z"></path></svg>
               <sc-if value="{{r.hasNotes}}" hint-placeholder-val="{{ false }}">
-                <span style="position: absolute; top: 4px; right: 4px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: var(--r-chip); background: var(--attn); color: var(--label); font-size: var(--t-cap); font-weight: 700; display: flex; align-items: center; justify-content: center; animation: pop .35s ease-out">{{r.noteCount}}</span>
+                <span style="position: absolute; top: 4px; right: 4px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: var(--r-chip); background: var(--label3); color: #FFFFFF; font-size: var(--t-cap); font-weight: 700; display: flex; align-items: center; justify-content: center; animation: pop .35s ease-out">{{r.noteCount}}</span>
               </sc-if>
             </button>
           </div>
@@ -682,7 +680,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
       <article role="listitem" class="dcard" style="{{dc.cardStyle}}">
         <div class="dhead" style="{{dc.headStyle}}">
           <button type="button" onClick="{{dc.edit}}" style="flex: 1; min-width: 0; padding: 0; border: none; background: transparent; text-align: left; color: inherit; cursor: pointer"><span style="{{dc.qStyle}}">{{dc.q}}</span></button><sc-if value="{{dc.turn}}" hint-placeholder-val="{{ false }}"><span data-dec-turn="1" data-new="{{dc.newFlag}}" style="flex-shrink: 0; align-self: flex-start; padding: 2px 8px; border-radius: var(--r-chip); background: rgba(255,255,255,.28); box-shadow: inset 0 0 0 1px rgba(255,255,255,.7); font-size: var(--t-cap); font-weight: 700">あなたの番</span></sc-if><sc-if value="{{dc.showNew}}" hint-placeholder-val="{{ false }}"><span data-new="1" style="flex-shrink: 0; align-self: center; padding: 2px 8px; border-radius: var(--r-chip); background: var(--attn); color: var(--label); font-size: var(--t-cap); font-weight: 700; animation: pop .4s ease-out">{{dc.newLabel}}</span></sc-if>
-          <sc-if value="{{dc.hasDue}}" hint-placeholder-val="{{ true }}"><span style="flex-shrink: 0; font-size: var(--t-cap); font-weight: 700; color: var(--attn-ink)">{{dc.due}}まで</span></sc-if>
+          <sc-if value="{{dc.hasDue}}" hint-placeholder-val="{{ true }}"><span style="flex-shrink: 0; font-size: var(--t-cap); font-weight: 700">{{dc.due}}まで</span></sc-if>
         </div>
         <sc-if value="{{dc.hasNote}}" hint-placeholder-val="{{ false }}"><p style="{{dc.noteStyle}}"><sc-rich value="{{dc.note}}}"></sc-rich></p><sc-if value="{{dc.noteLong}}" hint-placeholder-val="{{ false }}"><button type="button" aria-expanded="{{dc.noteOpenAria}}" onClick="{{dc.noteToggle}}" class="btn-link dnote-btn" style="align-self: flex-start; min-height: 44px; padding: 0; border: none; background: transparent; color: var(--accent); font-size: var(--t-sub); font-weight: 600; cursor: pointer">{{dc.noteLabel}}</button></sc-if></sc-if>
         <sc-if value="{{dc.todo.has}}" hint-placeholder-val="{{ false }}"><div role="group" aria-label="{{dc.todo.aria}}" data-todo="1" style="display: flex; flex-direction: column; color: inherit"><div style="display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: var(--t-cap); font-weight: 600"><span>{{dc.todo.head}}</span><span style="font-variant-numeric: tabular-nums">{{dc.todo.count}}</span><span style="{{dc.todo.trackStyle}}"><span style="{{dc.todo.barStyle}}"></span></span></div><sc-for list="{{dc.todo.items}}" as="ti" hint-placeholder-count="2"><button type="button" class="todo-row" aria-pressed="{{ti.pressed}}" aria-label="{{ti.aria}}" onClick="{{ti.toggle}}"><span style="{{ti.markStyle}}"><sc-if value="{{ti.done}}" hint-placeholder-val="{{ false }}"><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path class="chk-draw" d="M2.5 7.5l3 3 6-7" fill="none" style="stroke: var(--tick)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-if></span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="{{ti.labelStyle}}">{{ti.label}}</span><sc-if value="{{ti.hasSub}}" hint-placeholder-val="{{ false }}"><span style="{{ti.subStyle}}">{{ti.sub}}</span></sc-if></span></button></sc-for><sc-if value="{{dc.todo.hasMore}}" hint-placeholder-val="{{ false }}"><button type="button" class="todo-row todo-more" onClick="{{dc.todo.moreGo}}">{{dc.todo.moreLabel}}<span aria-hidden="true"> ›</span></button></sc-if></div></sc-if>
@@ -708,10 +706,9 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
           <sc-if value="{{dc.hasNRows}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 4px"><sc-for list="{{dc.nRows}}" as="nr" hint-placeholder-count="0"><div style="display: flex; gap: 8px; align-items: baseline"><span style="{{nr.badgeStyle}}">{{nr.who}}</span><span style="font-size: var(--t-foot); line-height: 1.5; overflow-wrap: anywhere">{{nr.text}}</span></div></sc-for></div></sc-if>
           <sc-if value="{{dc.canNote}}" hint-placeholder-val="{{ false }}"><div style="display: flex; gap: 8px"><input type="text" aria-label="{{dc.qAria}}へのひとこと（任意）" value="{{dc.nDraft}}" onInput="{{dc.setN}}" maxlength="200" placeholder="ひとこと（任意）" class="field" style="box-sizing: border-box; flex: 1; min-width: 0; min-height: 44px; padding: 0 12px"><button type="button" aria-label="{{dc.qAria}}のひとことを送る" onClick="{{dc.nSend}}" class="btn btn-gray" style="min-height: 44px; padding: 0 16px; font-size: var(--t-foot)">送る</button></div></sc-if>
           </sc-if>
-          <span class="dwait" style="font-size: var(--t-cap); color: var(--label2)">{{dc.waiting}}</span>
+          <sc-if value="{{dc.waiting}}" hint-placeholder-val="{{ true }}"><span class="dwait" style="font-size: var(--t-cap); color: var(--label2)">{{dc.waiting}}</span></sc-if>
           <sc-if value="{{dc.canWriteDecide}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 8px"><input type="text" aria-label="{{dc.qAria}}の決まったこと" value="{{dc.dDraft}}" onInput="{{dc.setD}}" maxlength="200" placeholder="決まったこと（一言）" class="field" style="box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 12px"><button type="button" onClick="{{dc.decideW}}" class="btn btn-fill" style="min-height: 48px; font-size: var(--t-sub)">これで決まりにする</button></div></sc-if>
           <sc-if value="{{dc.canDecide}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{dc.decide}}" class="btn btn-fill" style="min-height: 48px; font-size: var(--t-sub)">これで決まりにする</button></sc-if>
-          <sc-if value="{{dc.canVerbal}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{dc.verbal}}" class="btn-link" style="align-self: flex-start; min-height: 44px; padding: 0; border: none; background: transparent; color: var(--accent); font-size: var(--t-foot); font-weight: 700; cursor: pointer">口頭で決まった</button></sc-if>
         </sc-if>
         <sc-if value="{{dc.decided}}" hint-placeholder-val="{{ false }}">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px"><span style="font-size: var(--t-sub); font-weight: 700; color: var(--done)">決まった：{{dc.decidedText}}<sc-if value="{{dc.viaLabel}}" hint-placeholder-val="{{ false }}"><span style="display: block; font-size: var(--t-cap); font-weight: 600; color: var(--label2)">{{dc.viaLabel}}</span></sc-if></span><button type="button" onClick="{{dc.reopen}}" class="btn btn-gray" style="min-height: 44px; padding: 0 16px; font-size: var(--t-foot)">相談に戻す</button></div>
@@ -753,9 +750,8 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
             <sc-if value="{{dc.hasThread}}" hint-placeholder-val="{{ false }}"><button type="button" aria-expanded="{{dc.threadExpanded}}" onClick="{{dc.toggleThread}}" class="btn-link" style="min-height: 44px; padding: 0; border: none; background: transparent; color: var(--accent); font-size: var(--t-sub); font-weight: 600; cursor: pointer">{{dc.threadLabel}}</button></sc-if>
 <sc-if value="{{dc.showCommentBtn}}" hint-placeholder-val="{{ true }}"><button type="button" aria-expanded="{{dc.commentExpanded}}" onClick="{{dc.toggleComment}}" class="btn-link" style="min-height: 44px; padding: 0; border: none; background: transparent; color: var(--accent); font-size: var(--t-sub); font-weight: 600; cursor: pointer">{{dc.commentLabel}}</button></sc-if>
             <button type="button" onClick="{{dc.more.go}}" style="{{dc.more.style}}">{{dc.more.label}}</button>
-            <button type="button" data-muse="1" onClick="{{dc.muse}}" class="btn-link" style="min-height: 44px; padding: 0; border: none; background: transparent; color: var(--accent); font-size: var(--t-sub); font-weight: 600; cursor: pointer">Museに相談</button>
+            <button type="button" data-dec-menu="1" aria-label="{{dc.menuAria}}" aria-expanded="{{dc.menuExpanded}}" onClick="{{dc.toggleMenu}}" style="margin-left: auto; width: 44px; min-height: 44px; padding: 0; border: none; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg></button>
           </div>
-          <div style="display: flex; gap: 8px"><button type="button" onClick="{{dc.edit}}" class="btn btn-gray" style="min-height: 44px; padding: 0 18px; font-size: var(--t-sub)">編集</button><button type="button" onClick="{{dc.del}}" style="{{dc.delStyle}}">{{dc.delLabel}}</button></div>
         </div>
       </article>
     </sc-for>
@@ -932,11 +928,11 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
     </div>
     <sc-if value="{{hasWeekNav}}" hint-placeholder-val="{{ true }}">
       <div style="display: flex; align-items: center; gap: 6px; padding: 0 20px">
-        <div role="group" aria-label="週を選ぶ" style="display: flex; gap: 6px"><sc-for list="{{weekNav}}" as="wn" hint-placeholder-count="2"><button type="button" aria-pressed="{{wn.pressed}}" onClick="{{wn.pick}}" style="{{wn.style}}">{{wn.label}}</button></sc-for></div>
+        <div role="group" aria-label="週を選ぶ" class="seg" style="grid-template-columns: repeat(2, minmax(0, 1fr)); min-width: 200px"><sc-for list="{{weekNav}}" as="wn" hint-placeholder-count="2"><button type="button" aria-pressed="{{wn.pressed}}" onClick="{{wn.pick}}" style="{{wn.style}}">{{wn.label}}</button></sc-for></div>
         <span style="margin-left: auto; font-size: 13px; font-weight: 700; color: #55605A; white-space: nowrap">{{weekRange}}</span>
       </div>
     </sc-if>
-    <div class="strip" role="group" aria-label="曜日を選ぶ" style="display: flex; gap: 8px; overflow-x: auto; padding: 0 20px 4px; scrollbar-width: none">
+    <div class="strip" role="group" aria-label="曜日を選ぶ" style="display: flex; gap: 8px; overflow-x: auto; padding: 0 20px 4px; box-sizing: border-box; scrollbar-width: none">
       <sc-for list="{{week}}" as="w" hint-placeholder-count="7">
         <button type="button" aria-pressed="{{w.pressed}}" aria-label="{{w.aria}}" onClick="{{w.pick}}" style="{{w.style}}">
           <span style="font-size: 12px; font-weight: 700">{{w.dow}}</span>
@@ -945,7 +941,7 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
         </button>
       </sc-for>
     </div>
-    <div aria-hidden="true" style="display: flex; gap: 14px; padding: 0 20px; font-size: 11px; color: #55605A"><span style="display: inline-flex; align-items: center; gap: 5px"><span style="width: 6px; height: 6px; border-radius: 50%; background: #C99A1E"></span>ホットクック</span><span style="display: inline-flex; align-items: center; gap: 5px"><span style="width: 6px; height: 6px; border-radius: 50%; background: #8A948D"></span>献立あり</span><span>点なし＝未定</span></div>
+    <div aria-hidden="true" style="display: flex; gap: 14px; padding: 0 20px; font-size: var(--t-cap); color: var(--label2)"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 6px; height: 6px; border-radius: 50%; background: var(--label2)"></span>献立あり</span><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 6px; height: 6px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid var(--label2)"></span>ホットクック</span></div>
     <div style="{{menuCardStyle}}">
       <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
         <span style="font-size: 13px; font-weight: 700; color: #55605A">{{dayMenu.label}}の夕ごはん</span>
@@ -956,7 +952,6 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
       <div style="position: relative; height: 200px; margin: 0 -8px; border-radius: 16px; overflow: hidden; background: #F7F1DF">
         <img src="{{dayMenu.photo}}" alt="{{dayMenu.photoAlt}}" loading="lazy" decoding="async" style="{{dayMenu.photoStyle}}">
         <div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(to top, rgba(10,14,12,0.6), rgba(10,14,12,0) 60%)"></div>
-        <span style="position: absolute; left: 16px; bottom: 14px; color: #FFFFFF; font-size: 15px; font-weight: 700; letter-spacing: 0.04em">{{dayMenu.label}}の食卓</span>
         <sc-if value="{{dayMenu.hasPhotoLink}}" hint-placeholder-val="{{ true }}"><a href="{{dayMenu.photoLink}}" target="_blank" rel="noopener noreferrer" aria-label="写真の出どころ：{{dayMenu.photoCredit}}" style="position: absolute; right: 8px; bottom: 8px; max-width: 58%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-flex; align-items: center; min-height: 32px; box-sizing: border-box; padding: 0 10px; border-radius: 999px; background: rgba(23,32,27,0.55); color: #FFFFFF; font-size: 11px; font-weight: 500; text-decoration: none">{{dayMenu.photoCredit}}</a></sc-if>
       </div>
       <p style="margin: 0; font-size: 26px; font-weight: 900; line-height: 1.3">{{dayMenu.dish}}</p>
@@ -2318,9 +2313,19 @@ svg[viewBox="0 0 24 24"][fill="none"]{stroke-width:1.8;stroke-linecap:round;stro
     <label style="display: flex; flex-direction: column; gap: 4px; font-size: var(--t-cap); color: var(--label2)">MuseのWhatsApp番号（任意・この端末だけに保存）<input type="tel" inputmode="tel" value="{{museWaNum}}" onInput="{{setMuseWaNum}}" placeholder="例：1 650 555 0100" class="field" style="box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 12px"></label>
     <button type="button" onClick="{{closeMuse}}" class="btn btn-gray" style="min-height: 48px; font-size: var(--t-sub)">やめる</button>
   </section>
+  <sc-if value="{{actSheet.open}}" hint-placeholder-val="{{ false }}">
+    <button type="button" aria-label="操作を閉じる" data-act-backdrop="1" onClick="{{actSheet.close}}" style="position: fixed; inset: 0; z-index: 95; border: none; padding: 0; background: var(--scrim); cursor: default; animation: fadeIn .2s ease-out"></button>
+    <div role="dialog" aria-modal="true" aria-labelledby="act-title" class="actsheet">
+      <div class="actgroup">
+        <p id="act-title" class="acttitle">{{actSheet.title}}</p>
+        <sc-for list="{{actSheet.items}}" as="ai" hint-placeholder-count="3"><button type="button" onClick="{{ai.go}}" class="pmitem" style="{{ai.style}}">{{ai.label}}</button></sc-for>
+      </div>
+      <div class="actgroup"><button type="button" onClick="{{actSheet.close}}" class="pmitem" style="justify-content: center; font-weight: 600">やめる</button></div>
+    </div>
+  </sc-if>
 </div>
 </template>
-<script src="config.js?v=151"></script>
-<script src="app.js?v=151"></script>
+<script src="config.js?v=152"></script>
+<script src="app.js?v=152"></script>
 </body>
 </html>
